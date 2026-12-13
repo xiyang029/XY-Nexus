@@ -13,6 +13,7 @@
 #include "nvsdk_ngx_defs_dlssg.h"
 #include "text/hudless_messages.hpp"
 #include "addon/sl_fg_hooks.hpp"
+#include "fg_host/streamline_sr.hpp"
 #include "nr/d3d11_handles.hpp"
 #include "nr/keys.hpp"
 #include "nr/log.hpp"
@@ -201,8 +202,21 @@ void NgxBridge::DecideHudless(ngx_hooks::EvaluateCall* call) {
 }
 
 void NgxBridge::BeforeEvaluate(ngx_hooks::EvaluateCall* call) {
+  auto feature = registry_.Find(call->handle);
+  // The hosted provider may create its FG feature before a late NGX scan.
+  // Adopt only its complete DLSS-G contract; SR parameters must never enter XMX.
+  if (call->api == ngx_hooks::NgxApi::D3D12 && call->list && call->parameters &&
+      !feature && call->handle && fg_host::AddedFrameGeneration() &&
+      DlssgImage(call->api, *call->parameters, "DLSSG.Backbuffer") &&
+      DlssgImage(call->api, *call->parameters, "DLSSG.Depth") &&
+      DlssgImage(call->api, *call->parameters, "DLSSG.MVecs") &&
+      DlssgImage(call->api, *call->parameters, "DLSSG.OutputInterpolated")) {
+    registry_.OnCreate(const_cast<NVSDK_NGX_Handle*>(call->handle), NVSDK_NGX_Feature_FrameGeneration,
+                       nullptr, {}, call->api);
+    feature = registry_.Find(call->handle);
+    nr::Log(nr::LogLevel::INFO, "Add frame generation: adopted a provider FG feature created before NGX hooks");
+  }
   if (slfg::PanelFgOffWanted() || slfg::PanelFgOffActive()) {
-    const auto feature = registry_.Find(call->handle);
     if (feature && ngx_hooks::KindOf(feature->feature) == ngx_hooks::FeatureKind::FRAME_GENERATION) slfg::NoteFgEvaluate();
   }
   // The XMX mode (src/xmx/): the game's own DLSS-G, which Streamline drives through this core's
@@ -213,19 +227,20 @@ void NgxBridge::BeforeEvaluate(ngx_hooks::EvaluateCall* call) {
   // Evaluate() already refuses when the mode is off, so no separate gate is needed here.
   if (call->api == ngx_hooks::NgxApi::D3D12 && call->parameters != nullptr &&
       call->list != nullptr) {
-    if (const std::optional<ngx_hooks::FeatureRecord> fg = registry_.Find(call->handle);
-        fg && ngx_hooks::KindOf(fg->feature) == ngx_hooks::FeatureKind::FRAME_GENERATION) {
+    if (feature && ngx_hooks::KindOf(feature->feature) == ngx_hooks::FeatureKind::FRAME_GENERATION) {
       if (uplift::xmx::Evaluate(call->list, call->parameters)) {
+        static std::atomic<bool> reported_added{false};
+        if (fg_host::AddedFrameGeneration() && !reported_added.exchange(true, std::memory_order_relaxed))
+          nr::Log(nr::LogLevel::INFO, "Add frame generation: XMX owns generation; Streamline/NGX owns presentation");
         call->skip_original = true;
         return;
       }
     }
   }
   if (call->api == ngx_hooks::NgxApi::D3D12 && call->handle != nullptr) {
-    if (const std::optional<ngx_hooks::FeatureRecord> native_nr = registry_.Find(call->handle);
-        native_nr && ngx_hooks::KindOf(native_nr->feature) == ngx_hooks::FeatureKind::NEURAL_RENDERING) {
+    if (feature && ngx_hooks::KindOf(feature->feature) == ngx_hooks::FeatureKind::NEURAL_RENDERING) {
       if (call->parameters != nullptr) {
-        const auto frame = ngx_hooks::CaptureNativeNrFrame(*call->parameters, call->handle, *native_nr);
+        const auto frame = ngx_hooks::CaptureNativeNrFrame(*call->parameters, call->handle, *feature);
         if (ngx_hooks::NativeNrEnabled(frame)) {
           call->native_nr_controls = routing_.NativeNrParameterOverrides();
           if (call->list != nullptr && routing_.BeforeNativeNrEvaluate(call->list, frame)) {
@@ -344,7 +359,9 @@ void NgxBridge::AfterEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList* 
       return;
     }
     NoteD3D12Evaluate(D3D12Route::MAIN, list, handle, result, &*record, device, main);
-    routing_.OnMainEvaluate(device, list, ngx_hooks::CaptureDlssFrame(*parameters, handle, *record));
+    const auto frame = ngx_hooks::CaptureDlssFrame(*parameters, handle, *record);
+    if (original_ran) fg_host::NgxEvaluate(list, frame, *parameters);
+    routing_.OnMainEvaluate(device, list, frame);
     return;
   }
   if (api == ngx_hooks::NgxApi::D3D11) {

@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <string_view>
+namespace sl { struct ViewportHandle; }
 
 namespace uplift::addon::slfg {
 
@@ -43,6 +44,13 @@ void NotifyDynamicD3D12(bool d3d12);
 // Installs the slGetFeatureFunction hook once sl.interposer.dll is mapped. Must land before
 // the game asks for the function pointer (it asks once); call from every poll.
 void EnsureSlFgHooks();
+
+// Route A requests use the same Off/multiplier/preset policy without impersonating the game.
+bool RequestAddedFrameGeneration(const sl::ViewportHandle& viewport, bool enabled);
+// Provider detours must not interpret addon policy submissions as native game mode changes.
+bool SubmittingOptions();
+void ObserveFeatureFunction(uint32_t feature, const char* name, void*& function);
+void BindFeatureResolver(void* resolver);
 
 // Bracket slShutdown: invalidate plugin-owned addresses and runtime caches before unloading,
 // then allow fresh slGetFeatureFunction queries. Panel choices and the interposer hook survive.

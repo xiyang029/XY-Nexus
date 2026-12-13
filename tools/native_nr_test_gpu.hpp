@@ -14,12 +14,13 @@
 #include <vector>
 
 #include "testing/ngx_parameters.hpp"
+#include "testing/check.hpp"
 
 namespace uplift::native_nr_test {
 using Microsoft::WRL::ComPtr;
 constexpr auto READ = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 constexpr auto UAV = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-inline void Check(bool value, const char* why) { if (!value) throw std::runtime_error(why); }
+using testing::Check;
 inline void Hr(HRESULT value) { if (FAILED(value)) throw std::runtime_error("D3D12 failure: " + std::to_string(value)); }
 inline void Barrier(ID3D12GraphicsCommandList* list, ID3D12Resource* image, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
   if (before == after) return;

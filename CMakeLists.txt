@@ -344,6 +344,30 @@ add_library(uplift_ui STATIC
   src/ui/status_text.cpp)
 target_link_libraries(uplift_ui PUBLIC uplift_color)
 
+add_library(uplift_smooth_motion STATIC src/smooth_motion/runtime.cpp src/smooth_motion/drs.cpp)
+target_include_directories(uplift_smooth_motion PUBLIC "${CMAKE_SOURCE_DIR}/src")
+target_include_directories(uplift_smooth_motion SYSTEM PRIVATE "${UPLIFT_VULKAN_INCLUDE}" "${UPLIFT_NVAPI_INCLUDE}")
+target_link_libraries(uplift_smooth_motion PRIVATE bcrypt shell32 ole32 "${UPLIFT_NVAPI_INCLUDE}/amd64/nvapi64.lib" uplift_minhook uplift_minhook_once)
+add_executable(uplift_smooth_motion_vk EXCLUDE_FROM_ALL tools/smooth_motion_vulkan.cpp)
+set(UPLIFT_SM_FIXTURE_SPIRV "${UPLIFT_SHADER_OUTPUT}/smooth_motion_fixture.h")
+add_custom_command(OUTPUT "${UPLIFT_SM_FIXTURE_SPIRV}"
+  COMMAND "${UPLIFT_DXC_SPIRV}" -nologo -spirv -T cs_6_0 -E main -O3 -fspv-target-env=vulkan1.1
+    -Fh "${UPLIFT_SM_FIXTURE_SPIRV}" -Vn g_smooth_motion_fixture "${CMAKE_SOURCE_DIR}/shaders/smooth_motion_fixture.hlsl"
+  DEPENDS shaders/smooth_motion_fixture.hlsl VERBATIM)
+target_sources(uplift_smooth_motion_vk PRIVATE "${UPLIFT_SM_FIXTURE_SPIRV}")
+target_include_directories(uplift_smooth_motion_vk PRIVATE "${UPLIFT_SHADER_OUTPUT}")
+target_link_libraries(uplift_smooth_motion_vk PRIVATE uplift_smooth_motion uplift_minhook user32)
+target_include_directories(uplift_smooth_motion_vk SYSTEM PRIVATE "${UPLIFT_VULKAN_INCLUDE}")
+target_compile_definitions(uplift_smooth_motion_vk PRIVATE VK_NO_PROTOTYPES VK_USE_PLATFORM_WIN32_KHR)
+add_executable(uplift_smooth_motion_dx11 EXCLUDE_FROM_ALL tools/smooth_motion_dx11.cpp)
+target_link_libraries(uplift_smooth_motion_dx11 PRIVATE uplift_smooth_motion uplift_minhook d3d11 dxgi d3dcompiler user32)
+add_executable(uplift_smooth_motion_dx12 EXCLUDE_FROM_ALL tools/smooth_motion_dx12.cpp)
+target_link_libraries(uplift_smooth_motion_dx12 PRIVATE uplift_smooth_motion uplift_minhook d3d12 dxgi d3dcompiler user32)
+
+add_executable(uplift_smooth_motion_runtime_regression EXCLUDE_FROM_ALL tools/smooth_motion_runtime_regression.cpp)
+target_link_libraries(uplift_smooth_motion_runtime_regression PRIVATE uplift_smooth_motion uplift_minhook)
+target_include_directories(uplift_smooth_motion_runtime_regression SYSTEM PRIVATE "${UPLIFT_VULKAN_INCLUDE}")
+
 add_library(uplift_addon_core STATIC
   src/addon/frame_trigger.cpp
   src/addon/device_context.cpp
@@ -367,6 +391,9 @@ add_library(uplift_addon_core STATIC
   src/addon/fg_preset.cpp
   src/addon/frame_rate.cpp
   src/addon/sl_fg_hooks.cpp
+  src/addon/streamline_present.cpp
+  src/addon/streamline_early.cpp
+  src/fg_host/streamline_sr.cpp
   src/addon/sl_nr_hooks.cpp
   src/addon/reflex_override.cpp
   src/addon/native_color_allocation.cpp
@@ -382,7 +409,7 @@ add_library(uplift_addon_core STATIC
 # The official sl::/NV_ structures, for the two files that speak those ABIs (SlFgHooks and
 # ReflexOverride); /external:W0 keeps the SDK headers' own warnings out of the build.
 target_include_directories(uplift_addon_core SYSTEM PRIVATE "${UPLIFT_SL_INCLUDE}" "${UPLIFT_NVAPI_INCLUDE}")
-target_link_libraries(uplift_addon_core PUBLIC uplift_sources uplift_ui uplift_ngx_hooks uplift_state bcrypt)
+target_link_libraries(uplift_addon_core PUBLIC uplift_sources uplift_ui uplift_ngx_hooks uplift_state uplift_smooth_motion bcrypt)
 # The FG preset override hooks NvAPI's DRS reads with the shared MinHook (fg_preset.cpp); the FG
 # multiplier hooks (sl_fg_hooks.cpp) and the Reflex override (reflex_override.cpp) hook Streamline's
 # slGetFeatureFunction and NvAPI_D3D_SetSleepMode/Sleep the same way. sl_fg_hooks.cpp reads module file
@@ -456,7 +483,6 @@ add_library(uplift_addon SHARED
   src/addon/host_common.cpp
   src/addon/before_fg_device.cpp
   src/addon/e2e_harness.cpp
-  src/addon/streamline_present.cpp
   src/addon/before_fg_dx12.cpp
   src/addon/before_fg_vk.cpp
   src/addon/helper_front.cpp
@@ -568,6 +594,15 @@ if(UPLIFT_ARCH STREQUAL "x64")
 # test build swaps NVIDIA's runtime for testing::IdentityHost (UPLIFT_HELPER_IDENTITY_NR); it never ships.
 set(UPLIFT_HELPER_SOURCES src/helper/main.cpp src/helper/helper.cpp src/helper/transports.cpp)
 add_executable(uplift_deploy_features_regression EXCLUDE_FROM_ALL tools/deploy_features_regression.cpp)
+add_executable(uplift_streamline_sr_regression EXCLUDE_FROM_ALL tools/streamline_sr_regression.cpp)
+target_include_directories(uplift_streamline_sr_regression SYSTEM PRIVATE "${UPLIFT_SL_INCLUDE}")
+target_link_libraries(uplift_streamline_sr_regression PRIVATE uplift_addon_core)
+add_executable(uplift_streamline_sr_capture_regression EXCLUDE_FROM_ALL tools/streamline_sr_capture_regression.cpp)
+target_include_directories(uplift_streamline_sr_capture_regression SYSTEM PRIVATE "${UPLIFT_SL_INCLUDE}")
+target_link_libraries(uplift_streamline_sr_capture_regression PRIVATE uplift_addon_core)
+add_executable(uplift_streamline_sr_smoke EXCLUDE_FROM_ALL tools/streamline_sr_smoke.cpp ${UPLIFT_XMX_RESOURCES})
+target_include_directories(uplift_streamline_sr_smoke SYSTEM PRIVATE "${UPLIFT_SL_INCLUDE}")
+target_link_libraries(uplift_streamline_sr_smoke PRIVATE uplift_addon_core uplift_xmx uplift_minhook uplift_minhook_once d3d12 dxgi user32)
 target_link_libraries(uplift_deploy_features_regression PRIVATE uplift_bridge)
 add_executable(uplift_panel_smoke EXCLUDE_FROM_ALL tools/panel_smoke.cpp)
 target_include_directories(uplift_panel_smoke SYSTEM PRIVATE "${UPLIFT_IMGUI_INCLUDE}")

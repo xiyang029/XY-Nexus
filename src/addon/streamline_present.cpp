@@ -1,6 +1,7 @@
 #include "addon/streamline_present.hpp"
 #include "addon/sl_fg_hooks.hpp"
 #include "addon/sl_nr_hooks.hpp"
+#include "fg_host/streamline_sr.hpp"
 
 #include <MinHook.h>
 #include <sl_core_api.h>
@@ -15,6 +16,7 @@
 #include <chrono>
 #include <cstddef>
 #include <mutex>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -201,7 +203,11 @@ constexpr char OPTIONS_REQUERY_LINE[] =
 std::mutex install_mutex;
 std::atomic<bool> enabled;
 std::atomic<HMODULE> interposer;
-Observer observer{};
+std::atomic<std::shared_ptr<const Observer>> published_observer;
+Observer Callbacks() {
+  const auto current = published_observer.load(std::memory_order_acquire);
+  return current ? *current : Observer{};
+}
 thread_local bool inside_present;
 
 // One provider call that may make ReShade create or resize its swapchain: a hooked Streamline create or resize, possibly
@@ -342,6 +348,8 @@ using SetTag = decltype(&slSetTag);
 using SetTagForFrame = PFun_slSetTagForFrame*;
 Hook<SetTag> set_tag;
 Hook<SetTagForFrame> set_tag_for_frame;
+Hook<PFun_slInit*> sl_init;
+Hook<PFun_slGetNewFrameToken*> new_frame_token;
 std::atomic<FgMode> mode = FgMode::UNKNOWN;
 
 // What the DiagnosticBeforeFG trace remembers of the slDLSSGSetOptions calls; written only while the trace is on.
@@ -400,7 +408,12 @@ bool IsInterposer(HMODULE module) {
 template<class Fn>
 bool InstallDetour(Hook<Fn>& hook, void* address, Fn detour) {
   void* trampoline = nullptr;
-  if (MH_CreateHook(address, reinterpret_cast<void*>(detour), &trampoline) != MH_OK) return false;
+  if (const auto status = MH_CreateHook(address, reinterpret_cast<void*>(detour), &trampoline); status != MH_OK) {
+    if (!hook.warned_enable_failure.test_and_set(std::memory_order_relaxed)) {
+      try { nr::Logf(nr::LogLevel::WARN, "Before FG: could not create the hook at {} ({})", address, MH_StatusToString(status)); } catch (...) {}
+    }
+    return false;
+  }
   hook.original.store(reinterpret_cast<Fn>(trampoline), std::memory_order_release);
   if (const auto status = MH_EnableHook(address); status != MH_OK) {
     hook.original.store(Fn{}, std::memory_order_release);
@@ -489,10 +502,10 @@ bool PureForwarder(const void* address, size_t slot) {
 
 // A DXGI method: an address already in the table is attached; a new one takes the first free entry, with that entry's detour.
 template<class Spec>
-Claim Attach(ProviderMethod<Spec>& method, void* address) {
+Claim Attach(ProviderMethod<Spec>& method, void* address, bool host_factory = false) {
   static constexpr auto detours = DetourTable<Spec>(std::make_index_sequence<PROVIDER_IMPLEMENTATIONS>{});
   if (!address) return {ClaimResult::NO_METHOD};
-  if (!ProviderOwned(address, nullptr)) return {ClaimResult::OUTSIDE_INTERPOSER};
+  if (!host_factory && !ProviderOwned(address, nullptr)) return {ClaimResult::OUTSIDE_INTERPOSER};
   if (PureForwarder(address, Spec::SLOT)) return {ClaimResult::PURE_FORWARDER};
   std::lock_guard guard(install_mutex);
   for (size_t entry{}; entry < method.entries.size(); ++entry) {
@@ -512,7 +525,7 @@ Claim Attach(ProviderMethod<Spec>& method, void* address) {
 
 template<class... Args>
 void TraceDxgi(std::format_string<Args...> format, Args&&... args) noexcept {
-  if (!observer.diagnostic_dxgi) return;
+  if (!Callbacks().diagnostic_dxgi) return;
   try { nr::Logf(nr::LogLevel::INFO, format, std::forward<Args>(args)...); } catch (...) {}
 }
 
@@ -536,10 +549,10 @@ void TraceMethod(const char* method, void* address, const Claim& claim) {
 void** Vtable(void* object) { return *static_cast<void***>(object); }
 
 template<class Spec>
-bool AttachDxgi(ProviderMethod<Spec>& method, void* object) {
+bool AttachDxgi(ProviderMethod<Spec>& method, void* object, bool host_factory = false) {
   void* const address = Vtable(object)[Spec::SLOT];
-  const Claim claim = Attach(method, address);
-  if (observer.diagnostic_dxgi) TraceMethod(Spec::NAME, address, claim);
+  const Claim claim = Attach(method, address, host_factory);
+  if (Callbacks().diagnostic_dxgi) TraceMethod(Spec::NAME, address, claim);
   return claim.Attached();
 }
 
@@ -554,42 +567,57 @@ class PresentScope {
 
 // Only the outermost Present observes: a Streamline implementation it calls, hooked or not, runs inside its scope.
 template<class Call>
-HRESULT ObservedPresent(IDXGISwapChain* chain, UINT flags, const DXGI_PRESENT_PARAMETERS* parameters, Call&& call) {
+HRESULT ObservedPresent(IDXGISwapChain* chain, UINT interval, UINT flags, const DXGI_PRESENT_PARAMETERS* parameters, Call&& call) {
   const PresentScope scope;
-  const bool observe = !scope.Nested() && !(flags & DXGI_PRESENT_TEST);
-  if (observe) observer.dxgi_present(chain, flags, parameters);
+  if (scope.Nested() || (flags & DXGI_PRESENT_TEST)) return std::forward<Call>(call)();
+  const auto callbacks = Callbacks();
+  if (callbacks.dxgi_present) callbacks.dxgi_present(chain, flags, parameters);
+  using Clock = std::chrono::steady_clock;
+  const auto timestamp = [&] { return callbacks.diagnostic_dxgi ? Clock::now() : Clock::time_point{}; };
+  const auto before = timestamp();
+  const bool reflex_marked = fg_host::BeforePresent(chain);
+  const auto submitted = timestamp();
   const HRESULT result = std::forward<Call>(call)();
-  if (observe && result != S_OK && observer.dxgi_retry) observer.dxgi_retry(chain);
+  const auto returned = timestamp();
+  fg_host::AfterPresent(reflex_marked);
+  if (callbacks.diagnostic_dxgi) {
+    const auto finished = Clock::now();
+    const auto ms = [](auto duration) { return std::chrono::duration<double, std::milli>(duration).count(); };
+    fg_host::PresentTiming(ms(submitted - before), ms(returned - submitted), ms(finished - returned), interval, flags);
+  }
+  if (result != S_OK && callbacks.dxgi_retry) callbacks.dxgi_retry(chain);
   return result;
 }
 
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE PresentMethod::Detour(IDXGISwapChain* chain, UINT interval, UINT flags) {
-  return ObservedPresent(chain, flags, nullptr, [&] { return present.Original(Entry)(chain, interval, flags); });
+  return ObservedPresent(chain, interval, flags, nullptr, [&] { return present.Original(Entry)(chain, interval, flags); });
 }
 
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE Present1Method::Detour(IDXGISwapChain1* chain, UINT interval, UINT flags, const DXGI_PRESENT_PARAMETERS* parameters) {
-  return ObservedPresent(chain, flags, parameters, [&] { return present1.Original(Entry)(chain, interval, flags, parameters); });
+  return ObservedPresent(chain, interval, flags, parameters, [&] { return present1.Original(Entry)(chain, interval, flags, parameters); });
 }
 
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE ResizeMethod::Detour(IDXGISwapChain* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags) {
+  if (!ProviderScope::Open()) fg_host::BeforeResize(chain);
   const auto call = ProviderScope::Run([&] { return resize.Original(Entry)(chain, count, width, height, format, flags); });
-  if (SUCCEEDED(call.result) && call.outermost && observer.dxgi_resize) observer.dxgi_resize(chain, count, nullptr, call.inner);
+  if (const auto callback = Callbacks().dxgi_resize; SUCCEEDED(call.result) && call.outermost && callback) callback(chain, count, nullptr, call.inner);
   return call.result;
 }
 
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE Resize1Method::Detour(IDXGISwapChain3* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags, const UINT* nodes,
                                                IUnknown* const* queues) {
+  if (!ProviderScope::Open()) fg_host::BeforeResize(chain);
   const auto call = ProviderScope::Run([&] { return resize1.Original(Entry)(chain, count, width, height, format, flags, nodes, queues); });
-  if (SUCCEEDED(call.result) && call.outermost && observer.dxgi_resize) {
+  if (const auto callback = Callbacks().dxgi_resize; SUCCEEDED(call.result) && call.outermost && callback) {
     if (count == 0u && queues) {
       DXGI_SWAP_CHAIN_DESC1 desc{};
       if (SUCCEEDED(chain->GetDesc1(&desc))) count = desc.BufferCount;
     }
-    observer.dxgi_resize(chain, count, queues, call.inner);
+    callback(chain, count, queues, call.inner);
   }
   return call.result;
 }
@@ -598,19 +626,33 @@ HRESULT STDMETHODCALLTYPE Resize1Method::Detour(IDXGISwapChain3* chain, UINT cou
 // proxy method for it is a pure forwarder, folded with other proxy classes' slot 38 (GitHub PR 21).
 void BindChain(IDXGISwapChain* chain, IUnknown* device, void* inner) {
   if (!chain) return;
+  const auto observer = Callbacks();
   ComPtr<IDXGISwapChain1> chain1;
   const bool regular = AttachDxgi(present, chain);
   if (SUCCEEDED(chain->QueryInterface(IID_PPV_ARGS(&chain1)))) AttachDxgi(present1, chain1.Get());
   if (observer.dxgi_resize) {
     ComPtr<IDXGISwapChain3> chain3;
     if (SUCCEEDED(chain->QueryInterface(IID_PPV_ARGS(&chain3)))) {
-      if (!AttachDxgi(resize, chain) || !AttachDxgi(resize1, chain3.Get())) return;
+      // A resize hook that cannot be claimed only costs resize observation; it must not
+      // suppress dxgi_created, which registers the whole Before FG route.
+      AttachDxgi(resize, chain);
+      AttachDxgi(resize1, chain3.Get());
     }
   }
-  if (regular) observer.dxgi_created(chain, device, inner);
+  if (observer.dxgi_created && regular) observer.dxgi_created(chain, device, inner);
 }
 
 void RequeryOptions(const char* after);
+
+template<class Chain, class ProxyCall, class NativeCall>
+HRESULT CreateHosted(Chain** output, ProxyCall&& proxy, NativeCall&& native) {
+  if (output) *output = nullptr;
+  const HRESULT result = proxy();
+  if (SUCCEEDED(result)) return result;
+  if (output && *output) { (*output)->Release(); *output = nullptr; }
+  nr::Logf(nr::LogLevel::WARN, "Add frame generation: hosted swapchain failed ({:#x}); retrying native creation", static_cast<unsigned>(result));
+  return native();
+}
 
 template<class Chain, class Call>
 HRESULT Created(const char* method, void* factory_object, IUnknown* device, Chain** output, Call&& original) {
@@ -626,19 +668,39 @@ HRESULT Created(const char* method, void* factory_object, IUnknown* device, Chai
 
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE CreateMethod::Detour(IDXGIFactory* self, IUnknown* device, DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** output) {
-  return Created(NAME, self, device, output, [&] { return create.Original(Entry)(self, device, desc, output); });
+  const bool outer = !ProviderScope::Open() && Owner(Vtable(self)[CREATE_SWAPCHAIN_SLOT]) != interposer.load();
+  ComPtr<IDXGIFactory> proxy;
+  if (outer) proxy.Attach(fg_host::HostFactory(self, device));
+  return Created(NAME, self, device, output, [&] {
+    const auto native = [&] { return create.Original(Entry)(self, device, desc, output); };
+    return proxy ? CreateHosted(output, [&] { return proxy->CreateSwapChain(device, desc, output); }, native) : native();
+  });
 }
 
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE CreateHwndMethod::Detour(IDXGIFactory2* self, IUnknown* device, HWND hwnd, const DXGI_SWAP_CHAIN_DESC1* desc,
                                                   const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, IDXGIOutput* restrict_output, IDXGISwapChain1** output) {
-  return Created(NAME, self, device, output, [&] { return create_hwnd.Original(Entry)(self, device, hwnd, desc, fullscreen, restrict_output, output); });
+  const bool outer = !ProviderScope::Open() && Owner(Vtable(self)[CREATE_SWAPCHAIN_FOR_HWND_SLOT]) != interposer.load();
+  ComPtr<IDXGIFactory> base; ComPtr<IDXGIFactory2> proxy;
+  if (outer) base.Attach(fg_host::HostFactory(self, device));
+  if (base) base.As(&proxy);
+  return Created(NAME, self, device, output, [&] {
+    const auto native = [&] { return create_hwnd.Original(Entry)(self, device, hwnd, desc, fullscreen, restrict_output, output); };
+    return proxy ? CreateHosted(output, [&] { return proxy->CreateSwapChainForHwnd(device, hwnd, desc, fullscreen, restrict_output, output); }, native) : native();
+  });
 }
 
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE CreateCompositionMethod::Detour(IDXGIFactory2* self, IUnknown* device, const DXGI_SWAP_CHAIN_DESC1* desc, IDXGIOutput* restrict_output,
                                                          IDXGISwapChain1** output) {
-  return Created(NAME, self, device, output, [&] { return create_composition.Original(Entry)(self, device, desc, restrict_output, output); });
+  const bool outer = !ProviderScope::Open() && Owner(Vtable(self)[CREATE_SWAPCHAIN_FOR_COMPOSITION_SLOT]) != interposer.load();
+  ComPtr<IDXGIFactory> base; ComPtr<IDXGIFactory2> proxy;
+  if (outer) base.Attach(fg_host::HostFactory(self, device));
+  if (base) base.As(&proxy);
+  return Created(NAME, self, device, output, [&] {
+    const auto native = [&] { return create_composition.Original(Entry)(self, device, desc, restrict_output, output); };
+    return proxy ? CreateHosted(output, [&] { return proxy->CreateSwapChainForComposition(device, desc, restrict_output, output); }, native) : native();
+  });
 }
 
 void BindFactory(void* object, const char* source) {
@@ -650,11 +712,12 @@ void BindFactory(void* object, const char* source) {
     TraceDxgi("Before FG DX12: object={} has no IDXGIFactory hr={:#x}", object, static_cast<unsigned>(hr));
     return;
   }
-  AttachDxgi(create, base.Get());
+  const bool host = fg_host::Hosting();
+  AttachDxgi(create, base.Get(), host);
   ComPtr<IDXGIFactory2> extended;
   if (SUCCEEDED(base.As(&extended))) {
-    AttachDxgi(create_hwnd, extended.Get());
-    AttachDxgi(create_composition, extended.Get());
+    AttachDxgi(create_hwnd, extended.Get(), host);
+    AttachDxgi(create_composition, extended.Get(), host);
   }
 }
 
@@ -716,7 +779,7 @@ VKAPI_ATTR VkResult VKAPI_CALL OnVkPresent(VkQueue queue, const VkPresentInfoKHR
   if (scope.Nested() || !info) return vk_present.original.load(std::memory_order_acquire)(queue, info);
   VkForward forwarded{.info = *info};
   const ReleaseVkTick release_tick{forwarded};
-  observer.vk_present(queue, info, &forwarded);
+  if (const auto callback = Callbacks().vk_present; callback) callback(queue, info, &forwarded);
   if (forwarded.failure != VK_SUCCESS) {
     if (info->pResults) std::fill_n(info->pResults, info->swapchainCount, forwarded.failure);
     return forwarded.failure;
@@ -726,34 +789,34 @@ VKAPI_ATTR VkResult VKAPI_CALL OnVkPresent(VkQueue queue, const VkPresentInfoKHR
 
 VKAPI_ATTR VkResult VKAPI_CALL OnVkImages(VkDevice device, VkSwapchainKHR chain, uint32_t* count, VkImage* images) {
   const VkResult result = vk_images.original.load(std::memory_order_acquire)(device, chain, count, images);
-  if (result == VK_SUCCESS && images && observer.vk_images) observer.vk_images(device, chain, *count, images);
+  if (const auto callback = Callbacks().vk_images; result == VK_SUCCESS && images && callback) callback(device, chain, *count, images);
   return result;
 }
 VKAPI_ATTR void VKAPI_CALL OnVkDestroy(VkDevice device, VkSwapchainKHR chain, const VkAllocationCallbacks* allocator) {
-  if (observer.vk_destroyed) observer.vk_destroyed(device, chain);
+  if (const auto callback = Callbacks().vk_destroyed; callback) callback(device, chain);
   vk_destroy.original.load(std::memory_order_acquire)(device, chain, allocator);
 }
 VKAPI_ATTR VkResult VKAPI_CALL OnVkAcquire(VkDevice device, VkSwapchainKHR chain, uint64_t timeout, VkSemaphore sem, VkFence fence, uint32_t* index) {
   const VkResult result = vk_acquire.original.load(std::memory_order_acquire)(device, chain, timeout, sem, fence, index);
-  if ((result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) && observer.vk_acquired) observer.vk_acquired(device, chain, *index);
+  if (const auto callback = Callbacks().vk_acquired; (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) && callback) callback(device, chain, *index);
   return result;
 }
 VKAPI_ATTR VkResult VKAPI_CALL OnVkAcquire2(VkDevice device, const VkAcquireNextImageInfoKHR* info, uint32_t* index) {
   const VkResult result = vk_acquire2.original.load(std::memory_order_acquire)(device, info, index);
-  if ((result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) && observer.vk_acquired) observer.vk_acquired(device, info->swapchain, *index);
+  if (const auto callback = Callbacks().vk_acquired; (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) && callback) callback(device, info->swapchain, *index);
   return result;
 }
 
 VKAPI_ATTR VkResult VKAPI_CALL OnVkCreate(VkDevice device, const VkSwapchainCreateInfoKHR* info, const VkAllocationCallbacks* allocator, VkSwapchainKHR* chain) {
   VkSwapchainCreateInfoKHR adjusted = *info;
   const auto call = ProviderScope::Run([&] {
-    if (observer.vk_usage) adjusted.imageUsage |= observer.vk_usage(device, *info);
+    if (const auto callback = Callbacks().vk_usage; callback) adjusted.imageUsage |= callback(device, *info);
     return vk_create.original.load(std::memory_order_acquire)(device, &adjusted, allocator, chain);
   });
   const VkResult result = call.result;
   if (result == VK_SUCCESS && call.outermost) {
     RequeryOptions(VK_CREATE_NAME);
-    if (observer.vk_created) observer.vk_created(device, *chain, adjusted, call.inner);
+    if (const auto callback = Callbacks().vk_created; callback) callback(device, *chain, adjusted, call.inner);
     if (const auto resolve = vk_device_proc.InstalledOriginal()) {
       Attach(vk_images, reinterpret_cast<void*>(resolve(device, "vkGetSwapchainImagesKHR")), &OnVkImages);
       Attach(vk_acquire, reinterpret_cast<void*>(resolve(device, "vkAcquireNextImageKHR")), &OnVkAcquire);
@@ -764,7 +827,7 @@ VKAPI_ATTR VkResult VKAPI_CALL OnVkCreate(VkDevice device, const VkSwapchainCrea
         uint32_t count = 0u;
         if (images && images(device, *chain, &count, nullptr) == VK_SUCCESS && count != 0u) {
           std::vector<VkImage> values(count);
-          if (images(device, *chain, &count, values.data()) == VK_SUCCESS && observer.vk_images) observer.vk_images(device, *chain, count, values.data());
+          if (const auto callback = Callbacks().vk_images; images(device, *chain, &count, values.data()) == VK_SUCCESS && callback) callback(device, *chain, count, values.data());
         }
       } catch (...) { nr::Log(nr::LogLevel::WARN, "Before FG: could not observe the application-visible Vulkan images"); }
     }
@@ -864,13 +927,14 @@ FgMode ModeFromOptions(sl::DLSSGMode requested) {
 
 sl::Result OnSetOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) {
   const auto result = set_options.original.load(std::memory_order_acquire)(viewport, options);
+  if (!slfg::SubmittingOptions()) fg_host::ObserveGameFgOptions(viewport, options, result);
   const FgMode before = mode.load(std::memory_order_acquire);
   // The mode field has existed since v1. Refused or unreadable options must not leave a stale mode.
   const bool readable = options.structType == sl::DLSSGOptions::s_structType && options.structVersion >= sl::kStructVersion1;
   const bool applied = result == sl::Result::eOk || result == sl::Result::eWarnOutOfVRAM;
   const auto after = readable && applied ? ModeFromOptions(options.mode) : FgMode::UNKNOWN;
   mode.store(after, std::memory_order_release);
-  if (observer.diagnostic_dxgi) TraceSetOptions(&viewport, options, readable, result, before, after);
+  if (Callbacks().diagnostic_dxgi) TraceSetOptions(&viewport, options, readable, result, before, after);
   return result;
 }
 
@@ -910,11 +974,12 @@ void ReleaseSetOptions() {
 // Streamline's slShutdown unloads its plug-ins (unloadPlugins, the only unload once a plug-in has started). The mode stored
 // so far belonged to the instance that ends here, and the DLSS-G plug-in must be left unpatched so that it unloads: a plug-in
 // that outlives slShutdown keeps the state slOnPluginLoad built for this instance, pointing into the sl.common Streamline
-// unloads, and the next slInit reuses it (Phantom Blade Zero, 17 Nov 2026, from another add-on's permanent lease).
+// unloads, and the next slInit would reuse that stale state.
 sl::Result OnShutdown() {
+  fg_host::Shutdown();
   slfg::BeforeShutdown();
   slnr::BeforeShutdown();
-  if (observer.sl_shutdown) observer.sl_shutdown();
+  if (const auto callback = Callbacks().sl_shutdown; callback) callback();
   mode.store(FgMode::UNKNOWN, std::memory_order_release);
   ReleaseSetOptions();
   const auto result = sl_shutdown.original.load(std::memory_order_acquire)();
@@ -943,17 +1008,21 @@ bool AttachSetOptions(void* address) {
 
 sl::Result OnGetFeature(sl::Feature feature, const char* name, void*& output) {
   const auto result = get_feature.original.load(std::memory_order_acquire)(feature, name, output);
-  if (result == sl::Result::eOk) slnr::ObserveFunction(name, output);
   if (result == sl::Result::eOk && name && !std::strcmp(name, SET_OPTIONS_NAME)) {
     const bool attached = AttachSetOptions(output);
-    if (observer.diagnostic_dxgi) {
+    if (Callbacks().diagnostic_dxgi) {
       char path[MAX_PATH + 1]{};
       if (const HMODULE module = output ? Owner(output) : nullptr) GetModuleFileNameA(module, path, MAX_PATH);
       const char* file = std::strrchr(path, '\\');
       TraceDxgi(OPTIONS_HOOK_LINE, static_cast<int>(result), output, file ? file + 1 : path, attached);
     }
-  } else if (name && !std::strcmp(name, SET_OPTIONS_NAME) && observer.diagnostic_dxgi) {
+  } else if (name && !std::strcmp(name, SET_OPTIONS_NAME) && Callbacks().diagnostic_dxgi) {
     TraceDxgi(OPTIONS_HOOK_LINE, static_cast<int>(result), output, NO_OWNER, false);
+  }
+  // Inspect the provider address before any wrapper changes its ownership.
+  if (result == sl::Result::eOk) {
+    slfg::ObserveFeatureFunction(static_cast<uint32_t>(feature), name, output);
+    fg_host::ObserveFunction(feature, name, output);
   }
   return result;
 }
@@ -990,11 +1059,12 @@ void RequeryOptions(const char* after) {
 }
 
 // HUD-less (design §2): the tag hooks forward the call unchanged, then report it. Nothing here calls Streamline but the original,
-// takes a lock of this unit's, or lets an exception out. A null frame token is forwarded and not reported (a game may pass one).
+// takes a lock of this unit's, or lets an observer exception out. Null frame tokens are forwarded unchanged.
 sl::Result OnSetTag(const sl::ViewportHandle& viewport, const sl::ResourceTag* tags, uint32_t count, sl::CommandBuffer* command_buffer) {
   const auto result = set_tag.original.load(std::memory_order_acquire)(viewport, tags, count, command_buffer);
   try {
-    if (observer.hud_tags) observer.hud_tags(&viewport, tags, count);
+    if (const auto callback = Callbacks().hud_tags; callback) callback(&viewport, tags, count);
+    if (result == sl::Result::eOk) fg_host::ObserveTags(nullptr, viewport, tags, count);
   } catch (...) {
   }
   return result;
@@ -1005,7 +1075,8 @@ sl::Result OnSetTagForFrame(const sl::FrameToken& frame, const sl::ViewportHandl
   const auto result = set_tag_for_frame.original.load(std::memory_order_acquire)(frame, viewport, tags, count, command_buffer);
   const sl::FrameToken* volatile address = &frame;  // Some games pass null despite the SDK reference.
   try {
-    if (address && observer.hud_tags_for_frame) observer.hud_tags_for_frame(address, &viewport, tags, count);
+    if (const auto callback = Callbacks().hud_tags_for_frame; address && callback) callback(address, &viewport, tags, count);
+    if (address && result == sl::Result::eOk) fg_host::ObserveTags(address, viewport, tags, count);
   } catch (...) {
   }
   return result;
@@ -1014,7 +1085,7 @@ sl::Result OnSetTagForFrame(const sl::FrameToken& frame, const sl::ViewportHandl
 sl::Result OnEvaluateFeature(sl::Feature feature, const sl::FrameToken& frame, const sl::BaseStructure** inputs,
                              uint32_t count, sl::CommandBuffer* command_buffer) {
   if (feature == sl::kFeatureDLSS_NR) slnr::BeforeEvaluate(inputs, count);
-  return evaluate_feature.original.load(std::memory_order_acquire)(feature, frame, inputs, count, command_buffer);
+  return fg_host::Evaluate(evaluate_feature.original.load(std::memory_order_acquire), feature, frame, inputs, count, command_buffer);
 }
 
 sl::Result OnFreeResources(sl::Feature feature, const sl::ViewportHandle& viewport) {
@@ -1024,10 +1095,42 @@ sl::Result OnFreeResources(sl::Feature feature, const sl::ViewportHandle& viewpo
   return result;
 }
 
-void BindExports(HMODULE module) {
+sl::Result OnNewToken(sl::FrameToken*&, const uint32_t*);
+void BindCoreExports(HMODULE module);
+sl::Result OnInit(const sl::Preferences& preferences, uint64_t version) {
+  // Cover exports cached before slInit, including the proxy upgrade entry.
+  BindCoreExports(interposer.load(std::memory_order_acquire));
+  fg_host::Runtime runtime;
+  runtime.shutdown = reinterpret_cast<PFun_slShutdown*>(sl_shutdown.target.load(std::memory_order_acquire));
+  runtime.get_feature = reinterpret_cast<PFun_slGetFeatureFunction*>(get_feature.target.load(std::memory_order_acquire));
+  runtime.get_token = reinterpret_cast<PFun_slGetNewFrameToken*>(new_frame_token.target.load(std::memory_order_acquire));
+  runtime.set_constants = reinterpret_cast<PFun_slSetConstants*>(get_proc.original.load(std::memory_order_acquire)(interposer.load(), "slSetConstants"));
+  // Our transient fallback is copied by Streamline; it is not a persistent game
+  // HUD input for the observer's NR path. Keep it out of those observer callbacks.
+  runtime.set_tag = set_tag.original.load(std::memory_order_acquire);
+  runtime.set_tag_for_frame = set_tag_for_frame.original.load(std::memory_order_acquire);
+  const auto result = fg_host::Init(sl_init.original.load(std::memory_order_acquire), interposer.load(), preferences, version, &runtime);
+  if (result == sl::Result::eOk) {
+    // Some export stubs cannot be patched until initialization has bound their implementation.
+    BindCoreExports(interposer.load(std::memory_order_acquire));
+    nr::Logf(nr::LogLevel::INFO, "Add frame generation core hooks: evaluate={} token={} tags={}/{}",
+        evaluate_feature.target != nullptr, new_frame_token.target != nullptr,
+        set_tag.target != nullptr, set_tag_for_frame.target != nullptr);
+  }
+  return result;
+}
+sl::Result OnNewToken(sl::FrameToken*& token, const uint32_t* index) {
+  const auto result = new_frame_token.original.load(std::memory_order_acquire)(token, index);
+  if (result == sl::Result::eOk) fg_host::NewToken(index);
+  return result;
+}
+
+void BindCoreExports(HMODULE module) {
   const auto resolve = [&](const char* name) { return reinterpret_cast<void*>(get_proc.original.load(std::memory_order_acquire)(module, name)); };
   // Streamline v2 returns a Result from slUpgradeInterface, and its tag exports have the signatures above. Do not attach this ABI to v1.
   if (resolve("slGetNativeInterface") && resolve(GET_FEATURE_EXPORT)) {
+    Attach(sl_init, resolve("slInit"), &OnInit);
+    Attach(new_frame_token, resolve("slGetNewFrameToken"), &OnNewToken);
     Attach(upgrade, resolve(UPGRADE_EXPORT), &OnUpgrade);
     Attach(set_tag, resolve(SET_TAG_EXPORT), &OnSetTag);
     Attach(set_tag_for_frame, resolve(SET_TAG_FOR_FRAME_EXPORT), &OnSetTagForFrame);
@@ -1037,13 +1140,19 @@ void BindExports(HMODULE module) {
     Attach(free_resources, resolve("slFreeResources"), &OnFreeResources);
   }
   Attach(get_feature, resolve(GET_FEATURE_EXPORT), &OnGetFeature);
+  if (auto target = get_feature.target.load(std::memory_order_acquire)) slfg::BindFeatureResolver(target);
+  Attach(factory, resolve("CreateDXGIFactory"), &OnFactory);
+  Attach(factory1, resolve("CreateDXGIFactory1"), &OnFactory1);
+  Attach(factory2, resolve("CreateDXGIFactory2"), &OnFactory2);
+}
+
+void BindExports(HMODULE module) {
+  BindCoreExports(module);
   if (get_feature.InstalledOriginal()) {
     void* function = nullptr;
     OnGetFeature(sl::kFeatureDLSS_G, SET_OPTIONS_NAME, function);
   }
-  Attach(factory, resolve("CreateDXGIFactory"), &OnFactory);
-  Attach(factory1, resolve("CreateDXGIFactory1"), &OnFactory1);
-  Attach(factory2, resolve("CreateDXGIFactory2"), &OnFactory2);
+  const auto resolve = [&](const char* name) { return reinterpret_cast<void*>(get_proc.original.load(std::memory_order_acquire)(module, name)); };
   Attach(vk_instance_proc, resolve("vkGetInstanceProcAddr"), &OnInstanceProc);
   Attach(vk_device_proc, resolve("vkGetDeviceProcAddr"), &OnDeviceProc);
   for (const auto* name : {"vkQueuePresentKHR", "vkCreateSwapchainKHR", "vkDestroySwapchainKHR", "vkGetSwapchainImagesKHR", "vkAcquireNextImageKHR", "vkAcquireNextImage2KHR"})
@@ -1064,10 +1173,17 @@ sl::Result FirstFeature(sl::Feature feature, const char* name, void*& output) {
   HMODULE module = interposer.load(std::memory_order_acquire);
   const auto original = reinterpret_cast<GetFeature>(get_proc.original.load(std::memory_order_acquire)(module, "slGetFeatureFunction"));
   Attach(get_feature, reinterpret_cast<void*>(original), &OnGetFeature);
+  if (auto target = get_feature.target.load(std::memory_order_acquire)) slfg::BindFeatureResolver(target);
   return original(feature, name, output);
 }
 
 sl::Result FirstUpgrade(void** v) { return FirstCall<&OnUpgrade>(upgrade, "slUpgradeInterface", v); }
+sl::Result FirstInit(const sl::Preferences& p, uint64_t version) {
+  return FirstCall<&OnInit>(sl_init, "slInit", std::cref(p), version);
+}
+sl::Result FirstNewToken(sl::FrameToken*& f, const uint32_t* i) {
+  return FirstCall<&OnNewToken>(new_frame_token, "slGetNewFrameToken", std::ref(f), i);
+}
 sl::Result FirstSetTag(const sl::ViewportHandle& v, const sl::ResourceTag* t, uint32_t c, sl::CommandBuffer* b) {
   return FirstCall<&OnSetTag>(set_tag, SET_TAG_EXPORT, std::cref(v), t, c, b);
 }
@@ -1092,7 +1208,9 @@ FARPROC WINAPI OnGetProc(HMODULE module, LPCSTR name) {
   if (!result || reinterpret_cast<uintptr_t>(name) <= 0xffffu || !enabled.load(std::memory_order_acquire)) return result;
   if (name[0] != 's' && name[0] != 'C' && name[0] != 'v') return result;
   FARPROC replacement = nullptr;
-  if (!std::strcmp(name, "slUpgradeInterface")) replacement = reinterpret_cast<FARPROC>(&FirstUpgrade);
+  if (!std::strcmp(name, "slInit")) replacement = reinterpret_cast<FARPROC>(&FirstInit);
+  else if (!std::strcmp(name, "slGetNewFrameToken")) replacement = reinterpret_cast<FARPROC>(&FirstNewToken);
+  else if (!std::strcmp(name, "slUpgradeInterface")) replacement = reinterpret_cast<FARPROC>(&FirstUpgrade);
   else if (!std::strcmp(name, "slGetFeatureFunction")) replacement = reinterpret_cast<FARPROC>(&FirstFeature);
   else if (!std::strcmp(name, SET_TAG_EXPORT)) replacement = reinterpret_cast<FARPROC>(&FirstSetTag);
   else if (!std::strcmp(name, "slEvaluateFeature")) replacement = reinterpret_cast<FARPROC>(&FirstEvaluateFeature);
@@ -1106,6 +1224,8 @@ FARPROC WINAPI OnGetProc(HMODULE module, LPCSTR name) {
   else if (!std::strcmp(name, "vkQueuePresentKHR")) replacement = reinterpret_cast<FARPROC>(&FirstVkPresent);
   if (!replacement || !IsInterposer(module) || Owner(reinterpret_cast<void*>(result)) != module) return result;
   const bool v2_only = (replacement == reinterpret_cast<FARPROC>(&FirstUpgrade) || replacement == reinterpret_cast<FARPROC>(&FirstSetTag)
+                        || replacement == reinterpret_cast<FARPROC>(&FirstInit)
+                        || replacement == reinterpret_cast<FARPROC>(&FirstNewToken)
                         || replacement == reinterpret_cast<FARPROC>(&FirstSetTagForFrame)
                         || replacement == reinterpret_cast<FARPROC>(&FirstEvaluateFeature)
                         || replacement == reinterpret_cast<FARPROC>(&FirstFreeResources));
@@ -1210,7 +1330,7 @@ template<class Spec>
 std::string AttachSlot(ProviderMethod<Spec>& method, void** vtable) {
   void* const address = vtable[Spec::SLOT];
   const Claim claim = Attach(method, address);
-  if (observer.diagnostic_dxgi) TraceMethod(Spec::NAME, address, claim);
+  if (Callbacks().diagnostic_dxgi) TraceMethod(Spec::NAME, address, claim);
   return std::string(Spec::NAME) + METHOD_RESULT_SEPARATOR + ClaimText(claim);
 }
 
@@ -1238,7 +1358,7 @@ bool BindProxyClasses(HMODULE module) {
   if (chain_table) {
     chain_methods = AttachSlot(present, chain_table) + METHOD_LIST_SEPARATOR + AttachSlot(present1, chain_table);
     // As BindChain: the resizes only for an observer that takes them.
-    if (observer.dxgi_resize) chain_methods += METHOD_LIST_SEPARATOR + AttachSlot(resize, chain_table) + METHOD_LIST_SEPARATOR + AttachSlot(resize1, chain_table);
+    if (Callbacks().dxgi_resize) chain_methods += METHOD_LIST_SEPARATOR + AttachSlot(resize, chain_table) + METHOD_LIST_SEPARATOR + AttachSlot(resize1, chain_table);
   }
   LogProxyClass(SWAPCHAIN_CLASS, module, chain_table, chain_methods);
   return factory_table || chain_table;
@@ -1356,22 +1476,51 @@ void BindProbes() {
 }  // namespace
 
 bool Start(HMODULE self, const Observer& callbacks) {
+  published_observer.store(std::make_shared<const Observer>(callbacks), std::memory_order_release);
+  if (!StartEarly(self)) return false;
+  Poll();
+  return true;
+}
+
+bool StartEarly(HMODULE self) {
+  static std::mutex start_mutex;
+  const std::lock_guard lock(start_mutex);
   if (enabled.load()) return true;
   if (hooks::EnsureMinHook() != MH_OK) return false;
   HMODULE pin{};
   if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(self), &pin)) return false;
   void* address = reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetProcAddress"));
   if (!address || !InstallDetour(get_proc, address, &OnGetProc)) return false;
-  observer = callbacks;
   TraceDxgi("Before FG DX12: diagnostic enabled");
   hooks::HoldMinHook();
   enabled.store(true, std::memory_order_release);
-  Poll();
+  // A statically linked application can already hold slInit's address. Patch
+  // that export too when the interposer is present, without probing DXGI.
+  if (HMODULE module = GetModuleHandleW(L"sl.interposer.dll")) {
+    const auto resolve = get_proc.original.load(std::memory_order_acquire);
+    if (resolve(module, "slGetNativeInterface")) {
+      interposer.store(module, std::memory_order_release);
+      Attach(sl_init, reinterpret_cast<void*>(resolve(module, "slInit")), &OnInit);
+    }
+  }
   return true;
+}
+
+void EnsureFeatureHooks() {
+  if (get_feature.InstalledOriginal()) return;
+  if (!StartEarly(Owner(reinterpret_cast<void*>(&EnsureFeatureHooks)))) return;
+  const auto module = GetModuleHandleW(L"sl.interposer.dll");
+  if (!module) return;
+  HMODULE empty = nullptr;
+  if (!interposer.compare_exchange_strong(empty, module) && empty != module) return;
+  const auto resolve = get_proc.original.load(std::memory_order_acquire);
+  Attach(get_feature, reinterpret_cast<void*>(resolve(module, GET_FEATURE_EXPORT)), &OnGetFeature);
+  if (auto target = get_feature.target.load(std::memory_order_acquire)) slfg::BindFeatureResolver(target);
 }
 
 void Poll() {
   if (!enabled.load(std::memory_order_acquire)) return;
+  if (!Callbacks().dxgi_present) return; // early path waits for normal AddonInit to probe factories
   static std::atomic<bool> bound;
   if (bound.load(std::memory_order_relaxed)) return;
   HMODULE module = GetModuleHandleW(L"sl.interposer.dll");
@@ -1396,7 +1545,7 @@ bool WatchGameFacing(IDXGISwapChain* chain, bool trace_method) {
   if (!chain || !Installed() || inside_present) return false;
   void* method = Vtable(chain)[PresentMethod::SLOT];
   const Claim claim = Attach(present, method);
-  if (trace_method && observer.diagnostic_dxgi) TraceMethod("ReShade native Present", method, claim);
+  if (trace_method && Callbacks().diagnostic_dxgi) TraceMethod("ReShade native Present", method, claim);
   if (!claim.Attached()) return false;
   ComPtr<IDXGISwapChain1> chain1;
   if (SUCCEEDED(chain->QueryInterface(IID_PPV_ARGS(&chain1)))) Attach(present1, Vtable(chain1.Get())[Present1Method::SLOT]);
@@ -1404,6 +1553,7 @@ bool WatchGameFacing(IDXGISwapChain* chain, bool trace_method) {
 }
 bool InsideOuterPresent() { return inside_present; }
 bool Installed() { return enabled.load(std::memory_order_acquire); }
+bool PresentationStarted() { return Installed() && Callbacks().dxgi_present != nullptr; }
 bool StreamlineLoaded() { return interposer.load(std::memory_order_acquire) != nullptr; }
 FgMode Mode() { return EffectiveMode(mode.load(std::memory_order_acquire), slfg::PanelFgOffActive()); }
 std::string_view ModeName(FgMode value) { return FG_MODE_NAMES[static_cast<size_t>(value)]; }

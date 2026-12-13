@@ -604,7 +604,8 @@ void DrawWorkingSize(const OverlayView& view, const Settings& settings) {
 constexpr const char* DlssReflexGroup(std::string_view key) {
   if (key == "DLSSPresetDLAA") return "DLSS presets";
   if (key == "DLSSRenderScaleDLAA") return "DLSS render scale";
-  if (key == "DLSSFGPreset") return "Frame generation";
+  if (key == "AddFrameGeneration") return "Frame generation";
+  if (key == "SmoothMotion") return "Smooth Motion";
   if (key == "ReflexMode") return "Reflex";
   if (key == "RayReconstructionPreset") return "Ray Reconstruction";
   if (key == "XmxGenerator") return "XMX";
@@ -617,6 +618,12 @@ bool DrawDlssReflexTab(const OverlayView& view, Settings* settings, OverlayState
   for (const SettingDescriptor& descriptor : SettingsSchema()) {
     if (descriptor.section != SettingSection::DLSS_REFLEX || descriptor.kind == SettingKind::KEY) continue;
     if (sizeof(void*) != 8 && descriptor.key == "ReflexFpsCapEnabled") continue;
+    if (sizeof(void*) != 8 && descriptor.key == "SmoothMotion") continue;
+    // The 32-bit add-on has no added-FG, FG preset, multiplier or Dynamic MFG implementation.
+    if (sizeof(void*) != 8
+        && (descriptor.key == "AddFrameGeneration" || descriptor.key == "DLSSFGPreset"
+            || descriptor.key == "FGMultiplier" || descriptor.key == "DynamicMFG"
+            || descriptor.key == "DynamicMFGTargetFps")) continue;
     if (const char* const next = DlssReflexGroup(descriptor.key); next != nullptr && next != group) {
       widgets::GroupHeading(next, nullptr, group != nullptr);
       group = next;
@@ -625,14 +632,16 @@ bool DrawDlssReflexTab(const OverlayView& view, Settings* settings, OverlayState
     if (descriptor.key == "XmxGenerator") label = "Intel XeFG generator";
     if (descriptor.key == "ReflexMode") label = "Mode";
     if (descriptor.key == "ReflexFpsCap") label = "FPS cap";
+    gui::BeginDisabled(descriptor.key == "AddFrameGeneration" && view.game_owns_fg);
     changed |= DrawRow(descriptor, view, settings, state, label);
+    gui::EndDisabled();
   }
   // What actually runs, gathered in one place at the bottom: a row says what was asked for, these say what the
   // runtime is doing with it.
-  const std::array<const std::string*, 10> live = {&view.dlss_live_line,     &view.rr_live_line,     &view.fg_live_line,
+  const std::array<const std::string*, 12> live = {&view.dlss_live_line,     &view.rr_live_line,     &view.fg_live_line, &view.added_fg_line,
                                                   &view.fg_hud_inputs_line, &view.fg_hud_tags_line,
                                                   &view.fg_multiplier_line, &view.dynamic_mfg_line, &view.frame_rate_line,
-                                                  &view.reflex_live_line,   &view.xmx_live_line};
+                                                  &view.reflex_live_line, &view.xmx_live_line, &view.smooth_motion_line};
   if (std::ranges::any_of(live, [](const std::string* line) { return !line->empty(); })) {
     widgets::GroupHeading("Currently", nullptr, true);
     for (const std::string* line : live) {
@@ -802,8 +811,7 @@ bool DrawHotkeyButton(const OverlayView& view, const SettingDescriptor& descript
   return changed;
 }
 
-// The title row: the name, what it is doing, and the cross. Dragging it moves the window by the mouse delta,
-// which DrawPanelHeader reads back into the position the window is placed at next frame.
+// The title band doubles as the panel's drag handle.
 bool DrawPanelHeader(OverlayState* state) {
   const float height = style::HeaderHeight();
   const ImVec2 at = gui::GetCursorScreenPos();
@@ -1371,25 +1379,13 @@ bool DrawPanel(const OverlayView& view, Settings* settings, OverlayState* state)
     state->panel_nav_choice = detail.nav_choice;
     if (stacked) widgets::NextGap(gutter);
     else gui::SameLine(0.f, gutter);
-    {
-      const ImVec2 pane_min = gui::GetCursorScreenPos();
-      const float pane_bottom = pane_min.y + detail_height;
-      float background_bottom = pane_bottom;
-      if (gui::BeginChild("##panel_right", ImVec2(right_width, detail_height), flags,
-                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse)) {
-        ScrollColumnWithWheel();
-        changed |= DrawDetailColumn(view, *settings, *state);
-        if (gui::GetScrollY() == 0.f) {
-          const float content_bottom = gui::GetCursorScreenPos().y - gui::GetStyle().ItemSpacing.y;
-          background_bottom = (std::min)(pane_bottom, content_bottom + style::CardInset());
-        }
-      }
-      gui::EndChild();
-      // The parent's draw list is rendered before its child. Size the surface to the content without
-      // changing the scroll viewport or moving a control as the focused setting changes.
-      style::Plate(gui::GetWindowDrawList(), pane_min, {pane_min.x + right_width, background_bottom},
-                   style::tokens::kGlassCard, style::tokens::kGlassCard, style::SurfaceRadius());
+    // Share the panel surface; the gutter and typography separate the explanation.
+    if (gui::BeginChild("##panel_right", ImVec2(right_width, detail_height), flags,
+                        ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse)) {
+      ScrollColumnWithWheel();
+      changed |= DrawDetailColumn(view, *settings, *state);
     }
+    gui::EndChild();
     detail = {};
     changed |= DrawEnableWarning(settings, state, view.dlss_explicit);
   }
@@ -1441,11 +1437,6 @@ bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState
                                         | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     if (visible) {
       state->panel_drew = true;  // the present handler blocks the game's input only while this window really draws
-      // The plate goes under everything the panel draws, the header included.
-      const ImVec2 plate = gui::GetWindowPos();
-      const ImVec2 plate_size = gui::GetWindowSize();
-      style::Plate(gui::GetWindowDrawList(), plate, {plate.x + plate_size.x, plate.y + plate_size.y},
-                   style::tokens::kFrostVeilTop, style::tokens::kFrostVeil, style::PanelRadius());
       // Sample both sides of the draw: Enter or Escape can close an input that consumed this press.
       state->text_input_this_frame = ImGui::GetInputTextState(ImGui::GetActiveID()) != nullptr;
       changed = DrawPanel(view, settings, state);

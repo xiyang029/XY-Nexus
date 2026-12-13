@@ -270,6 +270,8 @@ struct Settings {
   // The FG multiplier and Dynamic MFG (addon/sl_fg_hooks.hpp) and the Reflex override
   // (addon/reflex_override.hpp); each applies live on the game's next relevant call.
   FgMultiplierOverride fg_multiplier = FgMultiplierOverride::GAME;
+  bool add_frame_generation = false;
+  uint32_t smooth_motion_mode = 0u; // Driver / Off / On; DX11, DX12 and Vulkan.
   bool dynamic_mfg = false;
   uint32_t dynamic_mfg_target_fps = 0u;  // 0 = the display's refresh rate
   // The XMX mode (src/xmx/): let XeFG's own context generate inside DLSS-G's EvaluateFeature,

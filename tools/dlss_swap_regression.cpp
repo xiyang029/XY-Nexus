@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 #include "testing/ngx_parameters.hpp"
 #include "addon/ngx_bridge.hpp"
 
@@ -10,7 +11,7 @@
 // No game runtime, detours or graphics device are required to exercise the real retry/lifetime policy.
 namespace {
 using namespace uplift;
-void Check(bool value, const char* why) { if (!value) throw std::runtime_error(why); }
+using uplift::testing::Check;
 using Parameters = testing::NgxParameters<NVSDK_NGX_Result_FAIL_MissingInput, NVSDK_NGX_Result_FAIL_MissingInput>;
 unsigned attempts = 0u;
 unsigned allocated = 0u;

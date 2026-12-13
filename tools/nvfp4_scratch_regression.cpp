@@ -1,12 +1,11 @@
+#include "testing/check.hpp"
 #include <iostream>
 #include <stdexcept>
 #include "nr/timeline.hpp"
 // Exercise cache ownership without exposing private production state or allocating GPU memory.
 #include "nvfp4/NrFfnV2.cpp"
 
-void Check(bool value, const char* message) {
-  if (!value) throw std::runtime_error(message);
-}
+using uplift::testing::Check;
 
 int main() {
   try {

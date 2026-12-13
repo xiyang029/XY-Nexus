@@ -69,7 +69,6 @@ void XmxBackendSwitch(Gpu& gpu) {
   state.lastGenerated = true;
   state.batchPair = 7u;
   state.batchFrames = 3u;
-  state.stampPendingPair = 7u;
   state.stampPair[0] = 6u;
   state.contextResetOwed = false;  // the previous successful Execute consumed its reset
   uplift::xmx::SetEnabled(false);
@@ -78,7 +77,7 @@ void XmxBackendSwitch(Gpu& gpu) {
   Check(state.contextResetOwed, "XMX re-enable did not reset the retained XeFG context");
   Check(!state.frames[0].valid && state.frames[0].data.reset == 0u && state.current == 0u &&
             state.lastCaptureMs == 0u && !state.lastGenerated && state.batchPair == 0u &&
-            state.batchFrames == 0u && state.stampPendingPair == 0u && state.stampPair[0] == 0u,
+            state.batchFrames == 0u && state.stampPair[0] == 0u,
         "XMX re-enable retained the previous frame or timing history");
 
   Check(state.frames[0].backbuffer && state.outputs[0] && state.retired.Size() == 0u,
@@ -273,9 +272,8 @@ void XmxPairCopies(Gpu& gpu) {
   for (unsigned index = 1; index <= 5; ++index) {
     params.Set("DLSSG.MultiFrameIndex", index); bool written = false;
     Check(generator::Generate(gpu.list.Get(), &params, written), "XMX cached output copy failed");
-    Check(index == 5 ? state.stampPendingPair == 0 && state.stampPair[state.stampCurrent] == 1
-                     : state.stampPendingPair == 1 && state.stampPair[state.stampCurrent] == 0,
-          "XMX pair timing did not end on the last requested output");
+    Check(state.stampSlot == index && state.stampPair[index - 1] == 1,
+          "XMX evaluate timing crossed a provider scheduling boundary");
   }
   const auto result = gpu.Readback(output.Get(), UAV);
   // A one-output fallback at a higher multiplier maps every index to frame 1. The real
@@ -286,11 +284,14 @@ void XmxPairCopies(Gpu& gpu) {
   Check(generator::Generate(gpu.list.Get(), &params, written) && !written, "XMX repeated a real-frame output copy");
   const auto untouched = gpu.Readback(real.Get(), UAV);
   gpu.Submit();
+  generator::ReadStamps(true);
+  Check(state.gpuStageSamples == 6 && state.gpuStageTotalUs[1] == 0,
+        "XMX copy-only samples reported generator work or lost an evaluate");
   for (unsigned y = 0; y < 2; ++y) for (unsigned x = 0; x < 2; ++x)
     Check(result.At<uint32_t>(x, y) == pixels[y * 2 + x] && untouched.At<uint32_t>(x, y) == 0,
           "XMX cached/repeated outputs changed pixels");
   state = std::move(saved);
-  std::cout << "PASS XMX complete-pair timestamps and no repeated real-output copy at capacity fallback\n";
+  std::cout << "PASS XMX per-evaluate timestamps, copy-only stages and no repeated real-output copy at capacity fallback\n";
 }
 
 void XmxInputs(Gpu& gpu) {

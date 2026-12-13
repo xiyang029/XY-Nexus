@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 #include "testing/ngx_parameters.hpp"
 #include "addon/dlss_ratio.hpp"
 #include "addon/dlss_settings.hpp"
@@ -11,7 +12,7 @@ namespace {
 using namespace uplift;
 using Callback = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter*);
 
-void Check(bool condition, const char* why) { if (!condition) throw std::runtime_error(why); }
+using uplift::testing::Check;
 
 using Parameters = testing::NgxParameters<>;
 

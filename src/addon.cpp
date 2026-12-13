@@ -1,4 +1,6 @@
 #include <Windows.h>
+#include "fg_host/streamline_sr.hpp"
+#include "ui/localization.hpp"
 
 #include <d3d10_1.h>
 #include <d3d11.h>
@@ -27,6 +29,8 @@
 
 #include "addon/bridge_strikes.hpp"
 #include "addon/streamline_present.hpp"
+#include "smooth_motion/runtime.hpp"
+#include "addon/smooth_motion_profile.hpp"
 #include "addon/before_fg_device.hpp"
 #include "addon/before_fg_dx12.hpp"
 #include "addon/before_fg_report.hpp"
@@ -402,6 +406,9 @@ class AddonRouting final : public addon::NgxRouting {
 };
 
 struct AddonState {
+  uplift::smooth_motion::Runtime smooth_motion;
+  std::string smooth_motion_logged_status;
+  addon::SmoothMotionProfile smooth_motion_profile;
   std::shared_mutex mutex;
   std::shared_mutex queue_mutex;
   struct QueueRecord { api::command_queue* queue; api::device* device; };
@@ -461,11 +468,6 @@ struct AddonState {
   std::filesystem::path game_directory;
   std::filesystem::path ngx_data_directory;
   std::filesystem::path latch_marker_path;   // computed once, at AddonInit
-  // The first request to enable XMX arms the crash marker. The third consecutive attempt after
-  // two unclean ones consumes it and leaves XMX off for this run.
-  std::filesystem::path xmx_crash_marker;
-  std::atomic<bool> xmx_crash_marker_armed{false};
-  bool safe_mode = false;
   bool snippet_hashed = false;               // the ~166 MB runtime is hashed at most once per process
   bool warned_no_immediate_list = false;     // ReShade gave no immediate list for a presenting queue
   bool warned_invalid_snippet_path = false;  // SnippetPath was not valid UTF-8: logged once
@@ -518,21 +520,7 @@ void ApplyProcessSettings(AddonState& state) {
   const auto& settings = state.settings;
   addon::InstallLogBridge(settings.log_level);
   const bool wants_xmx = settings.xmx_generator && !addon::PanelFgOff(settings);
-  // Don't count runs that never request XMX, including forced FG Off. Check before enabling
-  // it, whether the request came from the INI at startup or from a live panel change.
-  if (wants_xmx && !state.safe_mode && !state.xmx_crash_marker_armed.load(std::memory_order_relaxed)) {
-    const uint32_t previous = addon::ReadXmxCrashStreak(state.xmx_crash_marker);
-    if (previous >= 2u) {
-      state.safe_mode = true;
-      addon::DeleteXmxCrashMarker(state.xmx_crash_marker);
-      nr::Logf(nr::LogLevel::WARN, "safe mode: {} previous starts did not exit cleanly; XMX is off for this run", previous);
-    } else {
-      addon::WriteXmxCrashMarker(state.xmx_crash_marker, previous + 1u);
-      state.xmx_crash_marker_armed.store(true, std::memory_order_release);
-    }
-  }
-  // Safe mode is an override for this run only; leave the user's setting untouched.
-  uplift::xmx::SetEnabled(wants_xmx && !state.safe_mode);
+  uplift::xmx::SetEnabled(wants_xmx);
   // The NGX runtime reads it when the snippet next loads.
   SetEnvironmentVariableW(L"__NGX_SHOW_INDICATOR", (settings.show_nv_indicator ? L"1024" : nullptr));
 }
@@ -587,10 +575,59 @@ void PushPresetGates(AddonState& state, const ui::Settings& settings) {
   PushFgRuntimeChoices(settings);
 }
 
+void StartPresentationObservation();
+
+void LogSmoothMotionError(const AddonState& state) {
+  if (const int error = state.smooth_motion_profile.Error())
+    nr::Logf(nr::LogLevel::INFO, "Smooth Motion DRS mode {} failed ({})", state.settings.smooth_motion_mode, error);
+}
+
+void RequestSmoothMotion(AddonState& state) {
+  const auto mode = static_cast<uplift::smooth_motion::Mode>(state.settings.smooth_motion_mode);
+  state.smooth_motion_profile.Request(state.game_exe_path, mode, state.config);
+  LogSmoothMotionError(state);
+}
+
 // After the overlay or the hotkey changed a setting.
 void SaveAndApply(AddonState* state) {
   state->settings = ui::Sanitized(state->settings);
   ui::SaveSettings(state->settings, &state->config);
+  RequestSmoothMotion(*state);
+  {
+    // Preserve other early addons. ReShade stores this list separated by NULs.
+    size_t size = 0;
+    reshade::get_config_value(nullptr, "ADDON", "LoadFromDllMain", nullptr, &size);
+    std::string list(size, '\0');
+    if (size) reshade::get_config_value(nullptr, "ADDON", "LoadFromDllMain", list.data(), &size);
+    const auto addon_name = addon::host::ModulePath(state->self_module).filename().string();
+    std::string entries;
+    bool found = false;
+    size_t start = 0;
+    while (start < list.size()) {
+      const size_t end = list.find_first_of("\0,", start, 2);
+      const auto item = list.substr(start, end - start);
+      if (!item.empty()) {
+        if (_stricmp(item.c_str(), addon_name.c_str()) == 0) {
+          found = true;
+        } else {
+          entries += item;
+          entries += '\0';
+        }
+      }
+      if (end == std::string::npos) break;
+      start = end + 1;
+    }
+    const bool enabled = state->settings.add_frame_generation;
+    if (enabled && !found) {
+      entries += addon_name;
+      entries += '\0';
+    }
+    // The early load exists for Add frame generation; disabling it must not leave the
+    // add-on scheduled for DllMain loading forever.
+    if (found != enabled) reshade::set_config_value(nullptr, "ADDON", "LoadFromDllMain", entries.data(), entries.size());
+  }
+  uplift::fg_host::Configure(state->settings.add_frame_generation, state->addon_directory);
+  if (state->settings.add_frame_generation) StartPresentationObservation();
   state->poller.Seen(state->settings.enabled);
   ApplyProcessSettings(*state);
   PublishSettings(*state);
@@ -1553,6 +1590,7 @@ IUnknown* ReflexDevice(api::device* device) {
 
 void OnDestroyDevice(api::device* device) {
   try {
+    if (device->get_api() == api::device_api::d3d12) uplift::fg_host::ForgetDevice(reinterpret_cast<ID3D12Device*>(device->get_native()));
     if (device->get_api() == api::device_api::d3d12) g_state->hud_tags.Clear();  // HUD-less: no reference outlives the device
     // A D3D11 device's bridge goes after the lock. It releases the private device ReShade
     // returned, whose destroy_device comes back into this handler on this thread.
@@ -1695,7 +1733,6 @@ void OnInitCommandList(api::command_list* cmd_list) {
   }
   UPLIFT_CATCH("init_command_list", )
 }
-
 void OnDestroyCommandList(api::command_list* cmd_list) {
   try {
     if (cmd_list->get_device()->get_api() == api::device_api::vulkan) {
@@ -2138,14 +2175,7 @@ void BeforeFgResized(IDXGISwapChain* chain, UINT count, IUnknown* const* queues,
   } UPLIFT_CATCH("before_fg_resize", )
 }
 
-void BeforeFgInitDevice(api::device* device) {
-  try {
-    const auto graphics = device->get_api();
-    if (graphics == api::device_api::d3d12 && !t_holds_lock_for_nr)
-      addon::ObserveNativeColorAllocations(reinterpret_cast<ID3D12Device*>(device->get_native()));
-    if (graphics != api::device_api::d3d12 && graphics != api::device_api::vulkan) return;
-    // A bridged game can create Uplift's private D3D12 device while running NR.
-    if (t_holds_lock_for_nr || addon::streamline::Installed()) return;
+void StartPresentationObservation() {
     std::call_once(g_state->before_fg_start, [] {
       if (addon::host::PinReshade(reshade::internal::get_reshade_module_handle()) && addon::streamline::Start(g_state->self_module, {.dxgi_created = BeforeFgCreated, .dxgi_present = BeforeFgDxgi, .vk_present = BeforeFgVk, .dxgi_resize = BeforeFgResized,
                                                                                  .vk_created = BeforeFgVkCreated, .vk_images = BeforeFgVkImages, .vk_destroyed = BeforeFgVkDestroyed,
@@ -2157,19 +2187,40 @@ void BeforeFgInitDevice(api::device* device) {
         nr::Log(nr::LogLevel::WARN, uplift::text::BeforeFgNoteLine(BeforeFgNote::HOOKS_UNAVAILABLE));
       }
     });
+}
+
+void BeforeFgInitDevice(api::device* device) {
+  try {
+    if (t_holds_lock_for_nr) return;  // Uplift's private D3D12 device.
+    const auto graphics = device->get_api();
+    if (graphics != api::device_api::d3d11 && graphics != api::device_api::d3d12 && graphics != api::device_api::vulkan) return;
+    {
+      const std::unique_lock lock(g_state->mutex);
+      RequestSmoothMotion(*g_state);
+    }
+    if (graphics == api::device_api::d3d11) return;
+    if (graphics == api::device_api::d3d12) {
+      uplift::fg_host::PrepareHost();
+      addon::streamline::Poll();
+      addon::ObserveNativeColorAllocations(reinterpret_cast<ID3D12Device*>(device->get_native()));
+    }
+    if (!addon::streamline::PresentationStarted()) StartPresentationObservation();
   } UPLIFT_CATCH("before_fg_init_device", )
 }
 
-// ReShade 6.8 passes `resize` with both swapchain events; Uplift's own hooks read the chain only.
-void BeforeFgDestroyChain(api::swapchain* chain, bool /*resize*/) noexcept {
+void BeforeFgDestroyChain(api::swapchain* chain, bool resize) noexcept {
   try {
-    if (!addon::streamline::Installed()) return;
-    const auto graphics = chain->get_device()->get_api();
-    if (graphics != api::device_api::d3d12 && graphics != api::device_api::vulkan) return;
-    const std::unique_lock lock(g_state->mutex);
-    const auto found = g_state->devices.find(chain->get_device());
+    auto* device = chain->get_device();
+    const auto graphics = device->get_api();
+    if (graphics != api::device_api::d3d11 && graphics != api::device_api::d3d12 && graphics != api::device_api::vulkan) return;
+    std::unique_lock lock(g_state->mutex);
+    g_state->smooth_motion.Forget(reinterpret_cast<void*>(chain->get_native()));
+    if (graphics == api::device_api::d3d11 || !addon::streamline::Installed()) return;
+    const auto found = g_state->devices.find(device);
     if (found == g_state->devices.end() || found->second.selector.Primary() != chain) return;
     found->second.before_fg.Reset();
+    lock.unlock();
+    if (!resize && graphics == api::device_api::d3d12) uplift::fg_host::ForgetSwapchain();
   } UPLIFT_CATCH("before_fg_destroy", )
 }
 
@@ -2900,6 +2951,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
     const HoldsLockForNr holds;
     AddonState& state = *g_state;
 
+    if (state.smooth_motion_profile.Poll(state.game_exe_path, state.config)) LogSmoothMotionError(state);
     addon::host::PollEnabled(state, now);
     // Collect tags for Before FG correction, including the forced-Off case while the game still requests FG.
     state.bridge.SetHideHudless(state.settings.hide_hudless);
@@ -2929,6 +2981,19 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
       addon::host::CountVulkanPresent(entry, device);
     }
     if (!entry.selector.OnPresent(swapchain, now)) return;
+    if (device_api == api::device_api::d3d11 || device_api == api::device_api::d3d12 || vulkan) {
+      // Pin ReShade before installing any callback that survives add-on unload.
+      if (state.settings.smooth_motion_mode == 0u || addon::host::PinReshade(reshade::internal::get_reshade_module_handle()))
+        state.smooth_motion.Apply(reinterpret_cast<void*>(swapchain->get_native()),
+                                 static_cast<uplift::smooth_motion::Mode>(state.settings.smooth_motion_mode),
+                                 vulkan ? uplift::smooth_motion::Api::VULKAN :
+                                 device_api == api::device_api::d3d12 ? uplift::smooth_motion::Api::DX12 : uplift::smooth_motion::Api::DX11);
+      if (state.smooth_motion_logged_status != state.smooth_motion.Status()) {
+        state.smooth_motion_logged_status = state.smooth_motion.Status();
+        nr::Logf(nr::LogLevel::INFO, "{}", state.smooth_motion_logged_status);
+      }
+    }
+    if (device_api == api::device_api::d3d12) uplift::fg_host::ObservePrimaryPresent(BeforeFgTrace());
     reflex.device = ReflexDevice(device);
     reflex.choices = addon::reflex::Desired();
     if (!panel_off_correction && (!correction_on || !fg_reads_uplift)) entry.hud_note.clear();
@@ -3456,6 +3521,12 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
     }
     const addon::TriggerPoint point = entry.before_fg.outer_owns_frame ? addon::TriggerPoint::NONE
         : entry.context->BeginFrame(frame_queue, frame_settings, frame_facts, target, entry.marker.handle != 0u, now);
+    if (device_api == api::device_api::d3d12 && !Bridged(entry)) {
+      const auto detected = entry.context->ObservedFrameGeneration();
+      uplift::fg_host::ObserveFrameGeneration(detected.active,
+          detected.from_ngx || (entry.context->HasFrameGenerationSamples()
+              && state.bridge.Registry().UpscalerLive(device, ngx_hooks::NgxApi::D3D12)), now);
+    }
     if (early_begun.n && point != addon::TriggerPoint::PRESENT) entry.context->CancelFrame();  // N is recorded into here or not at all
     if (entry.d3d11_bridge) {
       // The shares of what no longer runs go now: the DLSS stages' when NR runs at Present, the ring when its copies are not wanted (NR off
@@ -3866,6 +3937,19 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
     }
     const auto now = std::chrono::steady_clock::now();
     ui::OverlayView view = {.status_line = "OFF", .last_key_pressed = runtime->last_key_pressed()};
+    view.game_owns_fg = uplift::fg_host::GameOwnsFrameGeneration();
+    if (state.settings.smooth_motion_mode != 0u) {
+      view.smooth_motion_line = ui::Localize(state.settings.language,
+          (runtime->get_device()->get_api() == api::device_api::d3d11 || runtime->get_device()->get_api() == api::device_api::d3d12 || runtime->get_device()->get_api() == api::device_api::vulkan)
+              ? state.smooth_motion.Status() : std::string("Smooth Motion: Uplift live control for this API is not implemented yet"));
+    }
+    if (state.smooth_motion_profile.Pending()) {
+      view.smooth_motion_line = ui::Localize(state.settings.language, "Smooth Motion: saving NVIDIA profile");
+    } else if (const int error = state.smooth_motion_profile.Error()) {
+      view.smooth_motion_line = ui::Localize(state.settings.language, "Smooth Motion: DRS sync failed") +
+                                std::format(" ({})", error);
+    }
+    if (state.settings.add_frame_generation || view.game_owns_fg) view.added_fg_line = ui::Localize(state.settings.language, uplift::fg_host::Status());
     const auto found = state.devices.find(runtime->get_device());
     const api::device_api overlay_device_api = runtime->get_device()->get_api();
     // On Vulkan, Before upscaling and After DLSS are explicit choices, offered where native NR can run.
@@ -4327,7 +4411,7 @@ void OnVulkanBindPipeline(api::command_list* /*cmd_list*/, api::pipeline_stage s
 }
 
 bool KeepsAddonRegistered() {
-  return g_state->hooks.Started() || vk::DeviceHook::Installed() || addon::streamline::Installed() || addon::reflex::HookInstalled();
+  return g_state->hooks.Started() || vk::DeviceHook::Installed() || addon::streamline::Installed() || addon::reflex::HookInstalled() || uplift::smooth_motion::Installed();
 }
 
 }  // namespace
@@ -4360,17 +4444,20 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   g_state->settings = ui::LoadSettings(g_state->config, &warnings);
   g_state->e2e.Initialize();
   g_state->game_exe_path = addon::host::ModulePath(nullptr);
+  g_state->addon_directory = addon::host::ModulePath(addon_module).parent_path();
+  const auto diagnostic = g_state->config.Get("DiagnosticBeforeFG");
+  g_state->diagnostic_before_fg = diagnostic && ui::ParseBoolSetting(*diagnostic).value_or(false);
   const std::filesystem::path state_directory = addon::UpliftStateDirectory();
-  g_state->xmx_crash_marker = addon::XmxCrashMarkerPath(state_directory, g_state->game_exe_path);
   ApplyProcessSettings(*g_state);
   // The live DLSS preset swap's gate (SaveAndApply keeps both current): the ini may carry choices already.
   PushPresetGates(*g_state, g_state->settings);
+  uplift::fg_host::Configure(g_state->settings.add_frame_generation, g_state->addon_directory);
+  if (g_state->settings.add_frame_generation) StartPresentationObservation();
   addon::EnsureFgPresetHook();  // the watchdog waits for nvapi64.dll, before any NvAPI caller
-  addon::slfg::EnsureSlFgHooks();  // and for sl.interposer.dll, before the game asks for the FG functions
+  addon::slfg::EnsureSlFgHooks();  // share the feature hook; later exports are caught by GetProcAddress
   addon::reflex::EnsureReflexHook([reshade_module] { return addon::host::PinReshade(reshade_module); });
   addon::host::ApplyStartEnabled(*g_state);
 
-  g_state->addon_directory = addon::host::ModulePath(addon_module).parent_path();
   addon::SetNvfp4AssetsDirectory(g_state->addon_directory);
   g_state->game_directory = g_state->game_exe_path.parent_path();
   // NGX data and the crash markers all share the same UPLIFT_STATE_DIR override.
@@ -4392,8 +4479,6 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   }
   g_state->front->SettingsChanged(g_state->settings);
 
-  const auto diagnostic = g_state->config.Get("DiagnosticBeforeFG");
-  g_state->diagnostic_before_fg = diagnostic && ui::ParseBoolSetting(*diagnostic).value_or(false);
   // The NGX hooks, unless NgxHooks = Off.
   std::string hook_error;
   const bool hooks_started =
@@ -4460,6 +4545,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   reshade::register_event<reshade::addon_event::destroy_effect_runtime>(addon::host::OnDestroyEffectRuntime<g_state>);
   reshade::register_event<reshade::addon_event::reshade_set_current_preset_path>(addon::host::OnSetCurrentPresetPath<g_state>);
   reshade::register_event<reshade::addon_event::present>(OnPresent);
+  PushFgRuntimeChoices(g_state->settings);
   reshade::register_event<reshade::addon_event::reshade_begin_effects>(OnBeginEffects);  // 1.1.6
   reshade::register_event<reshade::addon_event::reshade_render_technique>(OnRenderTechnique);
   reshade::register_event<reshade::addon_event::reshade_finish_effects>(OnFinishEffects);
@@ -4504,17 +4590,40 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
 }
 
 extern "C" __declspec(dllexport) void AddonUninit(HMODULE addon_module, HMODULE reshade_module) {
+  if (!g_state || g_process_exiting.load(std::memory_order_acquire)) return;
+  // The last Present may have queued a save. Finish it while ReShade still owns the config.
+  {
+    const std::unique_lock lock(g_state->mutex);
+    g_state->smooth_motion_profile.Drain(g_state->game_exe_path, g_state->config);
+  }
   // With the NGX hooks running Uplift is pinned: its detours and events live as long as the process,
   // so it stays registered (ReShade 6.5.1+ keeps it; older versions keep its events, not its tab).
   // The Vulkan, Streamline and Reflex hooks also keep their detours and events for the process.
-  if (g_state == nullptr || KeepsAddonRegistered()) return;
+  if (KeepsAddonRegistered()) return;
   // With no module pin the Direct3D 9 helper exits here. A pinned add-on relies on QUIT, the helper's idle exit or its kill-on-close job.
   g_state->front->Quit();
   addon::RemoveLogBridge();
   reshade::unregister_addon(addon_module, reshade_module);
 }
 
-BOOL APIENTRY DllMain(HMODULE /*module*/, DWORD reason, LPVOID reserved) {
+// Keep the large path buffer off thread-attach/detach stacks (GPU driver threads
+// may have small stacks). Do not inline it into DllMain's common prologue.
+__declspec(noinline) void PrepareFrameGenerationImports(HMODULE module) {
+  // Loader-lock path: patch imports only. MinHook, logging and runtime configuration
+  // are deferred until the application actually calls slInit, outside DllMain.
+  wchar_t path[32768]{};
+  const DWORD n = GetModuleFileNameW(module, path, static_cast<DWORD>(std::size(path)));
+  if (n && n < std::size(path)) {
+    if (wchar_t* slash = wcsrchr(path, L'\\')) {
+      slash[1] = L'\0';
+      if (wcscat_s(path, L"ReShade.ini") == 0 && GetPrivateProfileIntW(L"Uplift", L"AddFrameGeneration", 0, path) != 0)
+        addon::streamline::PrepareEarlyImports(module);
+    }
+  }
+}
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
+  if (reason == DLL_PROCESS_ATTACH) PrepareFrameGenerationImports(module);
   // No ReShade check here (AddonInit refuses a load without ReShade's module): get_reshade_module_handle() finds ReShade by
   // enumerating the process modules and caches that first answer for the process. In a game whose loader hides ReShade from that enumeration
   // (Denuvo's virtualised loaders do), the refusal would raise ERROR_DLL_INIT_FAILED (1114) and leave the cached handle null for the AddonInit
@@ -4527,11 +4636,6 @@ BOOL APIENTRY DllMain(HMODULE /*module*/, DWORD reason, LPVOID reserved) {
     // A clean exit is no crash: the native marker goes (no lock, no allocation; the path was made at AddonInit and is never freed).
     if (g_state != nullptr && g_state->vk_native_marker_pending.load(std::memory_order_acquire)) {
       DeleteFileW(g_state->vk_native_marker.c_str());
-    }
-    // 1.8.3 (upstream 7dbb337): and the XMX crash streak ends here -- this path is only reached when
-    // the process itself is ending, not when ReShade unloads a launcher's copy (reserved == nullptr).
-    if (g_state != nullptr && g_state->xmx_crash_marker_armed.load(std::memory_order_acquire)) {
-      DeleteFileW(g_state->xmx_crash_marker.c_str());
     }
   }
   return TRUE;

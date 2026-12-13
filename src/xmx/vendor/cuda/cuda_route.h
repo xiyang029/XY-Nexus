@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace xefg_cuda
 {
@@ -65,5 +66,14 @@ struct Status
 Status Snapshot() noexcept;
 // Keep the previous counters when the route lock is busy.
 void RefreshCounters(Counters& out) noexcept;
+// Offline diagnostics only. EndGpuProfile requires the caller to have waited
+// for the recording queue fence. Production Evaluate never enables this.
+struct LayerProfile {
+    std::string program;
+    uint32_t calls{};
+    double gpuUs{}, prepareCpuUs{}, descriptorsCpuUs{}, launchCpuUs{};
+};
+bool BeginGpuProfile();
+std::vector<LayerProfile> EndGpuProfile(uint64_t frequency);
 
 }

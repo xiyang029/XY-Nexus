@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 #include <array>
 #include <cmath>
 #include <iostream>
@@ -16,7 +17,7 @@
 
 using namespace uplift;
 namespace {
-void Check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
+using uplift::testing::Check;
 
 struct Store final : ui::ConfigStore {
   std::map<std::string, std::string, std::less<>> values;
@@ -534,6 +535,8 @@ void DynamicTranslations() {
 }  // namespace
 
 int main() try {
+  const auto* smooth_motion = ui::FindSetting("SmoothMotion");
+  Check(smooth_motion && !(smooth_motion->flags & ui::setting_flags::NEXT_START), "Smooth Motion must remain a live choice");
   CustomHeightAndFov();
   PreSrCanvas();
   SliderCoalescing();

@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 #include <Windows.h>
 #include <imgui.h>
 #include <vector>
@@ -11,7 +12,7 @@
 #include "ui/panel_context.hpp"
 
 namespace {
-void Check(bool value, const char* why) { if (!value) throw std::runtime_error(why); }
+using uplift::testing::Check;
 
 class Sink final : public uplift::ui::PanelFrameSink {
  public:
@@ -170,6 +171,19 @@ int main() try {
   settings.native_nr_mode = NativeNrMode::OFF;
   state.panel_tab = 0;
   view.card = {};  // The standalone preview has no game/runtime status yet.
+  // A second runtime must not replace the surviving panel's bold font with its own.
+  {
+    Sink other_sink;
+    PanelContext other_panel;
+    OverlayState other_state;
+    OpenPanel(&other_state);
+    const auto saved = settings;
+    for (unsigned frame = 0; frame != 3; ++frame) {
+      other_panel.DrawFrame(input, other_sink, nullptr, view, &settings, &other_state);
+      panel.DrawFrame(input, sink, nullptr, view, &settings, &state);
+    }
+    Check(settings == saved && other_sink.draws > 0, "interleaved panel contexts changed settings or failed to draw");
+  }
   for (unsigned frame = 0; frame != 20; ++frame) panel.DrawFrame(input, sink, nullptr, view, &settings, &state);
   Check(settings.enabled, "empty preview status changed Enable");
   for (const auto& card : {off_card, failed_card, latched_card}) {
@@ -265,7 +279,7 @@ int main() try {
   panel.DrawFrame(input, sink, window.handle, view, &settings, &state);
   Check(state.panel_tab == 0, "stretched window mouse hit testing missed General tab");
   panel.Suspend();
-  std::cout << "PASS 2.1.0 status cards, motion-copy fallback/recovery, actions and note priority, upstream diagnostic-note priority, all six panel tabs in English and Chinese, mouse clicks, atlas lifecycle and valid draw geometry\n";
+  std::cout << "PASS 2.1.0 status cards, motion-copy fallback/recovery, actions and note priority, upstream diagnostic-note priority, all six panel tabs in English and Chinese, mouse clicks, independent panel fonts, atlas lifecycle and valid draw geometry\n";
   return 0;
 } catch (const std::exception& error) {
   std::cerr << "FAIL: " << error.what() << '\n';

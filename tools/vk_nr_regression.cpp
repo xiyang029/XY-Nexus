@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 #include <Windows.h>
 #include <DirectXPackedVector.h>
 #include <algorithm>
@@ -23,7 +24,7 @@
 #include "vk/present_relay_host.hpp"
 
 using namespace uplift;
-void Check(bool yes, const char* what) { if (!yes) throw std::runtime_error(what); }
+using uplift::testing::Check;
 void Vk(VkResult r) { if (r != VK_SUCCESS) throw std::runtime_error("Vulkan result " + std::to_string(r)); }
 constexpr VkImageSubresourceLayers layers{VK_IMAGE_ASPECT_COLOR_BIT, 0u, 0u, 1u};
 constexpr VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u};

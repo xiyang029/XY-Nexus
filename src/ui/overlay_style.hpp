@@ -32,46 +32,43 @@ constexpr ImVec4 Fade(const ImVec4& color, float alpha) {
 
 constexpr ImVec4 kTransparent = ImVec4(0.f, 0.f, 0.f, 0.f);
 
-// Low-contrast neutral surfaces; colour is reserved for active controls and status.
-// The draw list cannot blur the game frame, so this veil gives the panel its muted glass surface.
-constexpr ImVec4 kFrostVeilTop = Hex(0x272C34, 0.82f);
-constexpr ImVec4 kFrostVeil = Hex(0x1E2228, 0.78f);
-constexpr ImVec4 kGlassCard = Hex(0xFFFFFF, 0.07f);
-constexpr ImVec4 kBgControl = Hex(0x2A2E35);
-constexpr ImVec4 kBgPopup = Hex(0x24282E);
-constexpr ImVec4 kBgControlHover = Hex(0x353A42);
-constexpr ImVec4 kBgControlActive = Hex(0x3C424C);
-constexpr ImVec4 kBorder = Hex(0xFFFFFF, 0.09f);
-constexpr ImVec4 kTextPrimary = Hex(0xF4F5F7);
-constexpr ImVec4 kTextSecondary = Hex(0xC2C5CE);
-constexpr ImVec4 kTextTertiary = Hex(0x9DA2AF);
-constexpr ImVec4 kTextFaint = Hex(0x848997);
-constexpr ImVec4 kBad = Hex(0xD99691);
-constexpr ImVec4 kAccent = Hex(0xA8B8D0);
-constexpr ImVec4 kPrimary = Hex(0x53677F);
+// A light amount of transparency keeps the game visible without washing out text.
+constexpr ImVec4 kBgPanel = Hex(0x18191C, 0.85f);
+constexpr ImVec4 kBgCard = Hex(0x1E1F23);
+constexpr ImVec4 kBgControl = Hex(0x28292E);
+constexpr ImVec4 kBgPopup = Hex(0x222327, 0.99f);
+constexpr ImVec4 kBgControlHover = Hex(0x303136);
+constexpr ImVec4 kBgControlActive = Hex(0x38393F);
+constexpr ImVec4 kBorder = Hex(0xFFFFFF, 0.06f);
+constexpr ImVec4 kTextPrimary = Hex(0xEEEFF1);
+constexpr ImVec4 kTextSecondary = Hex(0xAFB0B8);
+constexpr ImVec4 kTextTertiary = Hex(0x96979F);
+constexpr ImVec4 kTextFaint = Hex(0x85868F);
+constexpr ImVec4 kBad = Hex(0xD99A9E);
+constexpr ImVec4 kAccent = Hex(0xC8C9D1);
+constexpr ImVec4 kPrimary = Hex(0x7169B2);
 constexpr ImVec4 kPrimaryHover = Mix(kPrimary, kTextPrimary, 0.12f);
 constexpr ImVec4 kPrimaryActive = Mix(kPrimary, Hex(0x000000), 0.14f);
 constexpr ImVec4 kOnPrimary = Hex(0xFFFFFF);
 constexpr ImVec4 kAccentHalo = Fade(kAccent, 0.22f);
 constexpr ImVec4 kAccentStrong = Fade(kAccent, 0.70f);
-constexpr ImVec4 kSelected = Fade(kAccent, 0.16f);
-constexpr ImVec4 kSurfaceHover = Fade(kTextPrimary, 0.065f);
-constexpr ImVec4 kSurfaceActive = Fade(kTextPrimary, 0.12f);
-constexpr ImVec4 kScrollbar = Fade(kTextPrimary, 0.07f);
-constexpr ImVec4 kScrollbarHover = Fade(kTextPrimary, 0.13f);
-constexpr ImVec4 kScrollbarActive = Fade(kTextPrimary, 0.20f);
+constexpr ImVec4 kSurfaceHover = Fade(kTextPrimary, 0.035f);
+constexpr ImVec4 kSurfaceActive = Fade(kTextPrimary, 0.065f);
+constexpr ImVec4 kScrollbar = Fade(kTextPrimary, 0.13f);
+constexpr ImVec4 kScrollbarHover = Fade(kTextPrimary, 0.20f);
+constexpr ImVec4 kScrollbarActive = Fade(kTextPrimary, 0.28f);
 constexpr ImVec4 kNavHighlight = Fade(kTextPrimary, 0.70f);
 constexpr ImVec4 kNavDim = Hex(0x000000, 0.35f);
 constexpr ImVec4 kModalDim = Hex(0x000000, 0.55f);
 constexpr ImVec4 kIconDisabled = Fade(kTextTertiary, 0.32f);
 
 constexpr float kBaseFont = 13.f;      // unit reference for the existing panel geometry
-constexpr float kBodyFont = 19.f;      // body size in pixels at 96 DPI
-constexpr float kTitleScale = 1.22f;
-constexpr float kHeadingScale = 1.15f;
-constexpr float kGroupHeadingScale = 1.12f;
+constexpr float kBodyFont = 18.f;      // body size in pixels at 96 DPI
+constexpr float kControlHeight = 32.f; // standard frame height at 96 DPI
+constexpr float kTitleScale = 22.f / kBodyFont;
+constexpr float kHeadingScale = 20.f / kBodyFont;
 constexpr float kDefaultDpi = 96.f;
-constexpr float kMaxFont = 32.f;       // ceiling for 175% desktop scaling and above
+constexpr float kMaxFont = 32.f;       // body font ceiling at high desktop scaling
 
 // Spacing follows a four-pixel grid. Panel, card and control radii step down with their size.
 constexpr float kGrid = 4.f;
@@ -79,8 +76,8 @@ constexpr float kRowGap = 1.f;
 constexpr float kBlockGap = 2.f;
 constexpr float kCardInset = 3.f;
 constexpr float kCardGap = 4.f;
-constexpr float kPanelRadius = 3.f;
-constexpr float kSurfaceRadius = 2.f;
+constexpr float kPanelRadius = 2.5f;
+constexpr float kSurfaceRadius = 1.5f;
 constexpr float kControlRadius = 1.f;
 constexpr float kHeaderHeightEm = 1.95f;
 constexpr float kCloseSizeEm = 1.75f;
@@ -98,19 +95,18 @@ constexpr float kChoiceArrowEm = 1.25f;
 constexpr float kChoiceMinValueEm = 2.f;
 constexpr float kChoiceSlideEm = 0.8f;
 constexpr float kOptionIconEm = 1.2f;
-constexpr float kOptionRadiusEm = 0.38f;
-constexpr float kOptionDotScale = 0.55f;
-constexpr float kOptionStroke = 1.5f;
-constexpr float kSliderThumbShare = 0.24f;
-constexpr float kSliderRailShare = 0.12f;
-constexpr float kSliderRail = 2.f;
+constexpr float kOptionRadiusEm = 0.30f;
+constexpr float kOptionDotScale = 0.45f;
+constexpr float kOptionStroke = 1.f;
+constexpr float kSliderThumbShare = 0.20f;
+constexpr float kSliderRail = 1.5f;
 constexpr float kSliderGrabPadding = 2.f;  // matches ImGui's interaction geometry
 constexpr float kSliderMinWidth = 1.5f;
 constexpr float kSliderThumbHover = 1.10f;
 constexpr float kSliderThumbActive = 1.18f;
 constexpr float kSliderHalo = 2.f;
 constexpr float kSliderHaloActive = 2.8f;
-constexpr float kSwitchHeight = 0.87f;
+constexpr float kSwitchHeight = 0.68f;
 constexpr float kSwitchAspect = 1.82f;
 constexpr float kSwitchThumb = 0.39f;
 
@@ -128,7 +124,7 @@ constexpr float kRestoreDialogWidth = 88.f;
 constexpr float kActionMinWidth = 16.f;
 
 namespace icon {
-constexpr float kStroke = 2.f;
+constexpr float kStroke = 1.5f;
 constexpr float kResetRadius = 6.5f;
 constexpr float kDegreesToRadians = 0.01745329252f;
 constexpr float kResetStart = -150.f * kDegreesToRadians;
@@ -189,46 +185,6 @@ inline float HeaderHeight() { return SnapUp(gui::GetFontSize() * tokens::kHeader
 inline float CloseSize() { return SnapUp(gui::GetFontSize() * tokens::kCloseSizeEm); }
 
 inline ImU32 ToU32(const ImVec4& color) { return ImGui::GetColorU32(color); }
-
-// A filled plate with no outline of its own: the panel itself (the window paints no background of its own,
-// so this is what the game shows through) and the translucent pane on it, still legible through both. Areas
-// tell themselves apart by their fill level, never by a border line. The fill runs from its top colour to
-// its bottom colour (AddRectFilledMultiColor cannot round its corners, so the fill is a triangle fan over
-// the rounded outline, each vertex coloured by its height).
-inline void Plate(ImDrawList* draw, const ImVec2& lo, const ImVec2& hi, const ImVec4& fill_top,
-                  const ImVec4& fill_bottom, float radius) {
-  const float height = hi.y - lo.y;
-  if (height > 0.f && hi.x > lo.x) {
-    const float r = (std::min)(radius, (std::min)(hi.x - lo.x, height) * 0.5f);
-    const bool flat = fill_top.x == fill_bottom.x && fill_top.y == fill_bottom.y && fill_top.z == fill_bottom.z &&
-                      fill_top.w == fill_bottom.w;
-    if (flat) {
-      draw->AddRectFilled(lo, hi, ToU32(fill_top), r);
-      return;
-    }
-    const ImVec2 corners[4] = {{lo.x + r, lo.y + r}, {hi.x - r, lo.y + r}, {hi.x - r, hi.y - r}, {lo.x + r, hi.y - r}};
-    ImVec2 outline[24];
-    int count = 0;
-    for (int corner = 0; corner < 4; ++corner) {
-      const float from = (180.f + 90.f * static_cast<float>(corner)) * tokens::icon::kDegreesToRadians;
-      for (int step = 0; step < 6; ++step) {
-        const float angle = from + static_cast<float>(step) * 15.f * tokens::icon::kDegreesToRadians;
-        outline[count++] = {corners[corner].x + std::cos(angle) * r, corners[corner].y + std::sin(angle) * r};
-      }
-    }
-    // Fill flat, then recolour the new vertices by height: the gradient follows the outline exactly.
-    const int first = draw->VtxBuffer.Size;
-    draw->AddConvexPolyFilled(outline, count, ToU32(fill_top));
-    for (int i = first; i < draw->VtxBuffer.Size; ++i) {
-      ImDrawVert& vert = draw->VtxBuffer[i];
-      const float t = std::clamp((vert.pos.y - lo.y) / height, 0.f, 1.f);
-      // The outer antialiasing vertices must stay transparent after recolouring.
-      const bool fringe = (vert.col & IM_COL32_A_MASK) == 0u;
-      vert.col = ToU32(tokens::Mix(fill_top, fill_bottom, t));
-      if (fringe) vert.col &= ~IM_COL32_A_MASK;
-    }
-  }
-}
 
 // Small, ID-backed transitions keep animation state with ImGui's window and disappear with it.
 inline ImGuiID AnimationID(const char* id) {
@@ -304,8 +260,8 @@ struct SlotColor {
 constexpr SlotColor kPalette[] = {
     {ImGuiCol_Text, tokens::kTextPrimary},
     {ImGuiCol_TextDisabled, tokens::kTextFaint},
-    {ImGuiCol_WindowBg, tokens::kTransparent},  // painted by Plate
-    {ImGuiCol_ChildBg, tokens::kGlassCard},
+    {ImGuiCol_WindowBg, tokens::kBgPanel},
+    {ImGuiCol_ChildBg, tokens::kBgCard},
     {ImGuiCol_PopupBg, tokens::kBgPopup},
     {ImGuiCol_Border, tokens::kBorder},
     {ImGuiCol_BorderShadow, tokens::kTransparent},
@@ -319,7 +275,7 @@ constexpr SlotColor kPalette[] = {
     {ImGuiCol_ButtonHovered, tokens::kBgControlHover},
     {ImGuiCol_ButtonActive, tokens::kBgControlActive},
 
-    // A thin, nearly invisible scrollbar: the panel is the content, the bar only a hint of it.
+    // Keep the thumb visible whenever content overflows, with stronger interaction feedback.
     {ImGuiCol_ScrollbarBg, tokens::kTransparent},
     {ImGuiCol_ScrollbarGrab, tokens::kScrollbar},
     {ImGuiCol_ScrollbarGrabHovered, tokens::kScrollbarHover},
@@ -343,7 +299,7 @@ inline void ApplyPanelStyle() {
   style.WindowBorderSize = 0.f;
   style.ChildBorderSize = 0.f;
   style.FrameBorderSize = 0.f;
-  style.PopupBorderSize = 0.f;
+  style.PopupBorderSize = 1.f;
 
   const float step = RowGap();
   style.WindowRounding = PanelRadius();
@@ -351,7 +307,11 @@ inline void ApplyPanelStyle() {
   style.PopupRounding = SurfaceRadius();
   style.ScrollbarRounding = ControlRadius();
   style.WindowPadding = ImVec2(CardGap(), CardInset());
-  style.FramePadding = ImVec2(BlockGap(), RowGap());
+  // Shared frame height: 18 px text + 7 px padding at the top and bottom at 100% scaling.
+  // Derive vertical padding from the scaled font for native and custom controls alike.
+  const float font = ImGui::GetFontSize();
+  const float frame_height = std::round(tokens::kControlHeight * font / tokens::kBodyFont);
+  style.FramePadding = ImVec2(BlockGap(), (frame_height - font) * 0.5f);
   style.FrameRounding = ControlRadius();
   style.GrabRounding = ControlRadius();
   style.ItemSpacing = ImVec2(step, step);

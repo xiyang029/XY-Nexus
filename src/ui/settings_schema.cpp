@@ -43,6 +43,7 @@ constexpr std::array<std::string_view, 3> SOURCES = {"Auto", "After DLSS", "Pres
 constexpr std::array<std::string_view, 5> MOTION_VECTORS = {"Auto", "DLSS", "Launchpad", "None", "Lumenite"};  // stored-index order (Setup shows Lumenite after Launchpad)
 constexpr std::array<std::string_view, 5> PRESETS = {"Game", "J", "K", "L", "M"};
 constexpr std::array<std::string_view, 4> FG_PRESETS = {"Game", "A", "B", "C"};
+constexpr std::array<std::string_view, 3> SMOOTH_MOTION_MODES = {"Driver", "Off", "On"};
 constexpr std::array<std::string_view, 7> FG_MULTIPLIERS = {"Game", "2x", "3x", "4x", "5x", "6x", "Off"};
 constexpr std::array<std::string_view, 4> REFLEX_MODES = {"Game", "On", "Boost", "Off"};
 constexpr std::array<std::string_view, 4> RR_PRESETS = {"Game", "D", "E", "F"};
@@ -82,7 +83,7 @@ constexpr std::string_view DYNAMIC_MFG_TOOLTIP =
 constexpr std::string_view XMX_GENERATOR_TOOLTIP =
     "XMX: Intel's XeFG generates the frames for DLSS-G, on every GPU, through the ported multi-frame model while NVIDIA's NGX keeps owning "
     "presentation. It needs libxess_fg.dll 1.3.1.78 and libxell.dll beside the add-on. Applies live on the next DLSS-G evaluation; turning it "
-    "off restores NVIDIA's generation. If XMX cannot handle an evaluation, it falls back to NVIDIA's generator.";
+    "off restores NVIDIA's generation. If XMX cannot handle an evaluation, it falls back to NVIDIA's generator. Works with Add frame generation: enable both to use XMX in DLSS SR/RR games.";
 
 constexpr std::string_view REFLEX_MODE_TOOLTIP =
     "NVIDIA Reflex, rewritten into the game's own latency calls: On is low latency, Boost also forces maximum GPU clocks, Off disables the "
@@ -919,6 +920,15 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
     DlssRenderScaleRow<DlssPresetMode::BALANCED>("DLSSRenderScaleBalanced", "Balanced render scale"),
     DlssRenderScaleRow<DlssPresetMode::PERFORMANCE>("DLSSRenderScalePerformance", "Performance render scale"),
     DlssRenderScaleRow<DlssPresetMode::ULTRA_PERFORMANCE>("DLSSRenderScaleUltraPerformance", "Ultra Performance render scale"),
+    {
+        .key = "AddFrameGeneration",
+        .kind = SettingKind::BOOL,
+        .section = SettingSection::DLSS_REFLEX,
+        .label = "Add frame generation",
+        .tooltip = "Add frame generation to D3D12 DLSS SR/RR games using Streamline or NGX. Enable before launch; live toggles work after startup loading. Matching plugins come from the Streamline folder beside the addon. Game FG keeps control while active. NGX without camera matrices uses approximate camera constants and game depth/motion. Compatible Streamline outputs can supply HUD-less color; other pipelines may show HUD artifacts.",
+        .get = [](const Settings& s) { return Flag(s.add_frame_generation); },
+        .set = [](Settings& s, double v) { s.add_frame_generation = v != 0.0; },
+    },
     // The FG preset overrides the driver-setting read; Streamline can drain FG to rebuild the cached model.
     {
         .key = "DLSSFGPreset",
@@ -978,6 +988,16 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .tooltip = XMX_GENERATOR_TOOLTIP,
         .get = [](const Settings& s) { return Flag(s.xmx_generator); },
         .set = [](Settings& s, double v) { s.xmx_generator = v != 0.0; },
+    },
+    {
+        .key = "SmoothMotion",
+        .kind = SettingKind::CHOICE,
+        .section = SettingSection::DLSS_REFLEX,
+        .label = "Smooth Motion",
+        .tooltip = "On and Off save Smooth Motion in the NVIDIA game profile. Driver restores the previous values. Restart if NvPresent is missing. Live switching supports DX11, DX12 and Vulkan on driver 621.47.",
+        .choices = SMOOTH_MOTION_MODES,
+        .get = [](const Settings& s) { return static_cast<double>(s.smooth_motion_mode); },
+        .set = [](Settings& s, double v) { s.smooth_motion_mode = static_cast<uint32_t>(v); },
     },
     // Native and Streamline Reflex share the NvAPI_D3D_SetSleepMode override.
     {

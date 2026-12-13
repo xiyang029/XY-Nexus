@@ -77,7 +77,7 @@ build\release\uplift_native_nr_regression.exe
 
 构建输入的校验和离线行为见 [输入获取](xmx-build-inputs.md)。改动共享头文件后按 [构建注意事项](../CONTRIBUTING.md#building-from-source) 确保所有消费者重新编译。
 
-游戏日志使用 cuda_first_launch、持续增长的 launch 与 fallback 计数确认卷积接管。gpu pair 是生成工作的参考耗时；游戏内读回和资源退休按帧龄估计完成状态，不具备离线 fence 测量同样的同步条件，也不能用它证明游戏 FPS 或端到端延迟改善。
+游戏日志使用 cuda_first_launch、持续增长的 launch 与 fallback 计数确认卷积接管。gpu evaluate 是一次 Evaluate 的参考耗时；3x 下第二次 Evaluate 只复制输出，不能将两次的平均值当作完整真实帧对耗时。generate-per-call 只对实际 Execute 求平均，input-copy/output-copy 对 Evaluate 求平均。游戏内读回和资源退休按帧龄估计完成状态，不具备离线 fence 测量同样的同步条件，也不能用它证明游戏 FPS 或端到端延迟改善。逐层离线测量数据不随仓库分发。
 
 ## 输入尺寸与拒绝诊断
 
@@ -150,15 +150,14 @@ CUDA 路由和内核来自 dashdogy/MFG-Unlocker；Execute 调用者列表接管
 | 资源状态与复制 | 计算列表的图形专用状态降为非像素着色器状态；直接列表使用调用方声明的状态。副本合并共享源查找，HUDLess 与 Backbuffer 同资源时共享捕获。 |
 | 运行库生命周期 | 初始化、版本验证、模型发布及 CUDA 安装只执行一次；重建上下文复用模块。拒绝形状被记忆，成功形状清除失败状态。 |
 | 模型兼容 | 保留 JitterStrip 和 2x 模型回退；超出模型容量的请求重复最后一张已生成帧。此项不保证新增帧质量。 |
-| 崩溃保护 | 连续三次未正常退出触发一次会话的 XMX 禁用，保持用户 INI 选择；日志记录原因。 |
 | CUDA 接管 | 每次实际 XeFG Execute 前采用调用者命令列表；每线程保留八个列表的录制状态并跟踪嵌套转发。已知包装层通过公开 QueryInterface 解包原生设备、heap/list，校验边界和引用寿命。 |
 | CUDA 失败 | 未知列表、绑定不完整、描述符不合法和 launch 失败保留原 DXIL Dispatch；驱动异常关闭本会话 CUDA 路由。 |
-| 诊断 | 保留 cuda_first_launch、launch/fallback 计数、2 秒生成速率，以及每 16 对帧采样的 GPU pair 时间。OutputReal 只在请求索引 1 复制，多帧计时覆盖最后输出。 |
+| 诊断 | 保留 cuda_first_launch、launch/fallback 计数、2 秒生成速率；GPU 计时按单次 Evaluate 采样，分别报告输入复制、XeFG Execute、输出复制，并保留整段 GPU 时间。OutputReal 只在请求索引 1 复制，多帧计时覆盖最后输出。 |
 
 ### 没有采用的上游功能
 
 - 提供程序模块多槽安装、预 Ada NVIDIA 内核重定向、自动早期加载及其面板：本地在 NGX Evaluate 内生成，不能直接套用上游提供程序安装模型。
-- XeFG 自持交换链的 Present/Sleep/延迟控制器：当前呈现由 NGX 管理，单换资源包不会带入这些控制器。
+- XeFG 自持交换链的 Present/Sleep/延迟控制器：当前呈现由 NGX 管理，单换资源包不会带入这些控制器。补充帧生成路径现在在 NGX hook 安装前创建 FG feature 时也会在首次完整评估中收养该 feature；这保证“补充帧生成 + XMX”双开不依赖启动时序。
 - 上游 HUD 重合成与 HudGuard：会改变交给 XeFG 的输入和输出合成策略；本地未加入该通路。Uplift NR 的 [UI 校正](fg-off-ui-correction.md) 是另一条处理链。
 - 取消无声明输入的 1% 尺寸门槛：曾观察到 1368×1024 深度对 1367×769 运动矢量，强行匹配会掩盖几何错误。
 - 以生成帧容量换显存的设置：历史上游测量未显示收益。显存数据不能代替本地当前分配测量。

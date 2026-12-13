@@ -53,6 +53,18 @@ For an external NR mask, enable the technique in `UpliftMask.fx`. Uplift automat
 
 XMX is a separate D3D12 frame-generation option. It requires user-supplied `libxess_fg.dll` **1.3.1.78** and compatible `libxell.dll` beside `gitc-uplift.addon64`; an unsupported XeFG build is refused. Custom NVFP4 / FP8 NR models also require separately supplied weights and the D3D12 processing path. See [XMX requirements](docs/xmx-runtime.md) and [model configuration](docs/deploy-feature-port.md#配置与模型).
 
+## Smooth Motion
+
+The 64-bit DLSS / Reflex tab saves On or Off in the game's NVIDIA DRS profile for DX11, DX12 and Vulkan. This affects every executable sharing that profile. Save On and restart once if NvPresent is missing. With an active wrapper, On and Off also switch live. Save Off to prevent loading on the next launch.
+
+Profile changes save in the background. If you switch several times during a save, only the last pending choice is applied afterward. Wait for the saving message to clear and check for errors before restarting or uninstalling.
+
+Select Driver before uninstalling to stop live control and restore the previous values saved in ReShade.ini. Driver 621.47 rejects deletion of the two private settings. Previously absent values become explicit defaults (Off and all three APIs), and newly created profiles remain in place.
+
+Vulkan uses the driver's native integration. When upgrading from the old Uplift Vulkan layer, unregister only its `gitc-smooth-motion-vulkan.json` entry under `Software\Khronos\Vulkan\ImplicitLayers` (HKCU or HKLM) and remove its companion DLL, manifest and `smooth-motion-vulkan.ini`.
+
+This adapter accepts only the inspected driver 621.47 `NvPresent64.dll`, SHA-256 `0bda80be76070a9d22d6bdcf6daffaa6916e64a0b8bfef29da74fcf30f3fc7e4`. Standalone GPU checks cover all three APIs; real games, HDR and combinations with other layers require separate validation.
+
 ## If something's wrong
 
 The card at the top of the Uplift panel tells you what's wrong. The usual ones:

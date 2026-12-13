@@ -21,6 +21,7 @@ class FrameGenDetector {
   // Once per present, after OnPresent. `ngx_live`: the live NGX FrameGeneration features.
   FrameGenState Update(std::chrono::steady_clock::time_point now, uint32_t ngx_live);
   [[nodiscard]] bool HasCadence() const;
+  [[nodiscard]] bool HasRecentSamples() const;
   [[nodiscard]] FrameGenState ObservedState() const { return ReportedState(false); }
   // Route activity applies to this read only. It never contributes to the measured cadence or NGX provenance.
   [[nodiscard]] FrameGenState ReportedState(bool route_active) const;

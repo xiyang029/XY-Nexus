@@ -4,8 +4,8 @@
 // implementation different symbols, including the classes with table wrappers.
 #define ImGui UpliftImGui
 #define ImGuiContext UpliftImGuiContext
-struct ImGuiContext;
-inline thread_local ImGuiContext* GUpliftImGui = nullptr;
+struct UpliftImGuiContext;
+inline thread_local UpliftImGuiContext* GUpliftImGui = nullptr;
 #define GImGui GUpliftImGui
 #define ImVector UpliftImVector
 #define ImGuiIO UpliftImGuiIO

@@ -1,6 +1,6 @@
 # 文档索引
 
-维护日期：2026-12-11。当前行为按本地源码核对；带日期的实验只描述当时版本、硬件和输入。历史日志、图像和比较快照不随仓库分发，旧测量不代表当前游戏 FPS 或延迟。
+维护日期：2026-12-13。当前行为按本地源码核对；带日期的实验只描述当时版本、硬件和输入。历史日志、图像和比较快照不随仓库分发，旧测量不代表当前游戏 FPS 或延迟。
 
 ## 使用与开发
 
@@ -10,6 +10,7 @@
 - [FG Off 与 UI 校正](fg-off-ui-correction.md)：持久化值、HUD 路由、合成、资源寿命和 GPU 诊断。
 - [原生 NR 模式与验证](native-nr-replacement-testing.md)：Parameters / After / Replace、严格输入策略、Streamline ABI 及验证命令。
 - [XMX 运行说明](xmx-runtime.md)：运行库要求、DLSS-G 参数、输入尺寸、CUDA/DXIL 路径、移植决策及验证入口。
+- [Smooth Motion](../README.md#smooth-motion) 介绍 DRS 启动配置、实时开关和旧版 Vulkan Layer 的卸载方式。
 - [XeMFG 构建输入](xmx-build-inputs.md)：获取、校验、离线缓存和构建来源记录。
 
 ## 维护决策与实验

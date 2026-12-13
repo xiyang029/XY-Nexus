@@ -188,6 +188,8 @@ class DeviceContext {
   void SetDlssUnavailableReason(std::string reason);
   // First thing in the present event of the primary swap chain.
   [[nodiscard]] bool HasFrameGenerationCadence() const { return frame_generation_.HasCadence(); }
+  [[nodiscard]] ngx_hooks::FrameGenState ObservedFrameGeneration() const { return frame_generation_.ObservedState(); }
+  [[nodiscard]] bool HasFrameGenerationSamples() const { return frame_generation_.HasRecentSamples(); }
   void NoteDisplayedPresent(std::chrono::steady_clock::time_point now, uint32_t ngx_live) {
     frame_generation_.OnPresent(now);
     frame_generation_.Update(now, ngx_live);

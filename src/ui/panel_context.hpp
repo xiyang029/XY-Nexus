@@ -4,6 +4,7 @@
 #include <span>
 
 struct ImDrawVert;
+struct UpliftImGuiContext;
 
 namespace uplift::ui {
 
@@ -44,7 +45,7 @@ class PanelContext {
   void Suspend();
 
  private:
-  void* context_ = nullptr;
+  UpliftImGuiContext* context_ = nullptr;
   bool previous_mouse_down_[5]{};
   bool suspended_ = true;
 };

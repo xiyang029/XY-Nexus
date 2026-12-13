@@ -11,7 +11,7 @@
 | DLSS SR / RR | 预设、渲染比例、NGX 创建/求值钩子及原始设置恢复 |
 | FG / Dynamic MFG / Reflex | 运行时能力读取、原生 Reflex 覆盖和帧率限制；请求拒绝时不回退软件锁帧 |
 | FG Off 与 UI 校正 | HUD 标签、合成和 Before FG 路由，见 [专门说明](fg-off-ui-correction.md) |
-| XMX | 运行时选择、崩溃保护及构建输入，见 [运行说明](xmx-runtime.md) |
+| XMX | 运行时选择及构建输入，见 [运行说明](xmx-runtime.md) |
 | NVFP4 / FP8 | 模型选择、NVAPI 钩子和失败恢复，见下方模型配置和 [移植决策](deploy-feature-port.md#nvfp4--fp8-维护) |
 | 原生 NR | Parameters / After / Replace，见 [输入策略与验证](native-nr-replacement-testing.md) |
 | 私有面板 | 六个 Tab、双语、独立字体/ImGui 上下文、快捷键和预览工具 |

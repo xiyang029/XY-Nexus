@@ -59,6 +59,11 @@ FrameGenState FrameGenDetector::Update(std::chrono::steady_clock::time_point now
 bool FrameGenDetector::HasCadence() const {
   return shown_multiplier_ >= MIN_FG_MULTIPLIER;
 }
+bool FrameGenDetector::HasRecentSamples() const {
+  return presents_.size() >= 8 && evaluates_.size() >= 8
+      && presents_.back() - presents_.front() >= std::chrono::milliseconds(250)
+      && evaluates_.back() - evaluates_.front() >= std::chrono::milliseconds(250);
+}
 
 FrameGenState FrameGenDetector::ReportedState(bool route_active) const {
   const bool reported = from_ngx_ || route_active;

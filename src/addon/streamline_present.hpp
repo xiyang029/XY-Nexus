@@ -58,11 +58,18 @@ struct Observer {
 };
 
 bool Start(HMODULE self, const Observer& observer);
+// Loader-lock bootstrap patches imports; the first application slInit call installs normal hooks.
+bool PrepareEarlyImports(HMODULE self);
+// Outside the loader lock: install resolution/initialization hooks without factory probes.
+bool StartEarly(HMODULE self);
+// Sole owner of the slGetFeatureFunction detour (also used by the multiplier policy).
+void EnsureFeatureHooks();
 void Poll();
 void NoteReshadeSwapchain(void* chain);
 bool WatchGameFacing(IDXGISwapChain* chain, bool trace_method = false);
 bool InsideOuterPresent();
 bool Installed();
+bool PresentationStarted();
 // The game's Streamline interposer (sl.interposer.dll) is in the process, so frame generation can exist here; false until Poll or the game's first
 // resolved Streamline export finds it, and for good in a game without Streamline (the overlay greys Before FG with why).
 bool StreamlineLoaded();

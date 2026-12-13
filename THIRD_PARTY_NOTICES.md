@@ -3,6 +3,13 @@
 The original GITC Uplift MIT copyright and permission notice is in `LICENSE`.
 Third-party components retain their respective licence notices below.
 
+## MFGAdaUnlock-RenoDx (MIT) — Copyright (c) 2026 ImDreamt
+
+The SR-only Streamline frame-generation route in `src/fg_host/streamline_sr.*`
+and its integration derive from the Route A policies and Reflex drive in
+`mavismmg/MFGAdaUnlock-RenoDx`, commit `83e1219f95a246db4fe5e43e78c8517b51ac53f4`.
+The full notice is retained in `LICENSES/MFGAdaUnlock-RenoDx-MIT.txt`.
+
 ## NVFP4 4-bit NR kernels (GPL-3.0) — from OptiScaler by wilsjo2
 The four-bit NR implementation in `src/nvfp4/` (the NvAPI CUDA-on-D3D12 Model A replacement and its
 weight loader) and the hook in `src/addon/nvfp4_hook.cpp` derive from the NVFP4 work in OptiScaler

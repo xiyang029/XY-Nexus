@@ -19,6 +19,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <chrono>
 
 namespace xefg_cuda
 {
@@ -554,10 +555,23 @@ void RuntimeFault(FaultCall where) noexcept
 
 std::atomic<bool> gNativeObjectsLogged{};
 std::atomic<uint32_t> gObjectFailuresLogged{};
+struct DispatchProfile {
+    static constexpr uint32_t capacity = 512;
+    ComPtr<ID3D12QueryHeap> queries;
+    ComPtr<ID3D12Resource> readback;
+    struct Entry { uint32_t layer{}; double prepare{}, descriptors{}, launch{}; };
+    std::vector<Entry> entries;
+    bool active{};
+};
+thread_local DispatchProfile gProfile;
+using ProfileClock = std::chrono::steady_clock;
+double ProfileUs(ProfileClock::duration duration) { return std::chrono::duration<double, std::micro>(duration).count(); }
 
 // The layer's Dispatch as a CUDA launch on the same descriptors. False keeps the Dispatch.
 bool Launch(ID3D12GraphicsCommandList* list, const ListState& r, UINT x, UINT y, UINT z) noexcept
 {
+    const bool profile = gProfile.active && gProfile.entries.size() < DispatchProfile::capacity;
+    const auto profileStart = profile ? ProfileClock::now() : ProfileClock::time_point{};
     const Layer& layer = kLayers[r.layer - 1];
     if (!DispatchShapeOk(layer, x, y, z)) { Fallback(kShape, "dispatch_shape", layer); return false; }
     if ((r.tableMask & 3u) != 3u || !r.heap) { Fallback(kBindings, "bindings_incomplete", layer); return false; }
@@ -596,6 +610,7 @@ bool Launch(ID3D12GraphicsCommandList* list, const ListState& r, UINT x, UINT y,
         handle = request.handle;
         return true;
     };
+    const auto descriptorsStart = profile ? ProfileClock::now() : ProfileClock::time_point{};
     XefgCudaParams params{};
     const bool flow = layer.family == Family::Flow;
     if (!object(r.tables[0], 0, kTextureObject, params.input, 0, "input")
@@ -607,7 +622,18 @@ bool Launch(ID3D12GraphicsCommandList* list, const ListState& r, UINT x, UINT y,
     { Fallback(kObject, "descriptor_object", layer); return false; }
     uint32_t gridX{}, gridY{};
     FillLaunch(layer, x, y, r.constants, params, gridX, gridY);
+    const uint32_t query = static_cast<uint32_t>(gProfile.entries.size()) * 2;
+    if (profile) nativeList->EndQuery(gProfile.queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query);
+    const auto launchStart = profile ? ProfileClock::now() : ProfileClock::time_point{};
     const int launched = GuardedLaunch(gNvapi.launch, nativeList.Get(), gKernels[layer.kernel], gridX, gridY, layer.gridZ, &params, sizeof(params));
+    if (profile) {
+        const auto launchEnd = ProfileClock::now();
+        nativeList->EndQuery(gProfile.queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query + 1);
+        nativeList->ResolveQueryData(gProfile.queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, query, 2,
+                                    gProfile.readback.Get(), uint64_t(query) * sizeof(uint64_t));
+        gProfile.entries.push_back({r.layer, ProfileUs(descriptorsStart - profileStart),
+                                   ProfileUs(launchStart - descriptorsStart), ProfileUs(launchEnd - launchStart)});
+    }
     if (launched == kNvFault) RuntimeFault(FaultCall::Launch);
     if (launched != 0) { Fallback(kLaunch, "launch", layer); return false; }
     if (gLaunches.fetch_add(1, std::memory_order_relaxed) == 0)
@@ -1381,6 +1407,44 @@ void Adopt(ID3D12GraphicsCommandList* list) noexcept
     catch (...) {}
 }
 
+bool BeginGpuProfile()
+{
+    if (!gDevice || !gActive.load(std::memory_order_acquire)) return false;
+    auto& p = gProfile;
+    if (!p.queries) {
+        D3D12_QUERY_HEAP_DESC q{}; q.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP; q.Count = DispatchProfile::capacity * 2;
+        D3D12_HEAP_PROPERTIES h{}; h.Type = D3D12_HEAP_TYPE_READBACK;
+        D3D12_RESOURCE_DESC d{}; d.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        d.Width = uint64_t(q.Count) * sizeof(uint64_t); d.Height = 1; d.DepthOrArraySize = 1; d.MipLevels = 1;
+        d.SampleDesc.Count = 1; d.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        if (FAILED(gDevice->CreateQueryHeap(&q, IID_PPV_ARGS(&p.queries))) ||
+            FAILED(gDevice->CreateCommittedResource(&h, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&p.readback)))) {
+            p.queries.Reset(); p.readback.Reset(); return false;
+        }
+        p.entries.reserve(DispatchProfile::capacity);
+    }
+    p.entries.clear(); p.active = true; return true;
+}
+std::vector<LayerProfile> EndGpuProfile(uint64_t frequency)
+{
+    auto& p = gProfile; p.active = false;
+    std::vector<LayerProfile> result;
+    if (!frequency || !p.readback || p.entries.empty()) return result;
+    const D3D12_RANGE range{0, p.entries.size() * 2 * sizeof(uint64_t)};
+    void* mapped{};
+    if (FAILED(p.readback->Map(0, &range, &mapped))) return result;
+    const auto* ticks = static_cast<const uint64_t*>(mapped);
+    for (size_t i = 0; i < p.entries.size(); ++i) {
+        const auto& e = p.entries[i];
+        if (ticks[i*2+1] < ticks[i*2]) continue;
+        const auto* name = kLayers[e.layer-1].program;
+        auto at = std::find_if(result.begin(), result.end(), [&](const auto& v) { return v.program == name; });
+        if (at == result.end()) { result.push_back({name}); at = result.end()-1; }
+        ++at->calls; at->gpuUs += double(ticks[i*2+1]-ticks[i*2]) * 1e6 / frequency;
+        at->prepareCpuUs += e.prepare; at->descriptorsCpuUs += e.descriptors; at->launchCpuUs += e.launch;
+    }
+    const D3D12_RANGE none{}; p.readback->Unmap(0, &none); return result;
+}
 Status Snapshot() noexcept
 {
     Status status;

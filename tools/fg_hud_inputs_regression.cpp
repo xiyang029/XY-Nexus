@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 // Compile the real wrapper in this translation unit so the backend can be replaced without
 // installing detours into a process. The static library then supplies only its other objects.
 #include "addon/sl_fg_hooks.cpp"
@@ -53,7 +54,7 @@ NvAPI_Status __cdecl PublicDrsReader(void* session, void* profile, uint32_t id, 
   return addon::InternalGetSettingDetour(session, profile, id, setting);
 }
 
-void Check(bool condition, const char* why) { if (!condition) throw std::runtime_error(why); }
+using uplift::testing::Check;
 
 sl::Result Backend(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) {
   submitted_viewport_next = viewport.next;
@@ -94,6 +95,7 @@ sl::Result FeatureResolver(sl::Feature, const char* name, void*& function) {
   if (!runtime_initialized) return sl::Result::eErrorNotInitialized;
   if (strcmp(name, "slDLSSGSetOptions") == 0) function = reinterpret_cast<void*>(&ReplacementBackend);
   else if (strcmp(name, "slDLSSGGetState") == 0) function = reinterpret_cast<void*>(&BackendState);
+  ObserveFeatureFunction(sl::kFeatureDLSS_G, name, function);
   return function ? sl::Result::eOk : sl::Result::eErrorFeatureMissing;
 }
 
@@ -443,20 +445,20 @@ void ShutdownAndReinitialize() {
         "stale wrappers called a plugin after shutdown invalidation");
   void* function = reinterpret_cast<void*>(&Backend);
   const uint32_t before_resolve = resolver_calls;
-  Check(HookedGetFeatureFunction(sl::kFeatureDLSS_G, "slDLSSGSetOptions", function) == sl::Result::eErrorNotInitialized
-        && function == nullptr && resolver_calls == before_resolve, "shutdown allowed a plugin pointer to be reacquired");
+  Check(!RequestAddedFrameGeneration(viewport, true) && resolver_calls == before_resolve,
+        "shutdown allowed a plugin pointer to be reacquired");
   RefreshFromPanel();
   FgPresetTick();
   Check(submitted.size() == before, "shutdown replayed into an old plugin");
   Check(!GameRequestsFrameGeneration(), "stale wrappers revived correction after shutdown");
   AfterShutdown();
-  Check(HookedGetFeatureFunction(sl::kFeatureDLSS_G, "slDLSSGSetOptions", function) == sl::Result::eErrorNotInitialized,
+  Check(FeatureResolver(sl::kFeatureDLSS_G, "slDLSSGSetOptions", function) == sl::Result::eErrorNotInitialized && !function,
         "uninitialized runtime query fabricated a plugin address");
   runtime_initialized = true;
-  Check(HookedGetFeatureFunction(sl::kFeatureDLSS_G, "slDLSSGSetOptions", function) == sl::Result::eOk
+  Check(FeatureResolver(sl::kFeatureDLSS_G, "slDLSSGSetOptions", function) == sl::Result::eOk
         && function == reinterpret_cast<void*>(&HookedSetOptions) && g_real_set_options.load() == &ReplacementBackend,
         "reinitialization did not acquire the replacement plugin");
-  Check(HookedGetFeatureFunction(sl::kFeatureDLSS_G, "slDLSSGGetState", function) == sl::Result::eOk
+  Check(FeatureResolver(sl::kFeatureDLSS_G, "slDLSSGGetState", function) == sl::Result::eOk
         && function == reinterpret_cast<void*>(&HookedGetState), "reinitialization did not reacquire GetState");
   g_replay_pending.store(true);
   RefreshFromPanel();
@@ -953,14 +955,14 @@ void DlssReflexSettings() {
       Check((descriptor.flags & ui::setting_flags::APPLY_ON_RELEASE) != 0u, "render scale lost release-only commits");
     }
   }
-  Check(rows == 21u && warnings.empty(), "DLSS / Reflex controls disappeared or valid values produced warnings");
+  Check(rows == 23u && warnings.empty(), "DLSS / Reflex controls disappeared or valid values produced warnings");
   auto reset = loaded;
   reset.enabled = true;
   ui::ResetSection(&reset, ui::SettingSection::DLSS_REFLEX);
   ui::Settings defaults;
   defaults.enabled = true;
   Check(reset == defaults, "tab reset missed a value or changed another section");
-  std::cout << "PASS all 21 DLSS / Reflex settings: legacy keys, quality slots, choices, bounds, persistence and reset\n";
+  std::cout << "PASS all 23 DLSS / Reflex settings: legacy keys, quality slots, choices, bounds, persistence and reset\n";
 }
 
 void SettingsAndDiagnostics() {

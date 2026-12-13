@@ -2,7 +2,6 @@
 
 #include <Windows.h>
 
-#include <imgui.h>
 #include <imgui_internal.h>
 
 #include <algorithm>
@@ -62,13 +61,13 @@ bool SyncAtlas(ImDrawData& data, PanelFrameSink& sink) {
 }  // namespace
 
 PanelContext::~PanelContext() {
-  if (context_) ImGui::DestroyContext(static_cast<ImGuiContext*>(context_));
+  if (context_) ImGui::DestroyContext(context_);
 }
 
 bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void* window, const OverlayView& view,
                              Settings* settings, OverlayState* state) {
   if (input.width <= 0.f || input.height <= 0.f) return false;
-  const ContextScope context_scope(static_cast<ImGuiContext*>(context_));
+  const ContextScope context_scope(context_);
   if (!context_) {
     context_ = ImGui::CreateContext();
     auto& io = ImGui::GetIO();
@@ -146,7 +145,7 @@ bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void
 
 void PanelContext::Suspend() {
   if (!context_ || suspended_) return;
-  const ContextScope scope(static_cast<ImGuiContext*>(context_));
+  const ContextScope scope(context_);
   auto& io = ImGui::GetIO();
   io.ClearEventsQueue();
   io.ClearInputKeys();

@@ -65,55 +65,6 @@ std::filesystem::path LatchMarkerPath(const std::filesystem::path& state_directo
   return MarkerPath(state_directory, game_exe_path, L".latch");
 }
 
-std::filesystem::path XmxCrashMarkerPath(const std::filesystem::path& state_directory, const std::filesystem::path& game_exe_path) {
-  return MarkerPath(state_directory, game_exe_path, L".xmx-crash");
-}
-
-uint32_t ReadXmxCrashStreak(const std::filesystem::path& marker_path) {
-  const HANDLE file = CreateFileW(marker_path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (file == INVALID_HANDLE_VALUE) return 0u;
-  char line[64]{};
-  DWORD read = 0u;
-  const BOOL ok = ReadFile(file, line, sizeof(line) - 1u, &read, nullptr);
-  CloseHandle(file);
-  if (ok == FALSE) return 0u;
-  const std::string text(line, read);
-  const size_t space = text.find(' ');
-  if (space == std::string::npos) return 0u;
-  try {
-    return static_cast<uint32_t>(std::stoul(text.substr(space + 1u)));
-  } catch (...) {
-    return 0u;  // a truncated or hand-edited marker counts as none
-  }
-}
-
-void WriteXmxCrashMarker(const std::filesystem::path& marker_path, uint32_t streak) {
-  std::error_code error;
-  std::filesystem::create_directories(marker_path.parent_path(), error);
-  const HANDLE file = CreateFileW(marker_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
-                                  FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (file == INVALID_HANDLE_VALUE) {
-    nr::Logf(nr::LogLevel::ERR, "could not write the XMX crash marker {}: error {:#010x}",
-             Utf8FromPath(marker_path), static_cast<uint32_t>(GetLastError()));
-    return;
-  }
-  const std::string line = std::format("{} {}", GetCurrentProcessId(), streak);
-  DWORD written = 0u;
-  if (WriteFile(file, line.data(), static_cast<DWORD>(line.size()), &written, nullptr) == FALSE) {
-    nr::Logf(nr::LogLevel::ERR, "could not write the XMX crash marker {}: error {:#010x}",
-             Utf8FromPath(marker_path), static_cast<uint32_t>(GetLastError()));
-  } else {
-    FlushFileBuffers(file);  // the next start has to see it even if this one dies right after
-  }
-  CloseHandle(file);
-}
-
-void DeleteXmxCrashMarker(const std::filesystem::path& marker_path) {
-  std::error_code error;
-  std::filesystem::remove(marker_path, error);
-}
-
 void WriteLatchMarker(const std::filesystem::path& marker_path, std::string_view message) {
   std::error_code error;
   std::filesystem::create_directories(marker_path.parent_path(), error);

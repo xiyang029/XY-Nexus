@@ -102,8 +102,9 @@ void ContextResizeSmoke(Gpu& gpu) {
 }
 }
 int main(int argc, char** argv) { try {
-  Check(argc == 7 || argc == 10 || (argc == 11 && std::string_view(argv[10]) == "--resize"),
-        "usage: benchmark runtime-dir output-dir width height generated-frames atlas[0/1] [pairs warmup batch-size [--resize]]");
+  const bool profile = argc == 11 && std::string_view(argv[10]) == "--profile";
+  Check(argc == 7 || argc == 10 || (argc == 11 && (profile || std::string_view(argv[10]) == "--resize")),
+        "usage: benchmark runtime-dir output-dir width height generated-frames atlas[0/1] [pairs warmup batch-size [--resize|--profile]]");
   const std::filesystem::path runtime = std::filesystem::absolute(argv[1]), output = std::filesystem::absolute(argv[2]);
   const unsigned width = std::stoul(argv[3]), height = std::stoul(argv[4]), frames = std::stoul(argv[5]);
   const bool atlas = std::stoul(argv[6]) != 0;
@@ -111,6 +112,7 @@ int main(int argc, char** argv) { try {
   const unsigned warmup = argc >= 10 ? std::stoul(argv[8]) : 8;
   const unsigned batchSize = argc >= 10 ? std::stoul(argv[9]) : 1;
   Check(pairs >= 2 && pairs <= 512 && warmup < pairs - 1 && batchSize >= 1 && batchSize <= pairs, "invalid sample count/batch size");
+  Check(!profile || batchSize == 1, "profiling needs one fenced pair per batch");
   Check(width >= 640 && height >= 360 && width <= 3840 && height <= 2160 && frames >= 1 && frames <= 5, "invalid benchmark dimensions/count");
   std::filesystem::create_directories(output);
   nr::SetLogSink([](nr::LogLevel, std::string_view text, void*) { std::cout << text << '\n'; }, nullptr, nr::LogLevel::INFO);
@@ -158,6 +160,9 @@ int main(int argc, char** argv) { try {
   uint64_t frequency{}; Hr(gpu.queue->GetTimestampFrequency(&frequency));
   std::vector<double> gpuUs, cpuUs; unsigned generated = 0, repeated = 0;
   std::vector<Gpu::Read> finalImages(frames);
+  std::vector<xefg_cuda::LayerProfile> layerTotals;
+  uint32_t profiledPairs{};
+  double profiledPairGpuUs{};
   for (unsigned pair = 0; pair < pairs; ++pair) {
     for (unsigned y = 0; y < height; ++y) for (unsigned x = 0; x < width; ++x) {
       colors[y * width + x] = Pixel(x + .5, y + .5, pair, width, height);
@@ -169,6 +174,7 @@ int main(int argc, char** argv) { try {
     Upload(gpu, color.Get(), colors.data(), 4, READ);
     Upload(gpu, depth.Get(), depths.data(), 4, generator::kInputState);
     Upload(gpu, mvec.Get(), motion.data(), 8, generator::kInputState);
+    const bool profiling = profile && pair >= warmup && pair + 1 < pairs && (pair - warmup) % 8 == 0 && xefg_cuda::BeginGpuProfile();
     gpu.list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, pair * 2);
     const auto started = std::chrono::steady_clock::now();
     for (unsigned index = 1; index <= frames; ++index) {
@@ -185,7 +191,30 @@ int main(int argc, char** argv) { try {
     const double cpu = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - started).count();
     gpu.list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, pair * 2 + 1);
     gpu.list->ResolveQueryData(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, pair * 2, 2, timing.Get(), pair * 16ull);
-    if ((pair + 1) % batchSize == 0 || pair == pairs - 1) gpu.Submit();
+    if ((pair + 1) % batchSize == 0 || pair == pairs - 1) {
+      gpu.Submit();
+      // Submit waits for this fixture's fence; production never takes this shortcut.
+      generator::ReadStamps(true);
+      if (profiling) {
+        ++profiledPairs;
+        void* sampled{}; const D3D12_RANGE sampledRange{pair * 16ull, (pair + 1) * 16ull};
+        Hr(timing->Map(0, &sampledRange, &sampled));
+        const auto* ticks = static_cast<const uint64_t*>(sampled) + pair * 2;
+        Check(ticks[1] > ticks[0], "invalid profiled pair timestamps");
+        profiledPairGpuUs += double(ticks[1] - ticks[0]) * 1e6 / frequency;
+        const D3D12_RANGE noWrites{}; timing->Unmap(0, &noWrites);
+        for (const auto& layer : xefg_cuda::EndGpuProfile(frequency)) {
+          auto at = std::find_if(layerTotals.begin(), layerTotals.end(), [&](const auto& v) { return v.program == layer.program; });
+          if (at == layerTotals.end()) { layerTotals.push_back({layer.program}); at = layerTotals.end()-1; }
+          at->calls += layer.calls; at->gpuUs += layer.gpuUs; at->prepareCpuUs += layer.prepareCpuUs;
+          at->descriptorsCpuUs += layer.descriptorsCpuUs; at->launchCpuUs += layer.launchCpuUs;
+        }
+      }
+      if (pair < warmup) {
+        generator::Get().gpuStageTotalUs = {};
+        generator::Get().gpuStageSamples = generator::Get().gpuExecuteSamples = 0;
+      }
+    }
     if (pair >= warmup && pair != pairs - 1) cpuUs.push_back(cpu);
     if (pair == pairs - 1) {
       Save(output / "generated.ppm", finalImages.back(), width, height);
@@ -223,17 +252,33 @@ int main(int argc, char** argv) { try {
   }
   const double mean = std::accumulate(gpuUs.begin(), gpuUs.end(), 0.) / gpuUs.size();
   std::ofstream report(output / "metrics.json");
+  const auto& stages = generator::Get();
   report << std::setprecision(10) << "{\n  \"width\": " << width << ", \"height\": " << height
     << ", \"frames_requested\": " << frames << ", \"atlas\": " << atlas
     << ", \"pairs\": " << pairs << ", \"warmup\": " << warmup << ", \"batch_size\": " << batchSize
     << ", \"capture_allocation_bytes\": " << captureBytes << ", \"timed_pairs\": " << gpuUs.size()
     << ",\n  \"gpu_pair_mean_us\": " << mean << ", \"gpu_pair_median_us\": " << gpuUs[gpuUs.size()/2]
     << ", \"gpu_pair_p95_us\": " << gpuUs[size_t(gpuUs.size()*.95)]
+    << ", \"gpu_stage_samples\": " << stages.gpuStageSamples
+    << ", \"gpu_generate_samples\": " << stages.gpuExecuteSamples
+    << ", \"gpu_input_copy_mean_us\": " << (stages.gpuStageSamples ? double(stages.gpuStageTotalUs[0]) / stages.gpuStageSamples : 0)
+    << ", \"gpu_generate_mean_us\": " << (stages.gpuExecuteSamples ? double(stages.gpuStageTotalUs[1]) / stages.gpuExecuteSamples : 0)
+    << ", \"gpu_output_copy_mean_us\": " << (stages.gpuStageSamples ? double(stages.gpuStageTotalUs[2]) / stages.gpuStageSamples : 0)
     << ", \"cpu_pair_median_us\": " << cpuUs[cpuUs.size()/2]
+    << ", \"profiled_pairs\": " << profiledPairs
+    << ", \"profiled_gpu_pair_mean_us\": " << (profiledPairs ? profiledPairGpuUs / profiledPairs : 0)
     << ",\n  \"generated\": " << generated << ", \"repeated\": " << repeated
     << ", \"cuda_launches\": " << route.counters.launches << ", \"cuda_fallbacks\": " << route.counters.fallbacks << "\n}\n";
   std::cout << "RESULT gpu pair mean " << mean << " us, generated " << generated << ", repeated " << repeated
             << ", CUDA launches " << route.counters.launches << ", fallbacks " << route.counters.fallbacks << '\n';
-  if (argc == 11) ContextResizeSmoke(gpu);
+  if (profile) {
+    std::sort(layerTotals.begin(), layerTotals.end(), [](const auto& a, const auto& b) { return a.gpuUs > b.gpuUs; });
+    std::ofstream csv(output / "layers.csv");
+    csv << "program,profiled_pairs,calls,gpu_us_per_pair,prepare_cpu_us_per_pair,descriptors_cpu_us_per_pair,launch_cpu_us_per_pair\n";
+    for (const auto& l : layerTotals) csv << l.program << "," << profiledPairs << "," << l.calls << "," << l.gpuUs/profiledPairs
+        << "," << l.prepareCpuUs/profiledPairs << "," << l.descriptorsCpuUs/profiledPairs << "," << l.launchCpuUs/profiledPairs << "\n";
+    Check(profiledPairs && !layerTotals.empty(), "no CUDA layers profiled");
+  }
+  if (argc == 11 && !profile) ContextResizeSmoke(gpu);
   return repeated == 0 && generated != 0 ? 0 : 2;
 } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; } }

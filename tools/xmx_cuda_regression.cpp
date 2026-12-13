@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 // SPDX-License-Identifier: MIT
 // Exercise the real adoption/hooks with COM-shaped lists and a WARP descriptor heap. Driver calls
 // are substituted by default; --driver fatbin also runs a real NVIDIA convolution/output oracle.
@@ -12,9 +13,7 @@ namespace xefg_cuda::regression {
 using native::kUnwrappedObject;
 using native::kBaseInterface;
 
-void Check(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
-}
+using uplift::testing::Check;
 
 struct FakeList {
     void** table{};

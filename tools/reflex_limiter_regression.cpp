@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 #include <d3d11.h>
 #include <d3d12.h>
 #include <wrl/client.h>
@@ -16,7 +17,7 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
-void Check(bool ok, const char* why) { if (!ok) throw std::runtime_error(why); }
+using uplift::testing::Check;
 
 void Restore177FpsCap() {
   using namespace std::chrono_literals;

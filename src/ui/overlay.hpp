@@ -25,10 +25,13 @@ struct OverlayView {
   std::string dlss_live_line;       // the mode, its preset, and a driver override that wins over it
   std::string rr_live_line;         // Ray Reconstruction's preset, when the game runs RR
   std::string fg_live_line;         // the frame-generation model preset, and whether it landed live
+  std::string added_fg_line;
+  bool game_owns_fg = false;
   std::string fg_hud_inputs_line;
   std::string fg_hud_tags_line;
   std::string fg_multiplier_line;   // the accepted count, or Dynamic MFG's ownership of it
   std::string dynamic_mfg_line;     // in force, or which gate holds it back
+  std::string smooth_motion_line;
   std::string reflex_live_line;     // the mode and cap the driver accepted
   std::string xmx_live_line;        // the XMX mode: XeFG generating, hooked, or why it cannot start
   std::string frame_rate_line;      // FormatFrameRateLine: real and generated frames per second; empty until measured

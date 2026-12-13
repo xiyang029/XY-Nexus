@@ -88,11 +88,12 @@ static_assert(offsetof(ExecuteParams, firstFrame) == 0x258 && sizeof(ExecutePara
 // One constant for the ceiling: the generator's arrays are sized by it and the model publishes it,
 // so the two can never disagree. See xmx/model.hpp.
 constexpr uint32_t kMaxFrames = model::kGeneratedFrames;
-// GPU timing of one pair: two timestamps around the copies and Execute calls, read after several pairs.
+// Sample individual evaluates; provider pacing between separate lists is excluded.
 // EvaluateFeature has no queue to wait on, so age stands in
 // for a fence here exactly as it does for the retire queue; the margin is the difference between the
 // oldest slot read and the slot being rewritten.
 constexpr uint32_t kStampSlots = 16;
+constexpr uint32_t kStampsPerSlot = 4;
 constexpr uint64_t kStampAgePairs = 12;
 constexpr uint64_t kStampPeriodPairs = 16;  // sample diagnostics instead of resolving every pair
 constexpr uint64_t kStampMaxUs = 100000;  // longer is a pause, or a slot read while it was being written
@@ -155,16 +156,16 @@ struct State {
   // model, at 2x serving its t=1/2 frame exactly as it did before (see policy::ModelFrames).
   bool twoFrameRefused{};
   uint32_t logs{};
-  // The pair's GPU time on the game's queue: a timestamp around everything this generator makes the
-  // GPU do for the pair, resolved on its last evaluate and read a dozen pairs later. The one number
-  // Execute's CPU timer (counters.executeTotalUs) cannot give: what the copies cost on the GPU.
+  // Sampled input-copy, generation and output-copy timestamps on the game's list.
   ComPtr<ID3D12QueryHeap> stamps;
   ComPtr<ID3D12Resource> stampsReadback;
   uint64_t stampFrequency{};
   uint32_t stampSlot{};
-  uint32_t stampCurrent{};  // the slot this pair writes
-  uint64_t stampPendingPair{};
   uint64_t stampPair[kStampSlots]{};
+  bool stampExecuted[kStampSlots]{};
+  std::array<uint64_t, 3> gpuStageTotalUs{};
+  uint64_t gpuStageSamples{};
+  uint64_t gpuExecuteSamples{};
   bool stampReady{};
   bool stampFailed{};
 };
@@ -291,8 +292,16 @@ inline void ReportRates() {
   // The GPU half of the same question, and the only field the CPU timer cannot answer: what the
   // pair's copies and Execute calls cost the GPU. Absent when the device refused the query heap.
   if (gpuPairs != 0)
-    text += " | gpu pair " + std::to_string(gpuTotal / gpuPairs) + "us avg " + std::to_string(gpuMax) +
-            "us max over " + std::to_string(gpuPairs) + " pairs";
+    text += " | gpu evaluate " + std::to_string(gpuTotal / gpuPairs) + "us avg " + std::to_string(gpuMax) +
+            "us max over " + std::to_string(gpuPairs) + " samples (age-based readback)";
+  if (state.gpuStageSamples) {
+    text += " | gpu input-copy=" + std::to_string(state.gpuStageTotalUs[0] / state.gpuStageSamples) +
+            "us generate-per-call=" + std::to_string(state.gpuExecuteSamples ? state.gpuStageTotalUs[1] / state.gpuExecuteSamples : 0) +
+            "us output-copy=" + std::to_string(state.gpuStageTotalUs[2] / state.gpuStageSamples) + "us";
+    state.gpuStageTotalUs = {};
+    state.gpuStageSamples = 0;
+    state.gpuExecuteSamples = 0;
+  }
   text += " | " + std::to_string(state.width) + "x" + std::to_string(state.height) + " format " +
           std::to_string(static_cast<int>(state.format)) + " model frames " + std::to_string(state.maxFrames) +
           " asked for " + std::to_string(g_requested.load(std::memory_order_relaxed));
@@ -598,8 +607,10 @@ inline void ResetFrameHistory(State& state) {
   state.lastGenerated = false;
   state.batchPair = 0;
   state.batchFrames = 0;
-  state.stampPendingPair = 0;
   for (auto& stamp : state.stampPair) stamp = 0;
+  state.gpuStageTotalUs = {};
+  state.gpuStageSamples = 0;
+  state.gpuExecuteSamples = 0;
 }
 inline void RetireFrameBuffers(State& state) {
   const auto retire = [&](ComPtr<ID3D12Resource>& resource) {
@@ -878,13 +889,13 @@ inline bool StampsReady(ID3D12Device* device) {
   };
   D3D12_QUERY_HEAP_DESC heap{};
   heap.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
-  heap.Count = kStampSlots * 2;
+  heap.Count = kStampSlots * kStampsPerSlot;
   if (FAILED(device->CreateQueryHeap(&heap, IID_PPV_ARGS(&state.stamps)))) return giveUp();
   D3D12_HEAP_PROPERTIES readback{};
   readback.Type = D3D12_HEAP_TYPE_READBACK;
   D3D12_RESOURCE_DESC desc{};
   desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  desc.Width = kStampSlots * 2 * sizeof(uint64_t);
+  desc.Width = kStampSlots * kStampsPerSlot * sizeof(uint64_t);
   desc.Height = 1;
   desc.DepthOrArraySize = 1;
   desc.MipLevels = 1;
@@ -905,29 +916,71 @@ inline bool StampsReady(ID3D12Device* device) {
 }
 // Read aged slots without waiting. Age is a heuristic, not fence-verified completion; reject torn or
 // nonsensical pairs (a pause or debugging stop) rather than folding them into the rates.
-inline void ReadStamps() {
+inline void ReadStamps(bool fence_completed = false) {
   auto& state = Get();
   if (!state.stampReady) return;
-  const D3D12_RANGE all{0, kStampSlots * 2 * sizeof(uint64_t)};
+  const D3D12_RANGE all{0, kStampSlots * kStampsPerSlot * sizeof(uint64_t)};
   void* mapped = nullptr;
   if (FAILED(state.stampsReadback->Map(0, &all, &mapped)) || mapped == nullptr) return;
   const auto* values = static_cast<const uint64_t*>(mapped);
   auto& counters = Counters();
   for (uint32_t slot = 0; slot < kStampSlots; ++slot) {
     const auto pair = state.stampPair[slot];
-    if (pair == 0 || state.pairs < pair + kStampAgePairs) continue;
+    if (pair == 0 || (!fence_completed && state.pairs < pair + kStampAgePairs)) continue;
     state.stampPair[slot] = 0;
-    const auto begin = values[slot * 2], end = values[slot * 2 + 1];
+    const auto* times = values + slot * kStampsPerSlot;
+    const auto begin = times[0], end = times[3];
+    if (times[1] < begin || times[2] < times[1] || end < times[2]) continue;
     if (end <= begin) continue;
     const auto spent = static_cast<uint64_t>((end - begin) * 1000000ull / state.stampFrequency);
     if (spent == 0 || spent > kStampMaxUs) continue;
     counters.gpuTotalUs.fetch_add(spent, std::memory_order_relaxed);
     counters.gpuPairs.fetch_add(1, std::memory_order_relaxed);
     RaisePeak(counters.gpuMaxUs, static_cast<uint32_t>(spent));
+    for (uint32_t stage = 0; stage < 3; ++stage)
+      if (state.stampExecuted[slot])
+        state.gpuStageTotalUs[stage] += (times[stage + 1] - times[stage]) * 1000000ull / state.stampFrequency;
+    if (!state.stampExecuted[slot]) state.gpuStageTotalUs[2] += spent;
+    ++state.gpuStageSamples;
+    if (state.stampExecuted[slot]) ++state.gpuExecuteSamples;
   }
   const D3D12_RANGE none{0, 0};
   state.stampsReadback->Unmap(0, &none);
 }
+// Each sample stays within a single evaluate/list. This excludes the provider
+// pacing and unrelated GPU work between the pair's separate evaluates. No waits.
+class EvaluateStamps {
+ public:
+  EvaluateStamps(ID3D12GraphicsCommandList* list, uint64_t pair, bool first_evaluate) : list_(list), pair_(pair) {
+    auto& state = Get();
+    if ((pair - 1) % kStampPeriodPairs || !StampsReady(state.device.Get())) return;
+    // Collect once per sampled pair, before choosing any of its evaluate slots.
+    if (first_evaluate) ReadStamps();
+    slot_ = state.stampSlot;
+    if (state.stampPair[slot_]) return;
+    state.stampSlot = (slot_ + 1) % kStampSlots;
+    active_ = true;
+    Stamp(0);
+  }
+  void BeforeExecute() { if (active_) { Stamp(1); execute_ = true; } }
+  void AfterExecute() { if (active_) Stamp(2); }
+  ~EvaluateStamps() {
+    if (!active_) return;
+    if (!execute_) { Stamp(1); Stamp(2); }
+    Stamp(3);
+    auto& state = Get();
+    list_->ResolveQueryData(state.stamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, slot_ * kStampsPerSlot,
+                           kStampsPerSlot, state.stampsReadback.Get(), slot_ * kStampsPerSlot * sizeof(uint64_t));
+    state.stampPair[slot_] = pair_;
+    state.stampExecuted[slot_] = execute_;
+  }
+ private:
+  void Stamp(uint32_t stage) { list_->EndQuery(Get().stamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, slot_ * kStampsPerSlot + stage); }
+  ID3D12GraphicsCommandList* list_;
+  uint64_t pair_;
+  uint32_t slot_{};
+  bool active_{}, execute_{};
+};
 
 inline bool Prepare(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter* params, const D3D12_RESOURCE_DESC& output,
                     uint32_t requested) {
@@ -1114,6 +1167,7 @@ inline bool Generate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter*
     Log(std::to_string(requested) + " generated frames asked for, this model produces " + std::to_string(state.maxFrames));
   // One batch for every copy this evaluate makes. It is flushed before Execute, which reads these
   // inputs; the output copy below is recorded after that and goes out with the batch's own flush.
+  EvaluateStamps stamps(list, state.pairs + (requestedIndex == 1 ? 1 : 0), requestedIndex == 1);
   CopyBatch batch(list);
   // The real frame's output only changes once per pair: frameIndex 1 is the pair's first evaluate, and
   // the four that follow (5x/6x) would copy the same backbuffer into it four more times. Copying it
@@ -1124,21 +1178,11 @@ inline bool Generate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter*
     if (!realWritten) return false;
   }
   // Past the model's limit: the last generated frame again, no new work.
-  const auto finishStamps = [&] {
-    if (state.stampPendingPair != state.pairs || state.stampPendingPair == 0 || requestedIndex != requested) return;
-    batch.Flush();
-    list->EndQuery(state.stamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, state.stampCurrent * 2 + 1);
-    list->ResolveQueryData(state.stamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, state.stampCurrent * 2, 2,
-                           state.stampsReadback.Get(), state.stampCurrent * 2 * sizeof(uint64_t));
-    state.stampPair[state.stampCurrent] = state.pairs;
-    state.stampPendingPair = 0;
-  };
   if (plan.repeat) {
     Counters().repeated.fetch_add(1, std::memory_order_relaxed);
     ID3D12Resource* source =
         (state.lastGenerated && state.outputs[frameIndex - 1]) ? state.outputs[frameIndex - 1].Get() : backbuffer;
     const bool copied = batch.Add(interpolated, kOutputState, source, source == backbuffer ? kBackbufferState : kOutputState);
-    finishStamps();
     return copied;
   }
   auto* device = state.device.Get();
@@ -1146,8 +1190,6 @@ inline bool Generate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter*
   if (requestedIndex == 1) {
     ++state.pairs;
     state.retired.Collect(++state.retirePairs);
-    const bool sample = (state.pairs - 1) % kStampPeriodPairs == 0;
-    if (sample) ReadStamps();
     const auto now = GetTickCount64();
     // How far apart the real frames are: this is the budget every generated frame of the pair has to fit
     // in, and the one number that separates the settings that work from the ones that stutter.
@@ -1163,15 +1205,6 @@ inline bool Generate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter*
     state.lastCaptureMs = now;
     state.current ^= 1;
     auto& next = state.frames[state.current];
-    // The GPU half of the pair's cost starts here: this is the first thing the pair records, and the
-    // four input copies land in the list before Execute reads them.
-    state.stampPendingPair = 0;
-    if (sample && StampsReady(device)) {
-      state.stampCurrent = state.stampSlot;
-      state.stampSlot = (state.stampSlot + 1) % kStampSlots;
-      list->EndQuery(state.stamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, state.stampCurrent * 2);
-      state.stampPendingPair = state.pairs;
-    }
     if (!CaptureInputs(device, batch, next, params, backbuffer, depth, motion, hudless)) {
       Fail("input copies");
       state.failed = true;
@@ -1231,10 +1264,12 @@ inline bool Generate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter*
     execute.frameCount = makeBatch ? frameCount : 1;
     // Execute reads the captured inputs: they must be barriered and copied before it records.
     batch.Flush();
+    stamps.BeforeExecute();
 
     const auto executeStarted = Microseconds();
     xefg_cuda::Adopt(list);
     const auto result = Guarded(reinterpret_cast<unsigned char*>(state.fg) + kExecuteRva, state.context, list, &execute);
+    stamps.AfterExecute();
     g_total_executes.fetch_add(1, std::memory_order_relaxed);
     {
       auto& counters = Counters();
@@ -1285,7 +1320,6 @@ inline bool Generate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter*
   ID3D12Resource* const source = generated ? state.outputs[frameIndex - 1].Get() : backbuffer;
   if (!batch.Add(interpolated, kOutputState, source, sourceState)) return false;
   // Close on the last requested evaluate, including copies of every batched/repeated output.
-  finishStamps();
   return true;
 }
 // Repeats the real frame into every output NGX asked for: what a disabled mode and a failed

@@ -1,7 +1,8 @@
 #include "addon/sl_fg_hooks.hpp"
 #include "addon/sl_nr_hooks.hpp"
+#include "addon/streamline_present.hpp"
+#include "fg_host/streamline_sr.hpp"
 
-#include <MinHook.h>
 #include <sl_core_api.h>
 #include <sl_dlss_g.h>
 
@@ -11,14 +12,12 @@
 #include <cwchar>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 
-#include "addon/environment.hpp"  // Utf8FromPath, for the hooked module's path in the log
 #include "addon/fg_preset.hpp"
 #include "addon/frame_rate.hpp"
-#include "ngx_hooks/minhook_once.hpp"
 #include "nr/log.hpp"
 
 namespace uplift::addon::slfg {
@@ -191,8 +190,7 @@ void LogSlResult(const char* what, sl::Result result) {
   //
   // A single "last key" is not enough: two branches that alternate -- Dynamic MFG submits eDynamic
   // and the priority passthrough on every frame -- keep replacing each other's key, so every call
-  // looked new and a per-frame game (Phantom Blade Zero) wrote a line per frame, forever. Remembering
-  // every pair seen turns it into the edge log it was meant to be.
+  // looks new when the game submits options every frame.
   const uint64_t key = reinterpret_cast<uint64_t>(what) | (static_cast<uint64_t>(static_cast<uint32_t>(result)) << 48);
   static std::atomic<uint64_t> seen[64]{};
   for (auto& slot : seen) {
@@ -238,8 +236,13 @@ bool SameFixedOptions(const sl::DLSSGOptions& a, const sl::DLSSGOptions& b) {
   return fields(a) == fields(b);
 }
 
+thread_local bool submitting_options = false;
 sl::Result SubmitSetOptions(SetOptionsFn real, const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options,
                             bool panel_fg_off = false) {
+  struct Scope {
+    bool previous = std::exchange(submitting_options, true);
+    ~Scope() { submitting_options = previous; }
+  } scope;
   const sl::Result result = real(viewport, options);
   if (result == sl::Result::eOk) {
     g_panel_fg_off_active.store(panel_fg_off, std::memory_order_release);
@@ -460,12 +463,8 @@ sl::Result SetOptionsAt(const sl::ViewportHandle& viewport, const sl::DLSSGOptio
   }
 
   const bool game_enabled = options.mode != sl::DLSSGMode::eOff;
-  // A game that submits frame generation on every frame cannot be allowed to cancel the drain by
-  // doing so: Phantom Blade Zero re-submits its enabled options each frame, and stepping back on each
-  // one ended the drain after 9 ms -- far too short for the provider to release its cached model, so
-  // the panel's preset never applied there while every game that submits once (Naraka, and the rest)
-  // switched normally. Submit real Off for each enabled request during the drain, returning the
-  // backend's result, then restore the latest replayable request when the drain ends.
+  // Keep FG off throughout the drain even if the game submits On every frame.
+  // Restore the latest replayable request once the provider releases the cached model.
   if (game_enabled && Draining()) {
     g_fixed_refusals.erase(static_cast<uint32_t>(viewport));
     sl::DLSSGOptions off{};
@@ -608,8 +607,11 @@ sl::Result SetOptionsAt(const sl::ViewportHandle& viewport, const sl::DLSSGOptio
   return result;
 }
 
-sl::Result HookedSetOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) {
+sl::Result SubmitGameOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) {
   return SetOptionsAt(viewport, options, FixedRetryClock::now());
+}
+sl::Result HookedSetOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) {
+  return fg_host::GameFgOptions(viewport, options, &SubmitGameOptions);
 }
 
 sl::Result HookedGetState(const sl::ViewportHandle& viewport, sl::DLSSGState& state, const sl::DLSSGOptions* options) {
@@ -707,23 +709,7 @@ sl::Result HookedGetState(const sl::ViewportHandle& viewport, sl::DLSSGState& st
   return result;
 }
 
-sl::Result HookedGetFeatureFunction(sl::Feature feature, const char* function_name, void*& function) {
-  const std::lock_guard guard(g_lifecycle_mutex);
-  if (g_shutting_down) {
-    function = nullptr;
-    return sl::Result::eErrorNotInitialized;
-  }
-  const auto real = reinterpret_cast<GetFeatureFunctionFn>(g_real_get_feature_function.load(std::memory_order_acquire));
-  if (real == nullptr) return sl::Result::eErrorInvalidParameter;
-  const sl::Result result = real(feature, function_name, function);
-  // Log every DLSS-G / Reflex function the game asks for: if the wrapper never fires, these lines
-  // show what names this integration actually queries (OptiScaler and other shims included).
-  if (function_name != nullptr && (feature == sl::kFeatureDLSS_G || strstr(function_name, "Reflex") != nullptr)) {
-    nr::Logf(nr::LogLevel::INFO, "sl-fg: slGetFeatureFunction(feature {}, '{}') -> {} (result {})",
-             static_cast<uint32_t>(feature), function_name, function != nullptr ? "a pointer" : "null",
-             static_cast<uint32_t>(result));
-  }
-  if (result != sl::Result::eOk || function_name == nullptr || function == nullptr) return result;
+void WrapFeature(sl::Feature feature, const char* function_name, void*& function) {
   slnr::ObserveFunction(function_name, function);
   if (feature == sl::kFeatureDLSS_G && strcmp(function_name, "slDLSSGSetOptions") == 0
       && function != reinterpret_cast<void*>(&HookedSetOptions)) {
@@ -738,57 +724,6 @@ sl::Result HookedGetFeatureFunction(sl::Feature feature, const char* function_na
     function = reinterpret_cast<void*>(&HookedGetState);
     nr::Logf(nr::LogLevel::INFO, "wrapped slDLSSGGetState; Dynamic MFG probing is live");
   }
-  return result;
-}
-
-// ---- Installation ----
-// The game asks slGetFeatureFunction for slDLSSGSetOptions once, during DLSS-G setup, so the
-// hook must land before that -- from every poll this add-on gets, plus a short watchdog once
-// sl.interposer.dll appears (fg_preset.cpp's pattern).
-
-std::atomic<uint32_t> g_install{0u};  // 0 = not tried, 1 = hooked, 2 = failed, 3/4 = in progress / watchdog started
-
-void InstallSlFgHooks() {
-  uint32_t state = g_install.load(std::memory_order_relaxed);
-  if (state == 1u || state == 2u) return;
-  if (!g_install.compare_exchange_strong(state, 3u, std::memory_order_acq_rel)) return;
-
-  const HMODULE interposer = GetModuleHandleW(L"sl.interposer.dll");
-  const auto target = reinterpret_cast<GetFeatureFunctionFn>(
-      interposer == nullptr ? nullptr : GetProcAddress(interposer, "slGetFeatureFunction"));
-  if (target == nullptr) {
-    g_install.store(0u, std::memory_order_release);  // not mapped yet: keep polling
-    return;
-  }
-  // Streamline stays loaded for the process; pin it like every other hook target.
-  HMODULE pinned = nullptr;
-  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                     reinterpret_cast<LPCWSTR>(target), &pinned);
-
-  if (const MH_STATUS status = hooks::EnsureMinHook(); status != MH_OK) {
-    nr::Logf(nr::LogLevel::WARN, "the FG multiplier hooks could not start MinHook: {}", MH_StatusToString(status));
-    g_install.store(2u, std::memory_order_release);
-    return;
-  }
-
-  void* original = nullptr;
-  if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&HookedGetFeatureFunction), &original) != MH_OK
-      || MH_EnableHook(reinterpret_cast<void*>(target)) != MH_OK) {
-    nr::Logf(nr::LogLevel::WARN, "the FG multiplier hooks could not hook slGetFeatureFunction; the FG multiplier rows stay off in this game");
-    g_install.store(2u, std::memory_order_release);
-    return;
-  }
-  g_real_get_feature_function.store(original, std::memory_order_release);
-  hooks::HoldMinHook();
-  g_install.store(1u, std::memory_order_release);
-  // The full path, not just "sl.interposer.dll": a process can hold more than one copy (the game's
-  // own and a loader's), and GetModuleHandleW names whichever the loader mapped under that name. When
-  // the FG rows stay dead while this line says the hook installed, the next question is which copy the
-  // game actually calls -- and this is the only place that answers it.
-  wchar_t hooked_path[512] = {};
-  GetModuleFileNameW(interposer, hooked_path, static_cast<DWORD>(std::size(hooked_path)));
-  nr::Logf(nr::LogLevel::INFO, "the FG multiplier hooks hooked slGetFeatureFunction at {} in {}", reinterpret_cast<void*>(target),
-           Utf8FromPath(hooked_path));
 }
 
 // Probes the provider's Dynamic-MFG support flag directly: many games call GetState once, before
@@ -824,13 +759,47 @@ void ProbeDynamicSupport(const sl::ViewportHandle& viewport) {
 
 }  // namespace
 
+void ObserveFeatureFunction(uint32_t feature, const char* name, void*& function) {
+  const std::lock_guard guard(g_lifecycle_mutex);
+  if (!g_shutting_down && name && function) WrapFeature(static_cast<sl::Feature>(feature), name, function);
+}
+void BindFeatureResolver(void* resolver) {
+  const std::lock_guard guard(g_lifecycle_mutex);
+  g_real_get_feature_function.store(resolver, std::memory_order_release);
+}
+bool SubmittingOptions() { return submitting_options; }
+
+bool RequestAddedFrameGeneration(const sl::ViewportHandle& viewport, bool enabled) {
+  const std::lock_guard guard(g_lifecycle_mutex);
+  if (g_shutting_down) return false;
+  // The panel's Off wins over an enabled request. Submit Off so the backend cannot keep
+  // generating, but report the request as unfulfilled: SetOptionsAt forwards the backend's
+  // eOk for the forced Off packet, which must not be read as "On accepted".
+  if (enabled && g_panel_fg_off_wanted.load(std::memory_order_acquire)) {
+    sl::DLSSGOptions off{};
+    off.mode = sl::DLSSGMode::eOff;
+    SetOptionsAt(viewport, off, FixedRetryClock::now(), false);
+    return false;
+  }
+  if (!g_real_set_options.load(std::memory_order_acquire)) {
+    void* function = nullptr;
+    const auto resolve = reinterpret_cast<GetFeatureFunctionFn>(g_real_get_feature_function.load(std::memory_order_acquire));
+    if (!resolve || resolve(sl::kFeatureDLSS_G, "slDLSSGSetOptions", function) != sl::Result::eOk || !function
+        || !g_real_set_options.load(std::memory_order_acquire)) return false;
+  }
+  sl::DLSSGOptions options{};
+  options.mode = enabled ? sl::DLSSGMode::eOn : sl::DLSSGMode::eOff;
+  options.numFramesToGenerate = 1;
+  return SetOptionsAt(viewport, options, FixedRetryClock::now(), false) == sl::Result::eOk;
+}
+
 void BeforeShutdown() {
   const std::lock_guard guard(g_lifecycle_mutex);
   g_game_fg_requested.store(false, std::memory_order_release);
   g_shutting_down = true;
   g_real_set_options.store(nullptr, std::memory_order_release);
   g_real_get_state.store(nullptr, std::memory_order_release);
-  // Keep the pinned interposer's slGetFeatureFunction trampoline and its detour installed:
+  // Keep the pinned interposer's shared slGetFeatureFunction export and detour:
   // the next successful game query after reinitialization supplies fresh plugin addresses.
   g_replay_valid = false;
   g_replay_viewport = sl::ViewportHandle{};
@@ -991,19 +960,7 @@ LiveState ReadLiveState() {
   };
 }
 
-void EnsureSlFgHooks() {
-  uint32_t state = g_install.load(std::memory_order_relaxed);
-  if (state != 0u) return;
-  if (GetModuleHandleW(L"sl.interposer.dll") != nullptr) {
-    InstallSlFgHooks();
-    return;
-  }
-  if (!g_install.compare_exchange_strong(state, 4u, std::memory_order_acq_rel)) return;
-  std::thread([] {
-    while (GetModuleHandleW(L"sl.interposer.dll") == nullptr) Sleep(25);
-    InstallSlFgHooks();
-  }).detach();
-}
+void EnsureSlFgHooks() { streamline::EnsureFeatureHooks(); }
 
 // Re-submits the latest cached game request through the full wrapper logic so a panel change lands
 // without the game's own next call. Called from the add-on's Present poll (the game's present

@@ -1,3 +1,4 @@
+#include "testing/check.hpp"
 #include <iostream>
 #include <fstream>
 #include <stdexcept>
@@ -12,7 +13,7 @@
 #include "nvfp4/NrNvfp4.cpp"
 
 namespace {
-void Check(bool yes, const char* why) { if (!yes) throw std::runtime_error(why); }
+using uplift::testing::Check;
 inline void Hr(HRESULT value) { if (FAILED(value)) throw std::runtime_error("D3D12 failure: " + std::to_string(value)); }
 unsigned launches = 0;
 NvAPI_Status launchResult = NVAPI_OK;
