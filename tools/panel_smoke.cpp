@@ -63,13 +63,16 @@ int main() try {
   card_facts.api = "Direct3D 12";
   card_facts.passes_run = 1u;
   card_facts.vram_bytes = 412u * 1024u * 1024u;
-  const auto fg_note = FormatFrameGenerationLine(true, 3u, true);
+  const auto fg_note = FormatFrameGenerationLine(true, 3u, true, true);
+  Check(fg_note == "Frame generation: on (3x, Streamline)", "Streamline FG was mislabeled as NGX");
+  Check(FormatFrameGenerationLine(true, 3u, true, false) == "Frame generation: on (3x, NGX)",
+        "NGX FG lost its backend label");
   card_facts.frame_generation_line = fg_note;
   SetupView card_setup;
   card_setup.resolution = ResolutionMode::CUSTOM;
   auto live_card = BuildLiveCard(card_facts, card_setup);
   Check(live_card.resolution == "Custom 50 %", "card custom scale differs from 2.1.0");
-  Check(live_card.note == "Frame generation: on (3x, NGX)", "card lost the 2.1.0 FG note and source");
+  Check(live_card.note == "Frame generation: on (3x, Streamline)", "card lost the 2.1.0 FG note and source");
   Check(live_card.footer == "Direct3D 12 · 1/1 pass · VRAM 412 MiB", "card no longer shows total VRAM only");
   card_facts.gpu_timing_valid = true;
   card_facts.gpu_nr_ms = 3.42;
@@ -150,7 +153,9 @@ int main() try {
       .mouse_x = -100.f, .mouse_y = -100.f, .focused = true};
   for (const auto language : {Language::ENGLISH, Language::SIMPLIFIED_CHINESE}) {
     settings.language = language;
-    for (int tab = 0; tab != 6; ++tab) {
+    state.profiles.names = {"stale"};
+    state.profiles.selected = "stale";
+    for (int tab = 0; tab != 7; ++tab) {
       state.panel_tab = tab;
       const auto saved = settings;
       const unsigned before = sink.draws;
@@ -158,6 +163,23 @@ int main() try {
       Check(state.panel_drew && sink.draws > before, "panel tab produced no geometry");
       Check(settings == saved, "drawing the panel modified saved settings");
     }
+    Check(state.profiles.names.empty() && state.profiles.selected.empty(), "Profiles tab retained a stale selection");
+    state.profiles.names = {"极致画质", "Performance", "Look"};
+    state.profiles.selected = state.profiles.names.front();
+    std::array<bool, ImGuiKey_NamedKey_COUNT> keys{};
+    input.keys = keys;
+    const auto saved_profiles_settings = settings;
+    for (auto action : {Profiles::Action::Save, Profiles::Action::Rename, Profiles::Action::Overwrite, Profiles::Action::Delete}) {
+      state.profiles.action = action;
+      for (int frame = 0; frame < 4; ++frame) {
+        keys[ImGuiKey_Escape - ImGuiKey_NamedKey_BEGIN] = frame == 2;
+        panel.DrawFrame(input, sink, nullptr, view, &settings, &state);
+      }
+      Check(state.panel_open && state.profiles.action == Profiles::Action::None, "Escape did not cancel the profile action");
+    }
+    Check(settings == saved_profiles_settings, "cancelling a profile action changed settings");
+    input.keys = {};
+    state.profiles = {};
     state.panel_tab = 5;
     for (const auto mode : {NativeNrMode::OFF, NativeNrMode::PARAMETERS, NativeNrMode::AFTER, NativeNrMode::REPLACE}) {
       settings.native_nr_mode = mode;
@@ -217,6 +239,19 @@ int main() try {
     panel.DrawFrame(input, sink, nullptr, view, &settings, &state);
     input.mouse_released[0] = false;
   };
+  state.panel_tab = 6;
+  for (int frame = 0; frame < 20; ++frame) panel.DrawFrame(input, sink, nullptr, view, &settings, &state);
+  state.profiles.names = {"111", "233", "Look"};
+  state.profiles.selected = "111";
+  const auto before_selection = settings;
+  click(696.f, 205.f);
+  Check(state.profiles.selected == "233", "profile choice did not advance");
+  click(840.f, 274.f);
+  Check(state.profiles.selected == "Look", "profile radio did not select the third profile");
+  click(367.f, 205.f);
+  Check(state.profiles.selected == "233", "profile choice ignored the radio selection");
+  Check(settings == before_selection && !state.profiles.undo && state.profiles.message.empty(),
+        "selecting a profile attempted to load it");
   // Points inside the first tab and close button in the 1920x1080 fixture at 96 DPI.
   constexpr float general_x = 80.f, general_y = 111.f;
   constexpr float close_x = 1182.f, close_y = 63.f;
@@ -279,7 +314,7 @@ int main() try {
   panel.DrawFrame(input, sink, window.handle, view, &settings, &state);
   Check(state.panel_tab == 0, "stretched window mouse hit testing missed General tab");
   panel.Suspend();
-  std::cout << "PASS 2.1.0 status cards, motion-copy fallback/recovery, actions and note priority, upstream diagnostic-note priority, all six panel tabs in English and Chinese, mouse clicks, independent panel fonts, atlas lifecycle and valid draw geometry\n";
+  std::cout << "PASS 2.1.0 status cards, motion-copy fallback/recovery, actions and note priority, upstream diagnostic-note priority, all seven panel tabs in English and Chinese, mouse clicks, independent panel fonts, atlas lifecycle and valid draw geometry\n";
   return 0;
 } catch (const std::exception& error) {
   std::cerr << "FAIL: " << error.what() << '\n';

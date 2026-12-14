@@ -202,6 +202,7 @@ bool DrawRow(const SettingDescriptor& descriptor, const OverlayView& view, Setti
   const std::string_view white_unavailable = DiffuseWhiteUnavailable(view.encoding);
   const std::string_view fix_unavailable = ColorFixUnavailable(descriptor.key, view.encoding);
   const std::string_view disabled_reason =
+      descriptor.key == "AddFrameGeneration" && view.game_owns_fg ? std::string_view("the game already requests FG; game controls retained") :
       ((descriptor.flags & setting_flags::NETWORK_PRESET) != 0u && view.legacy_runtime)                   ? std::string_view("NR 310.8 only provides the Legacy network.")
       : (descriptor.key == "StateRestore" && !view.dlss_unavailable.empty())   ? std::string_view(view.dlss_unavailable)
       : (descriptor.key == "UseD3D9Ex" && !view.d3d9ex_unavailable.empty())    ? std::string_view(view.d3d9ex_unavailable)
@@ -632,9 +633,7 @@ bool DrawDlssReflexTab(const OverlayView& view, Settings* settings, OverlayState
     if (descriptor.key == "XmxGenerator") label = "Intel XeFG generator";
     if (descriptor.key == "ReflexMode") label = "Mode";
     if (descriptor.key == "ReflexFpsCap") label = "FPS cap";
-    gui::BeginDisabled(descriptor.key == "AddFrameGeneration" && view.game_owns_fg);
     changed |= DrawRow(descriptor, view, settings, state, label);
-    gui::EndDisabled();
   }
   // What actually runs, gathered in one place at the bottom: a row says what was asked for, these say what the
   // runtime is doing with it.
@@ -728,8 +727,8 @@ void OverlayView::AddStartupLocks(const Settings& settings, bool vulkan, bool d3
 // row on this tab and a row on that one cannot drift apart, and no setting exists here that is not in ReShade.ini.
 // ---------------------------------------------------------------------------------------------------------
 namespace panel {
-enum Tab : int { GENERAL, LOOK, LAYERS, FIXES, DLSS_REFLEX, ADVANCED, COUNT };
-inline constexpr std::array<const char*, COUNT> kNames{"General", "Look", "Layers", "Fixes", "DLSS / Reflex", "Advanced"};
+enum Tab : int { GENERAL, LOOK, LAYERS, FIXES, DLSS_REFLEX, ADVANCED, PROFILES, COUNT };
+inline constexpr std::array<const char*, COUNT> kNames{"General", "Look", "Layers", "Fixes", "DLSS / Reflex", "Advanced", "Profiles"};
 // What the detail column says before the pointer rests on a row.
 inline constexpr std::array<const char*, COUNT> kBlurb{
     "Turns NR on, sets hotkeys and the language, and shows the current status.",
@@ -880,13 +879,18 @@ bool DrawPanelTabs(const OverlayView& view, Settings* settings, OverlayState* st
   if (tab == panel::GENERAL) {
     label = "Restore all defaults";
     enabled = true;
+  } else if (tab == panel::PROFILES) {
+    label = "Refresh";
+    enabled = state->profiles.action == Profiles::Action::None;
   } else {
     enabled = std::ranges::any_of(sections, [settings](SettingSection section) { return SectionChanged(*settings, section); });
   }
 
-  bool reset = false;
-  if (widgets::TabBar("##panel_tabs", panel::kNames, &tab, label, enabled, &reset)) {
+  bool action_pressed = false;
+  if (widgets::TabBar("##panel_tabs", panel::kNames, &tab, label, enabled, &action_pressed)) {
     state->panel_tab = tab;
+    state->profiles.action = Profiles::Action::None;
+    state->profiles.refresh_pending = true;
     // Start the slide/fade on the click frame itself: DrawOverlayWindow would otherwise restart it next
     // frame, flashing the new tab at full alpha for one frame before the transition begins.
     state->panel_tab_transition_started = ImGui::GetTime();
@@ -895,7 +899,11 @@ bool DrawPanelTabs(const OverlayView& view, Settings* settings, OverlayState* st
     if (tab == panel::LOOK) state->panel_focus = "Source";
   }
   widgets::NextGap(style::BlockGap());
-  if (!reset) return false;
+  if (!action_pressed) return false;
+  if (tab == panel::PROFILES) {
+    state->profiles.refresh_pending = true;
+    return false;
+  }
   if (tab == panel::GENERAL) {
     state->confirm_restore = true;
     return false;
@@ -972,7 +980,7 @@ void DrawStatusPanel(const OverlayView& view, OverlayState* state) {
         }
       }
       const bool has_notes = !view.setup.why.empty() || !view.live.note.empty() || !card.before_fg_note.empty();
-      if (has_notes) widgets::NextGap(style::BlockGap());
+      if (has_notes) widgets::NextGap(style::RowGap());
       if (!view.setup.why.empty()) {
         const std::string why = gui::Display("Why: ") + gui::Display(view.setup.why);
         widgets::SecondaryWrapped(why.c_str());
@@ -1312,6 +1320,158 @@ bool DrawDetailColumn(const OverlayView& view, const Settings& settings, const O
   return changed;
 }
 
+static void SelectProfile(Profiles& p, int index) {
+  p.selected = p.names[index];
+  p.message.clear();
+}
+
+static bool DrawProfiles(Settings& settings, Profiles& p) {
+  using A = Profiles::Action;
+  const bool zh = settings.language == Language::SIMPLIFIED_CHINESE;
+  auto tr = [zh](const char* cn, const char* en) { return zh ? cn : en; };
+  auto run = [&](auto fn) {
+    try {
+      fn();
+      p.message.clear();
+      return true;
+    } catch (const std::exception& e) {
+      const std::string_view reason = e.what();
+      if (reason == "exists") p.message = tr("名称已存在，请换个名称。", "Name already exists.");
+      else if (reason == "name") p.message = tr("请输入有效的配置名称。", "Enter a valid profile name.");
+      else if (reason == "invalid") p.message = tr("文件不完整或版本不兼容，未应用。", "Incomplete or incompatible profile. Nothing applied.");
+      else p.message = tr("操作失败，请检查配置文件和目录权限。", "Check the profile file and directory permissions.");
+      return false;
+    }
+  };
+  if (std::exchange(p.refresh_pending, false)) run([&] { p.refresh(); });
+  bool changed = false;
+  const bool busy = p.action != A::None;
+  const bool selected = !p.selected.empty();
+  widgets::GroupHeading(tr("配置管理", "Profile management"),
+                        p.active.name.empty() ? tr("未加载", "None loaded") : nullptr);
+  gui::BeginDisabled(busy);
+  {
+    // Profile names are literal, even when they match a translation key.
+    const gui::LanguageScope literal(Language::ENGLISH);
+    std::vector<const char*> choices;
+    choices.reserve(p.names.size());
+    int current = 0;
+    for (const auto& name : p.names) {
+      if (name == p.selected) current = static_cast<int>(choices.size());
+      choices.push_back(name.c_str());
+    }
+    if (choices.empty()) choices.push_back(tr("暂无配置", "No saved profiles"));
+    const auto hit = widgets::ChoiceRow("profile", tr("选择配置", "Select profile"), choices.data(),
+                                        static_cast<int>(choices.size()), current, nullptr, busy || p.names.empty());
+    if (hit.picked >= 0) SelectProfile(p, hit.picked);
+  }
+  const float right = gui::GetCursorScreenPos().x + gui::GetContentRegionAvail().x;
+  auto button = [&](const char* label, bool enabled, bool first = false, bool primary = false) {
+    const float width = gui::CalcTextSize(label).x + 2.f * gui::GetStyle().FramePadding.x;
+    if (!first && gui::GetItemRectMax().x + style::BlockGap() + width <= right)
+      gui::SameLine(0.f, style::BlockGap());
+    gui::BeginDisabled(!enabled);
+    const bool clicked = primary && enabled ? widgets::PrimaryButton(label) : widgets::QuietButton(label);
+    gui::EndDisabled();
+    return clicked;
+  };
+  widgets::NextGap(style::BlockGap());
+  if (button(tr("加载配置", "Load profile"), p.canLoad(), true, !busy)) {
+    changed |= run([&]{ p.load(settings); });
+  }
+  if (button(tr("撤销加载", "Undo load"), p.undo.has_value())) {
+    changed |= run([&]{ p.revert(settings); });
+  }
+  widgets::ItemTooltip("%s", p.undo
+      ? tr("恢复上次加载前的设置，仅影响当时加载的范围。", "Restore the settings replaced by the last load.")
+      : tr("加载配置后，可撤销最近一次加载。", "Load a profile to enable undo."));
+
+  widgets::GroupHeading(tr("保存范围", "Save scope"), p.scope ? nullptr : tr("请至少选择一项", "Select at least one group"), true);
+  auto group = [&](const char* label, const char* id, unsigned flag) {
+    bool value = (p.scope & flag) != 0;
+    if (widgets::SwitchRow(label, id, &value)) p.scope ^= flag;
+  };
+  group(tr("NR 外观", "NR look"), "##look", Profiles::Look);
+  group("DLSS / Reflex", "##dlss", Profiles::Dlss);
+  group(tr("帧生成", "Frame generation"), "##frames", Profiles::Frames);
+  widgets::ItemTooltip("%s", tr("包含 FG、XMX 和 Smooth Motion", "Includes FG, XMX and Smooth Motion"));
+
+  widgets::NextGap(style::BlockGap() + style::RowGap());
+  if (button(tr("另存为", "Save as"), p.scope != 0, true)) p.action = A::Save;
+  if (button(tr("覆盖", "Overwrite"), p.scope && selected)) p.action = A::Overwrite;
+  if (button(tr("重命名", "Rename"), selected)) p.action = A::Rename;
+  if (button(tr("删除", "Delete"), selected)) p.action = A::Delete;
+  gui::EndDisabled();
+
+  if (!busy && p.action != A::None) p.message.clear();
+  const char* cancel = tr("取消", "Cancel");
+  if (p.action == A::Save || p.action == A::Rename) {
+    widgets::GroupHeading(tr("配置名称", "Profile name"), nullptr, true);
+    gui::SetNextItemWidth(-style::RowGap());
+    if (!busy) {
+      p.input = p.action == A::Rename ? p.selected : "";
+      gui::SetKeyboardFocusHere();
+    }
+    if (widgets::TextField("##profile_name", &p.input, 161)) p.message.clear();
+    if (button(tr("确认", "Confirm"), !p.input.empty(), true, true)) {
+      if (run([&]{
+        if (p.action == A::Save) p.save(settings, p.input, false);
+        else p.renameSelected(p.input);
+      })) p.action = A::None;
+    }
+    if (button(cancel, true) || gui::IsKeyPressed(ImGuiKey_Escape)) {
+      p.action = A::None;
+      p.message.clear();
+    }
+  } else if (p.action == A::Overwrite || p.action == A::Delete) {
+    const bool erase = p.action == A::Delete;
+    const char* title = erase ? tr("删除配置", "Delete profile") : tr("覆盖配置", "Overwrite profile");
+    const auto body = erase ? std::format("{}“{}”{}", tr("确认删除", "Delete "), p.selected, tr("？", "?"))
+                            : std::format("{}“{}”{}", tr("按所选范围覆盖", "Overwrite "), p.selected, tr("？", " with the selected groups?"));
+    bool open = true;
+    if (widgets::ConfirmDialog(title, body, cancel, erase ? tr("删除", "Delete") : tr("覆盖", "Overwrite"),
+                               open, style::tokens::kDialogWidth)) {
+      run([&]{
+        if (erase) p.eraseSelected();
+        else p.save(settings, p.selected, true);
+      });
+    }
+    if (!open) p.action = A::None;
+  }
+  return changed;
+}
+
+static void DrawProfileList(Profiles& p, const Settings& settings) {
+  const bool zh = gui::language == Language::SIMPLIFIED_CHINESE;
+  widgets::GroupHeading(zh ? "已保存的配置" : "Saved profiles");
+  if (!p.message.empty()) widgets::DetailText(p.message);
+  if (p.restart) widgets::DetailText(zh ? "部分设置可能需要切换画质模式或重启游戏。"
+                                       : "Some changes may require a quality mode switch or game restart.");
+  if (p.names.empty()) widgets::DetailText(zh ? "选择保存范围，点击“另存为”创建第一个配置。"
+                                              : "Select groups and use Save as to create your first profile.");
+  gui::BeginDisabled(p.action != Profiles::Action::None);
+  {
+    const gui::LanguageScope literal(Language::ENGLISH);
+    for (int i = 0; i < static_cast<int>(p.names.size()); ++i) {
+      const auto& name = p.names[i];
+      const bool current = name == p.active.name;
+      auto label = current ? name + (zh ? "   · 当前" : "   · Current") : std::string{};
+      if (current && p.modified(settings)) label += zh ? " · 已修改" : " · Modified";
+      if (widgets::DetailOption(current ? label.c_str() : name.c_str(), {}, i, name == p.selected, true))
+        SelectProfile(p, i);
+    }
+  }
+  gui::EndDisabled();
+  if (p.names.empty() && !p.undo) return;
+  widgets::GroupHeading(zh ? "加载说明" : "Loading profiles", nullptr, true);
+  widgets::DetailText(zh ? "加载时只应用配置中保存的设置。" : "Loading applies only the settings saved in the profile.");
+  if (p.undo) {
+    widgets::NextGap(style::RowGap());
+    widgets::DetailText(zh ? "撤销仅恢复上次加载所替换的设置。"
+                           : "Undo restores only the settings replaced by the last load.");
+  }
+}
+
 bool DrawPanel(const OverlayView& view, Settings* settings, OverlayState* state) {
   const gui::LanguageScope language_scope(settings->language);
   bool changed = false;
@@ -1319,6 +1479,7 @@ bool DrawPanel(const OverlayView& view, Settings* settings, OverlayState* state)
   // A focused modal or typed value handles Escape itself.
   constexpr auto panel_focus_flags = ImGuiFocusedFlags_RootAndChildWindows | ImGuiFocusedFlags_NoPopupHierarchy;
   const bool close_on_escape = gui::IsWindowFocused(panel_focus_flags) && gui::IsKeyPressed(ImGuiKey_Escape)
+                              && state->profiles.action == Profiles::Action::None
                               && state->capturing_hotkey.empty() && !gui::GetIO().WantTextInput;
   auto& detail = PendingDetail();
   detail = {};
@@ -1367,6 +1528,7 @@ bool DrawPanel(const OverlayView& view, Settings* settings, OverlayState* state)
           case panel::FIXES: changed |= DrawFixesTab(view, settings, state); break;
           case panel::DLSS_REFLEX: changed |= DrawDlssReflexTab(view, settings, state); break;
           case panel::ADVANCED: changed |= DrawAdvancedTab(view, settings, state); break;
+          case panel::PROFILES: changed |= DrawProfiles(*settings, state->profiles); break;
           default: break;
         }
       }
@@ -1383,7 +1545,8 @@ bool DrawPanel(const OverlayView& view, Settings* settings, OverlayState* state)
     if (gui::BeginChild("##panel_right", ImVec2(right_width, detail_height), flags,
                         ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse)) {
       ScrollColumnWithWheel();
-      changed |= DrawDetailColumn(view, *settings, *state);
+      if (state->panel_tab == panel::PROFILES) DrawProfileList(state->profiles, *settings);
+      else changed |= DrawDetailColumn(view, *settings, *state);
     }
     gui::EndChild();
     detail = {};
@@ -1449,6 +1612,8 @@ bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState
 }
 
 static void ResetPanelChrome(OverlayState* state) {
+  state->profiles.action = Profiles::Action::None;
+  state->profiles.refresh_pending = true;
   state->panel_open = false;
   state->panel_drew = false;  // nothing is on screen from this frame on: the present handler must not block the game's input
   state->capturing_hotkey = {};

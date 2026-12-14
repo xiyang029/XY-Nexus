@@ -44,6 +44,12 @@ The status card tells you whether Nexus is working and what to do if something n
 
 For an external NR mask, enable the technique in `NexusMask.fx`. Nexus automatically uses its `NEXUS_MASK` texture; there is no separate NR mask switch. Disabling the effect restores unmasked processing.
 
+## Profiles
+
+Open the **Profiles** tab. Choose the groups to save and use **Save as** to create a named INI file in `XY-Nexus/Profiles` beside the add-on. NR look (including layers and face masks) and DLSS / Reflex are selected by default. Frame generation includes FG, XMX and Smooth Motion. Smooth Motion can change the game's NVIDIA driver profile.
+
+**Load** applies all groups stored in the selected file. **Undo load** restores those groups once during the current session. The profile list marks the active profile as **Modified** when its settings change. **Overwrite** replaces the selected file with the currently checked groups. Overwrite and delete require confirmation. Rename or refresh the list to manage shared profiles. Hotkeys, paths, placement, language and safety settings stay local.
+
 ## What works where
 
 | | DX12 | DX11 | DX10 | DX9 | Vulkan | OpenGL |

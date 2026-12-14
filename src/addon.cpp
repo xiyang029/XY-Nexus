@@ -36,6 +36,7 @@
 #include "addon/before_fg_report.hpp"
 #include "addon/hud_present_d3d12.hpp"
 #include "addon/hud_tags.hpp"
+#include "addon/hud_copy_scope.hpp"
 #include "color/hud_composer_d3d12.hpp"
 #include "addon/before_fg_vk.hpp"
 #include "addon/command_list_tracker.hpp"
@@ -1274,9 +1275,10 @@ void NoteHudPresent(DeviceEntry& entry, bool wanted, addon::HudReason reason, bo
     g_state->last_hud_reason.store(reason, std::memory_order_relaxed);
     g_state->hud_reasons[static_cast<size_t>(reason)].fetch_add(1u, std::memory_order_relaxed);
   }
-  if (!wanted || (reason != addon::HudReason::USABLE && reason != addon::HudReason::SETTLING))
-    entry.hud_settle.Admit(addon::HudReason::NOT_TAGGED);
+  const bool retry = entry.hud_settle.Finish(wanted ? reason : addon::HudReason::CORRECTION_OFF, wanted && used);
   const std::string_view why = addon::HudReasonText(reason);
+  if (wanted && !used && reason != addon::HudReason::SETTLING && entry.hud_note == nexus::text::HUDLESS_UI_CORRECTION_USED)
+    nr::Logf(nr::LogLevel::INFO, "HUD correction interrupted: {}; next valid frame eligible={}", why, retry);
   if (!wanted || (!used && reason == addon::HudReason::NOT_READ)) {
     entry.hud_note.clear();  // not Before FG: the placement's own note stands
   } else if (used) {
@@ -1849,10 +1851,34 @@ void OnExecuteCommandList(api::command_queue* queue, api::command_list* cmd_list
 }
 
 // HUD-less (design §2): the tag hooks' reports. HudTags takes only its own lock and never throws.
-void BeforeFgTags(const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count) { g_state->hud_tags.Record(viewport, tags, count); }
-void BeforeFgTagsForFrame(const sl::FrameToken* frame, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count) {
-  g_state->hud_tags.RecordForFrame(frame, viewport, tags, count);
+void BeforeFgTags(const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* buffer) { g_state->hud_tags.Record(viewport, tags, count, buffer); }
+void BeforeFgTagsForFrame(const sl::FrameToken* frame, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* buffer) {
+  g_state->hud_tags.RecordForFrame(frame, viewport, tags, count, buffer);
 }
+bool OnTagCopy(api::command_list* list, api::resource src, api::resource dst) {
+  auto* scope = addon::HudCopyScope::current;
+  if (scope && scope->recording && list->get_device()->get_api() == api::device_api::d3d12)
+    scope->Add(src.handle, dst.handle);
+  return false;
+}
+
+bool OnTagRegion(api::command_list* list, api::resource src, uint32_t from, const api::subresource_box* a,
+                 api::resource dst, uint32_t to, const api::subresource_box* b, api::filter_mode) {
+  auto* scope = addon::HudCopyScope::current;
+  if (!scope || !scope->recording || list->get_device()->get_api() != api::device_api::d3d12) return false;
+  const auto s = list->get_device()->get_resource_desc(src);
+  const auto d = list->get_device()->get_resource_desc(dst);
+  const auto full = [&](const api::subresource_box* box) {
+    return !box || (!box->left && !box->top && !box->front && box->right == s.texture.width
+                    && box->bottom == s.texture.height && box->back == 1);
+  };
+  if (!from && !to && s.type == api::resource_type::texture_2d && d.type == s.type &&
+      s.texture.width == d.texture.width && s.texture.height == d.texture.height && full(a) && full(b))
+    scope->Add(src.handle, dst.handle);
+  else scope->Add(0, dst.handle);
+  return false;
+}
+
 void BeforeFgSlShutdown() { g_state->hud_tags.Clear(); }
 
 void BeforeFgCreated(IDXGISwapChain* chain, IUnknown* device, void* inner) noexcept {
@@ -4125,15 +4151,16 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
           view.ui_correction_note = std::string(nexus::text::HUDLESS_UI_CORRECTION_NOT_ON);
         }
         view.keep_faces_unavailable = std::string(ui::KeepFacesUnavailable({.gpu_ready = status.keep_faces_supported}));
+        const addon::slfg::LiveState fg = addon::slfg::ReadLiveState();
+        const bool streamline_fg = fg.streamline && addon::slfg::GameRequestsFrameGeneration();
         view.frame_generation_line = ui::FormatFrameGenerationLine(
-            status.frame_generation.active, status.frame_generation.multiplier, status.frame_generation.from_ngx);
+            status.frame_generation.active, status.frame_generation.multiplier, status.frame_generation.from_ngx, streamline_fg);
         view.frame_generation_active = status.frame_generation.active;
         const addon::framerate::Snapshot rate = addon::framerate::Read();
         view.frame_rate_line =
             ui::FormatFrameRateLine(rate.real_milli, rate.output_milli, rate.output_estimated, rate.age_ms);
         {
           // Observed runtime state and explicitly labeled preset selections at the bottom of the card.
-          const addon::slfg::LiveState fg = addon::slfg::ReadLiveState();
           const auto hud_tags = state.hud_tags.Totals();
           const uint64_t hud_tick = GetTickCount64();
           const ui::HudInputsFacts hud_inputs = {
@@ -4445,6 +4472,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   g_state->e2e.Initialize();
   g_state->game_exe_path = addon::host::ModulePath(nullptr);
   g_state->addon_directory = addon::host::ModulePath(addon_module).parent_path();
+  g_state->overlay.profiles.directory = g_state->addon_directory / "XY-Nexus" / "Profiles";
   const auto diagnostic = g_state->config.Get("DiagnosticBeforeFG");
   g_state->diagnostic_before_fg = diagnostic && ui::ParseBoolSetting(*diagnostic).value_or(false);
   const std::filesystem::path state_directory = addon::NexusStateDirectory();
@@ -4545,6 +4573,8 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   reshade::register_event<reshade::addon_event::destroy_effect_runtime>(addon::host::OnDestroyEffectRuntime<g_state>);
   reshade::register_event<reshade::addon_event::reshade_set_current_preset_path>(addon::host::OnSetCurrentPresetPath<g_state>);
   reshade::register_event<reshade::addon_event::present>(OnPresent);
+  reshade::register_event<reshade::addon_event::copy_resource>(OnTagCopy);
+  reshade::register_event<reshade::addon_event::copy_texture_region>(OnTagRegion);
   PushFgRuntimeChoices(g_state->settings);
   reshade::register_event<reshade::addon_event::reshade_begin_effects>(OnBeginEffects);  // 1.1.6
   reshade::register_event<reshade::addon_event::reshade_render_technique>(OnRenderTechnique);

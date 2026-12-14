@@ -79,14 +79,19 @@ HudReason DecideHudFrame(bool use_wanted, bool frame_generation_reads, const Tak
   if (!frame_generation_reads && !back_buffer.inputs_only) return HudReason::NOT_READ;
   if (!taken.frame) return (taken.reason == HudReason::USABLE ? HudReason::NOT_TAGGED : taken.reason);
   const TaggedImage& hudless = taken.frame->hudless;
-  const TaggedImage& opacity = taken.frame->opacity;
-  if (opacity.native == 0u) return HudReason::NO_OPACITY;
+  // Only allow difference composition for a captured, traceable D3D12 FG input.
+  // The shader reads H instead of an opacity texture in this case.
+  const bool difference = !taken.frame->opacity.native && back_buffer.api == TagApi::D3D12 &&
+                          frame_generation_reads && !back_buffer.inputs_only && hudless.native &&
+                          hudless.original && hudless.streamline_copy;
+  const TaggedImage& opacity = difference ? hudless : taken.frame->opacity;
+  if (!opacity.native) return HudReason::NO_OPACITY;
   if (hudless.lifecycle != sl::eValidUntilPresent || opacity.lifecycle != sl::eValidUntilPresent) return HudReason::LIFECYCLE;
   if (!WholeExtent(hudless, back_buffer) || !WholeExtent(opacity, back_buffer)) return HudReason::EXTENT;
   if (!BackBufferSize(hudless, back_buffer) || !BackBufferSize(opacity, back_buffer)) return HudReason::SIZE;
   if (!SingleSampledLayer(hudless) || !SingleSampledLayer(opacity)) return HudReason::SAMPLES;
   const Family family = FamilyOf(back_buffer.api, back_buffer.format);
-  if (family == Family::NONE || FamilyOf(back_buffer.api, hudless.format) != family || !OpacityReadable(back_buffer.api, opacity.format)) {
+  if (family == Family::NONE || FamilyOf(back_buffer.api, hudless.format) != family || (!difference && !OpacityReadable(back_buffer.api, opacity.format))) {
     return HudReason::FORMAT;
   }
   if (hudless.state == UINT32_MAX || opacity.state == UINT32_MAX) return HudReason::STATE;
@@ -124,11 +129,27 @@ std::string_view HudReasonText(HudReason reason) {
 
 bool HudSettle::Admit(HudReason reason) noexcept {
   if (reason != HudReason::USABLE) {
+    if (reason == HudReason::CORRECTION_OFF) successes_ = 0u;
     usable_ = 0u;
     return false;
   }
   if (usable_ < HUD_SETTLE_PRESENTS) ++usable_;
   return usable_ >= HUD_SETTLE_PRESENTS;
+}
+
+bool HudSettle::Finish(HudReason reason, bool used) noexcept {
+  if (used) {
+    if (successes_ < HUD_SETTLE_PRESENTS) ++successes_;
+    return false;
+  }
+  // A missing tag or busy slot must not extend a single dropout by seven
+  // good frames. Require another stable run before granting this again.
+  const bool transient = reason == HudReason::NOT_TAGGED || reason == HudReason::NO_OPACITY ||
+                         reason == HudReason::MORE_THAN_ONE_FRAME || reason == HudReason::NO_FREE_IMAGE;
+  const bool retry = transient && successes_ == HUD_SETTLE_PRESENTS;
+  successes_ = 0u;
+  if (reason != HudReason::SETTLING) usable_ = retry ? HUD_SETTLE_PRESENTS - 1u : 0u;
+  return retry;
 }
 
 }  // namespace nexus::addon

@@ -7,6 +7,8 @@
 #include <optional>
 #include <vector>
 
+namespace nexus::color { struct SnapshotTiming; }
+
 namespace sl {
 struct FrameToken;
 struct ResourceTag;
@@ -52,6 +54,9 @@ struct TaggedImage {
   bool described = false;
   uint32_t width = 0, height = 0, format = 0, layers = 0, samples = 0;
   uint32_t usage = 0;  // VkImageUsageFlags
+  uint64_t original = 0;  // FG identity only, never dereference
+  uint64_t streamline_copy = 0;  // identity only
+  std::shared_ptr<color::SnapshotTiming> stamp;
   bool denies_shader_reads = false;  // D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE
 };
 
@@ -64,7 +69,7 @@ struct HudFrame {
 struct TakeResult {
   std::optional<HudFrame> frame;
   HudReason reason = HudReason::NOT_TAGGED;
-  std::shared_ptr<const void> hold;  // Direct3D 12: keeps the taken images referenced until the Present's list is submitted
+  std::shared_ptr<const void> hold;  // Direct3D 12: transferred to the composer's fenced slot.
 };
 
 class HudTags {
@@ -72,15 +77,14 @@ class HudTags {
   HudTags() = default;
   HudTags(const HudTags&) = delete;
   HudTags& operator=(const HudTags&) = delete;
-  ~HudTags();
 
   void SetApi(TagApi api) noexcept;
   // Off clears and releases. Forced FG Off with UI correction can collect tags without FG reads.
   void SetStoring(bool storing) noexcept;
   // slSetTag: no frame token. `viewport` is an sl::ViewportHandle*, `tags` an sl::ResourceTag array.
-  void Record(const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count) noexcept;
-  // slSetTagForFrame: the frame is identified by its token's address, never dereferenced; a null token records nothing.
-  void RecordForFrame(const sl::FrameToken* frame, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count) noexcept;
+  void Record(const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* buffer = nullptr) noexcept;
+  // Snapshot the SDK frame index while the token is valid. Legacy tags have no index.
+  void RecordForFrame(const sl::FrameToken* frame, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* buffer = nullptr) noexcept;
   // A frame only when exactly one frame with a real HUD-less image is waiting. Clears everything either way.
   TakeResult Take() noexcept;
   // Forced-Off correction leaves tags for the active Before FG Present unless that route will record this frame.
@@ -99,12 +103,12 @@ class HudTags {
   static constexpr size_t SLOT_HUDLESS = 0u, SLOT_ALPHA = 1u, SLOT_COLOUR = 2u, SLOTS = 3u;
   struct Frame {
     uint32_t viewport = 0;
-    uintptr_t key = 0;  // the token's address; 0 for slSetTag
+    std::optional<uint32_t> key;
     uint64_t sequence = 0;
     std::array<TaggedImage, SLOTS> images = {};
+    std::array<std::shared_ptr<void>, SLOTS> owners;
   };
-  void RecordLocked(uintptr_t key, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count);
-  void ReleaseLocked(TaggedImage& image) noexcept;
+  void RecordLocked(const sl::FrameToken* token, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* buffer);
   void ClearLocked(bool invalidate_freshness = true) noexcept;
 
   mutable std::mutex mutex_;
@@ -114,6 +118,13 @@ class HudTags {
   std::vector<Frame> frames_;
   std::vector<uint32_t> observed_types_;  // one diagnostic line per Streamline BufferType value
   Counts counts_;
+  struct Snapshot {
+    std::shared_ptr<void> resource;
+    std::shared_ptr<color::SnapshotTiming> timer;
+  };
+  std::vector<Snapshot> copies_;
+  std::array<uint32_t, SLOTS> captures_{};
+  std::array<int, SLOTS> last_capture_{};
 };
 
 }  // namespace nexus::addon

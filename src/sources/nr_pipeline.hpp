@@ -174,10 +174,11 @@ class NrPipeline final : private nr::PassResolver {
   // frame. False when nothing was recorded.
   // 1.1.6: `flip_y` when DLSS's images are upside down against the back buffer (ReShade's RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN).
   bool RecordMotionCopy(ID3D12GraphicsCommandList* list, const nr::BoundResource& motion, float scale_x, float scale_y, bool flip_y = false,
-                        float offset_x = 0.f, float offset_y = 0.f, const std::shared_ptr<nr::Timeline::SubmissionProof>& producer = {});
+                        float offset_x = 0.f, float offset_y = 0.f, const std::shared_ptr<nr::Timeline::SubmissionProof>& producer = {},
+                        const WorkLayout& layout = {}, nr::BoundResource depth = {}, bool inverted = false);
   // Samples DLSS's depth subrect into a read-only colour texture on the producer's list.
   bool RecordDepthCopy(ID3D12GraphicsCommandList* list, const nr::BoundResource& depth, bool inverted,
-                       const std::shared_ptr<nr::Timeline::SubmissionProof>& producer);
+                       const std::shared_ptr<nr::Timeline::SubmissionProof>& producer, const WorkLayout& layout = {}, bool flip_y = false);
   // Frees the intermediates now when the GPU has passed the newest recording that used them (a drain to OFF
   // normally has); otherwise hands them to the timeline, which frees them once it does. Also the look set,
   // the mask copy and the exposure state too.
@@ -373,7 +374,6 @@ class NrPipeline final : private nr::PassResolver {
     ExposureCheck check;
     AutoExposure auto_exposure;  // kept for the pipeline's life (a latch never flips back), across disables and setting changes
     ExposureReport exposure_report;
-    MotionSource present_motion = MotionSource::NONE;  // the last present's provider
     PresentChangeHistory present_change_history;
   };
   struct PresentMotionCounters : PresentMotionCounts {
@@ -382,15 +382,16 @@ class NrPipeline final : private nr::PassResolver {
     uint64_t gpu_waits = 0u, older_gpu_waits = 0u;
     uint64_t gpu_wait_failures = 0u;
     uint64_t slot_redirects = 0u;
-    std::string miss_sample;
+    uint64_t extended = 0u, hud_background = 0u;
     std::chrono::steady_clock::time_point since;
   };
 
   // Copies tagged with the frame the next present closes. Writes prefer the frame's natural ring slot but can use any retired slot; the ring grows from
-  // PRESENT_MOTION_MIN_SLOTS to PRESENT_MOTION_SLOTS only when no slot is safe to reuse. A present without its own copy binds the newest at most
-  // PRESENT_MOTION_MAX_AGE frames older (present_motion_ring.hpp), so the motion source never switches for a missed copy.
+  // PRESENT_MOTION_MIN_SLOTS to PRESENT_MOTION_SLOTS only when no slot is safe to reuse.
   static constexpr size_t MOTION_COPY_SLOTS = PRESENT_MOTION_SLOTS;  // room for the grown ring
   struct MotionCopies {
+    nr::foveation::Grid grid{};
+    PresentMotionCadence cadence;
     std::array<Texture, MOTION_COPY_SLOTS> textures;
     std::array<std::shared_ptr<nr::Timeline::SubmissionProof>, MOTION_COPY_SLOTS> producers;
     std::array<uint64_t, MOTION_COPY_SLOTS> frames = {};    // the frame each copy was made for; 0 = none
@@ -402,6 +403,7 @@ class NrPipeline final : private nr::PassResolver {
 
   // Depth for Present: four slots hold the sampled value in R32_FLOAT, with no stencil.
   struct DepthCopies {
+    nr::foveation::Grid grid{};
     std::array<Texture, MOTION_COPY_SLOTS> textures;
     std::array<std::shared_ptr<nr::Timeline::SubmissionProof>, MOTION_COPY_SLOTS> producers;
     std::array<uint64_t, MOTION_COPY_SLOTS> frames = {};  // the frame each copy was made for; 0 = none
@@ -477,8 +479,8 @@ class NrPipeline final : private nr::PassResolver {
   nr::Timeline& timeline_;
   color::ColorPipeline color_;
   // Independent sampling and readouts for Before upscaling, After DLSS and Present.
-  std::array<std::shared_ptr<color::HudGpuTimingD3D12>, 3> stage_timing_;
-  std::array<bool, 3> stage_timing_tried_ = {};
+  std::array<std::shared_ptr<color::HudGpuTimingD3D12>, 5> stage_timing_;
+  std::array<bool, 5> stage_timing_tried_ = {};
   std::weak_ptr<const color::HudGpuTimingD3D12> timing_source_;  // the current route; never owns the composer
   std::array<StageSet, STAGE_SETS> sets_;
   StageSet* set_ = &sets_[0];  // the recording's (ChainPart::set)

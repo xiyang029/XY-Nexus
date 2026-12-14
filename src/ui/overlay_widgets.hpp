@@ -700,7 +700,9 @@ inline bool ConfirmDialog(const char* id, std::string_view body, const char* can
   const float width = std::clamp(display.x - 2.f * margin, 1.f, Units(width_units));
   const float max_height = (std::max)(1.f, display.y - 2.f * margin);
   gui::SetNextWindowSizeConstraints({width, 0.f}, {width, max_height});
-  gui::SetNextWindowPos({display.x * 0.5f, display.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
+  // Dialogs opened from either child column share the full panel's center.
+  const ImVec2 panel_center = ImGui::GetCurrentWindow()->RootWindow->Rect().GetCenter();
+  gui::SetNextWindowPos(panel_center, ImGuiCond_Always, {0.5f, 0.5f});
   const float inset = CardInset();
   StyleScope popup;
   popup.Var(ImGuiStyleVar_WindowRounding, SurfaceRadius()).Var(ImGuiStyleVar_WindowPadding, {inset, inset});
@@ -761,7 +763,7 @@ inline bool ConfirmDialog(const char* id, std::string_view body, const char* can
   return accept && !dismiss;
 }
 
-inline bool DetailOption(const char* label, std::string_view why, int index, bool selected) {
+inline bool DetailOption(const char* label, std::string_view why, int index, bool selected, bool highlight = false) {
   const bool disabled = !why.empty();
   const float font = gui::GetFontSize();
   const float padding_x = BlockGap();
@@ -789,7 +791,8 @@ inline bool DetailOption(const char* label, std::string_view why, int index, boo
   const float selection = Animate(ImGui::GetID("##radio_selection"), selected ? 1.f : 0.f, tokens::motion::kChoiceFeedback);
   const ImVec2 lo = gui::GetItemRectMin(), hi = gui::GetItemRectMax();
   ImDrawList* draw = gui::GetWindowDrawList();
-  HoverFill(draw, lo, hi, hover * tokens::kSurfaceHover.w);
+  const float fill = highlight ? selection * tokens::kSurfaceActive.w : 0.f;
+  HoverFill(draw, lo, hi, (std::max)(fill, hover * tokens::kSurfaceHover.w));
 
   const float label_y = lo.y + (label_band - label_height) * 0.5f;
   const float text_x = lo.x + text_inset;

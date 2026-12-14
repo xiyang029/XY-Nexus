@@ -31,7 +31,6 @@ struct HudBegun {
   ID3D12Resource* n = nullptr;  // non-null: NR records into N, then the composer's End (if NR applied) and Close follow
   HudReason reason = HudReason::CORRECTION_OFF;
   HudInputs inputs;              // the game's images N was made from, for FgInput::Note
-  std::shared_ptr<const void> hold;  // the taken images' references, until the Present's list is submitted
   ID3D12Resource* source = nullptr;
   D3D12_RESOURCE_STATES source_state = D3D12_RESOURCE_STATE_COMMON;
 };

@@ -33,11 +33,13 @@ inline constexpr uint32_t HUD_SETTLE_PRESENTS = 8u;
 
 class HudSettle {
  public:
-  // Admit only after eight consecutive usable frames; any invalid frame starts the wait again.
+  // Always reject invalid inputs. Finish records the actual result once per Present.
   bool Admit(HudReason reason) noexcept;
+  bool Finish(HudReason reason, bool used) noexcept;
 
  private:
   uint32_t usable_ = 0u;
+  uint32_t successes_ = 0u;
 };
 
 }  // namespace nexus::addon

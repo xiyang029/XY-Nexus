@@ -445,9 +445,10 @@ std::string FormatStatusLine(const StatusView& view) {
   return line;
 }
 
-std::string FormatFrameGenerationLine(bool active, uint32_t multiplier, bool from_ngx) {
+std::string FormatFrameGenerationLine(bool active, uint32_t multiplier, bool from_ngx, bool from_streamline) {
   if (!active) return "Frame generation: off";
-  return std::format("Frame generation: on ({}x{})", multiplier, (from_ngx ? ", NGX" : ""));
+  const char* source = from_streamline ? ", Streamline" : (from_ngx ? ", NGX" : "");
+  return std::format("Frame generation: on ({}x{})", multiplier, source);
 }
 
 std::string FormatXmxLive(const XmxFacts& facts) {

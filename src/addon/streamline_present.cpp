@@ -1,4 +1,5 @@
 #include "addon/streamline_present.hpp"
+#include "addon/hud_copy_scope.hpp"
 #include "addon/sl_fg_hooks.hpp"
 #include "addon/sl_nr_hooks.hpp"
 #include "fg_host/streamline_sr.hpp"
@@ -1061,9 +1062,12 @@ void RequeryOptions(const char* after) {
 // HUD-less (design §2): the tag hooks forward the call unchanged, then report it. Nothing here calls Streamline but the original,
 // takes a lock of this unit's, or lets an observer exception out. Null frame tokens are forwarded unchanged.
 sl::Result OnSetTag(const sl::ViewportHandle& viewport, const sl::ResourceTag* tags, uint32_t count, sl::CommandBuffer* command_buffer) {
+  HudCopyScope copies;
   const auto result = set_tag.original.load(std::memory_order_acquire)(viewport, tags, count, command_buffer);
+  copies.recording = false;
+  copies.valid = copies.valid && result == sl::Result::eOk;
   try {
-    if (const auto callback = Callbacks().hud_tags; callback) callback(&viewport, tags, count);
+    if (const auto callback = Callbacks().hud_tags; callback) callback(&viewport, tags, count, command_buffer);
     if (result == sl::Result::eOk) fg_host::ObserveTags(nullptr, viewport, tags, count);
   } catch (...) {
   }
@@ -1072,10 +1076,13 @@ sl::Result OnSetTag(const sl::ViewportHandle& viewport, const sl::ResourceTag* t
 
 sl::Result OnSetTagForFrame(const sl::FrameToken& frame, const sl::ViewportHandle& viewport,
                             const sl::ResourceTag* tags, uint32_t count, sl::CommandBuffer* command_buffer) {
+  HudCopyScope copies;
   const auto result = set_tag_for_frame.original.load(std::memory_order_acquire)(frame, viewport, tags, count, command_buffer);
+  copies.recording = false;
+  copies.valid = copies.valid && result == sl::Result::eOk;
   const sl::FrameToken* volatile address = &frame;  // Some games pass null despite the SDK reference.
   try {
-    if (const auto callback = Callbacks().hud_tags_for_frame; address && callback) callback(address, &viewport, tags, count);
+    if (const auto callback = Callbacks().hud_tags_for_frame; address && callback) callback(address, &viewport, tags, count, command_buffer);
     if (address && result == sl::Result::eOk) fg_host::ObserveTags(address, viewport, tags, count);
   } catch (...) {
   }

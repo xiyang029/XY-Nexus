@@ -15,6 +15,7 @@
 #include <string>
 
 #include "addon/hud_present_d3d12.hpp"
+#include "addon/hud_copy_scope.hpp"
 #include "addon/device_context.hpp"
 #include "addon/before_fg_device.hpp"
 #include "addon/frame_trigger.hpp"
@@ -38,7 +39,23 @@ void HudSettling() {
       Check(settle.Admit(addon::HudReason::USABLE) == (frame >= addon::HUD_SETTLE_PRESENTS), "HUD eight-frame wait or saturation failed");
     Check(!settle.Admit(static_cast<addon::HudReason>(invalid)), "invalid HUD reason did not restart the wait");
   }
-  std::cout << "PASS shared D3D12/Vulkan HUD eight-frame wait, saturation and all invalid reasons\n";
+  using R = addon::HudReason;
+  for (const auto reason : {R::NOT_TAGGED, R::NO_OPACITY, R::MORE_THAN_ONE_FRAME, R::NO_FREE_IMAGE, R::FORMAT, R::CORRECTION_OFF}) {
+    addon::HudSettle gate;
+    for (unsigned i = 1; i < 2 * addon::HUD_SETTLE_PRESENTS; ++i) {
+      const bool ready = gate.Admit(R::USABLE);
+      Check(ready == (i >= addon::HUD_SETTLE_PRESENTS), "initial wait changed");
+      gate.Finish(ready ? R::USABLE : R::SETTLING, ready);
+    }
+    const bool transient = reason != R::FORMAT && reason != R::CORRECTION_OFF;
+    Check(!gate.Admit(reason), "invalid input admitted");
+    Check(gate.Finish(reason, false) == transient, "incorrect recovery policy");
+    Check(gate.Admit(R::USABLE) == transient, "unexpected recovery delay");
+    gate.Finish(transient ? R::USABLE : R::SETTLING, transient);
+    Check(!gate.Admit(R::NOT_TAGGED) && !gate.Finish(R::NOT_TAGGED, false) && !gate.Admit(R::USABLE),
+          "repeated dropouts bypassed settling");
+  }
+  std::cout << "PASS HUD startup, isolated dropout recovery and repeated dropout protection\n";
 }
 
 void Policy() {
@@ -351,7 +368,9 @@ void DirectHudSnapshot(DXGI_FORMAT source_format, bool reduced) {
     // Restore F exactly between frames.
     auto f_upload = gpu.Texture(width, height, target_format, f.data(), pixel_bytes, read, D3D12_RESOURCE_FLAG_NONE);
     copy_mip(final.Get(), D3D12_RESOURCE_STATE_PRESENT, f_upload.Get(), read);
-    host.target = composer.Begin(gpu.list.Get(), inputs, frame);
+    auto lease = std::make_shared<int>(0);
+    host.target = composer.Begin(gpu.list.Get(), inputs, frame, lease);
+    Check(lease.use_count() == 2, "HUD composer released snapshots before submission");
     Check(host.target != nullptr, "direct HUD snapshot ring unexpectedly busy");
     // Rejected preparations must leave this frame untouched for the normal path.
     color::DecodePass incompatible = {.target = host.target, .target_view_format = target_format, .target_view_srgb = true};
@@ -567,7 +586,7 @@ void TimingIncompletePairs() {
 
 }
 
-void Composer(bool inputs_only, bool deferred = false) {
+void Composer(bool inputs_only, bool deferred = false, bool difference = false) {
   const D3D12_RESOURCE_STATES back_buffer_state = deferred ? D3D12_RESOURCE_STATE_RENDER_TARGET : D3D12_RESOURCE_STATE_PRESENT;
   ComPtr<ID3D12Device> device;
   Hr(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)));
@@ -659,7 +678,10 @@ void Composer(bool inputs_only, bool deferred = false) {
   };
   addon::HudBegun begun;
   const sl::ViewportHandle viewport{42u};
-  struct TestFrameToken final : sl::FrameToken { operator uint32_t() const override { return 1u; } };
+  struct TestFrameToken final : sl::FrameToken {
+    uint32_t index = 1u;
+    operator uint32_t() const override { return index; }
+  };
   const TestFrameToken frame_token;
   if (!inputs_only) {
     for (bool correction : {false, true}) {
@@ -688,6 +710,38 @@ void Composer(bool inputs_only, bool deferred = false) {
           "SDK viewport, frame token, or resource tag was not read correctly");
   }
   const sl::ViewportHandle other_viewport{43u};
+  TestFrameToken alias;
+  tags.RecordForFrame(&frame_token, &viewport, resource_tags.data(), 1u);
+  tags.RecordForFrame(&alias, &viewport, &resource_tags[1], 1u);
+  const auto paired = tags.Take();
+  Check(paired.frame && paired.frame->opacity.native, "same-index HUD tags from different token objects were split");
+  tags.RecordForFrame(&alias, &viewport, resource_tags.data(), 1u);
+  alias.index = 2u;
+  tags.RecordForFrame(&alias, &viewport, &resource_tags[1], 1u);
+  const auto separate = tags.Take();
+  Check(separate.frame && !separate.frame->opacity.native, "a recycled frame token mixed HUD frames");
+  alias.index = 0u;
+  tags.RecordForFrame(&alias, &viewport, resource_tags.data(), 1u);
+  tags.Record(&viewport, &resource_tags[1], 1u);
+  tags.RecordForFrame(&alias, &other_viewport, &resource_tags[1], 1u);
+  const auto zero = tags.Take();
+  Check(zero.frame && !zero.frame->opacity.native, "frame zero consumed legacy or foreign viewport opacity");
+  auto cleared = resource_tags[1];
+  cleared.resource = nullptr;
+  tags.Record(&viewport, resource_tags.data(), 2u);
+  tags.Record(&viewport, &cleared, 1u);
+  const auto empty = tags.Take();
+  Check(empty.frame && !empty.frame->opacity.native, "explicitly cleared opacity was reused");
+  auto expired = resource_tags[1];
+  expired.lifecycle = sl::eOnlyValidNow;
+  auto colour = resource_tags[1];
+  colour.type = sl::kBufferTypeUIColorAndAlpha;
+  tags.Record(&viewport, resource_tags.data(), 1u);
+  tags.Record(&viewport, &expired, 1u);
+  tags.Record(&viewport, &colour, 1u);
+  const auto fallback = tags.Take();
+  Check(fallback.frame && fallback.frame->opacity_is_ui_colour && fallback.frame->opacity.native,
+        "expired mask hid valid same-frame colour alpha");
   tags.RecordForFrame(&frame_token, &viewport, resource_tags.data(), static_cast<uint32_t>(resource_tags.size()));
   tags.RecordForFrame(&frame_token, &other_viewport, resource_tags.data(), static_cast<uint32_t>(resource_tags.size()));
   const auto ambiguous = tags.Take();
@@ -707,6 +761,25 @@ void Composer(bool inputs_only, bool deferred = false) {
   Check(tags.Totals().last_hudless_ms == 0u && tags.Totals().last_opacity_ms == 0u
         && tags.Totals().hudless == counted.hudless, "clearing tags retained freshness or lost lifetime counts");
   const uint64_t back_buffer = reinterpret_cast<uint64_t>(images[0].Get());
+  {
+    auto brief = resource_tags;
+    brief[0].lifecycle = sl::eOnlyValidNow;
+    brief[1].lifecycle = sl::eValidUntilEvaluate;
+    const std::array duplicate{brief[1], brief[0], brief[0], brief[1]};
+    const auto before = tags.Totals();
+    tags.Record(nullptr, duplicate.data(), 4u, lists[0].Get());
+    Check(tags.Totals().hudless == before.hudless + 1 && tags.Totals().opacity == before.opacity + 1,
+          "duplicate tags captured more than once");
+    const auto saved = tags.Take();
+    Check(saved.frame && saved.frame->hudless.original == reinterpret_cast<uint64_t>(images[1].Get())
+          && saved.frame->opacity.original == reinterpret_cast<uint64_t>(images[2].Get())
+          && saved.frame->hudless.lifecycle == sl::eValidUntilPresent && saved.frame->opacity.lifecycle == sl::eValidUntilPresent,
+          "short-lived HUD tags were not copied");
+    tags.RecordForFrame(&frame_token, &viewport, brief.data(), 2u, lists[0].Get());
+    const auto next = tags.Take();
+    Check(next.frame && next.frame->hudless.native != saved.frame->hudless.native
+          && next.frame->opacity.native != saved.frame->opacity.native, "live HUD snapshots were overwritten");
+  }
   if (!inputs_only) {
     input.Note(back_buffer, now);
     static_cast<void>(input.Decide(back_buffer, reinterpret_cast<uint64_t>(images[1].Get()), reinterpret_cast<uint64_t>(images[2].Get()), true, now));
@@ -728,13 +801,26 @@ void Composer(bool inputs_only, bool deferred = false) {
   for (uint64_t frame = 1u; frame < addon::HUD_SETTLE_PRESENTS; ++frame) {
     begun = addon::BeginHudD3D12(present, lists[0].Get(), images[0].Get(), frame, now, tags.Take());
     Check(begun.n == nullptr && begun.reason == addon::HudReason::SETTLING, "HUD correction started before eight usable frames");
-    tags.Record(nullptr, resource_tags.data(), static_cast<uint32_t>(resource_tags.size()));
+    auto current = resource_tags;
+    addon::HudCopyScope copies;
+    copies.Add(reinterpret_cast<uint64_t>(images[1].Get()), 101);
+    copies.Add(reinterpret_cast<uint64_t>(images[2].Get()), 102);
+    copies.Add(200, 201);
+    copies.Add(200, 202);
+    copies.recording = false;
+    Check(!copies.Find(200), "ambiguous copy accepted");
+    if (!inputs_only) {
+      current[0].lifecycle = sl::eOnlyValidNow;
+      current[1].lifecycle = sl::eValidUntilEvaluate;
+    }
+    tags.Record(nullptr, current.data(), difference ? 1u : static_cast<uint32_t>(current.size()), lists[0].Get());
   }
   begun = addon::BeginHudD3D12(present, lists[0].Get(), images[0].Get(), addon::HUD_SETTLE_PRESENTS, now, tags.Take());
   Check(begun.n != nullptr, "valid HUD tags did not run on the eighth Present");
   const auto consumed = tags.Totals();
   Check(consumed.last_hudless_ms != 0u && consumed.last_opacity_ms != 0u, "consuming valid HUD inputs erased their arrival timestamps");
-  Check(begun.source == images[1].Get() && begun.source_state == D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+  Check(inputs_only ? begun.source == images[1].Get() && begun.source_state == D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE
+                    : begun.source != images[1].Get() && begun.source_state == D3D12_RESOURCE_STATE_COPY_DEST,
       "HUD source was not passed to NR");
   execute(0u);  // N's preparation is flushed before NR, which records on another native list.
   ComPtr<ID3D12Resource> snapshot;
@@ -772,16 +858,18 @@ void Composer(bool inputs_only, bool deferred = false) {
   if (!inputs_only) {
     const uint64_t hudless = reinterpret_cast<uint64_t>(images[1].Get());
     const uint64_t opacity = reinterpret_cast<uint64_t>(images[2].Get());
-    input.Note(back_buffer, now, {.owner = composer.Owner(), .native = begun.n}, {.hudless = hudless, .opacity = opacity});
+    input.Note(back_buffer, now, {.owner = composer.Owner(), .native = begun.n}, begun.inputs);
     const auto matched = input.Decide(back_buffer, hudless, opacity, true, now);
     Check(matched.action == addon::HudlessAction::USE && matched.replacement.native == begun.n, "FG did not use the matching HUD-less replacement");
+    Check(input.Decide(back_buffer, 101, 102, false, now).action == addon::HudlessAction::USE, "FG missed verified copies");
+    if (!difference) Check(input.Decide(back_buffer, 101, 103, false, now).action == addon::HudlessAction::LEAVE, "FG accepted unrelated opacity");
     Check(input.Decide(back_buffer, hudless + 1u, opacity, true, now).action == addon::HudlessAction::HIDE, "FG used another frame's HUD-less image");
-    Check(input.Decide(back_buffer, hudless, opacity + 1u, false, now).action == addon::HudlessAction::LEAVE, "FG opacity mismatch ignored hiding Off");
+    if (!difference) Check(input.Decide(back_buffer, hudless, opacity + 1u, false, now).action == addon::HudlessAction::LEAVE, "FG opacity mismatch ignored hiding Off");
     input.Drop(back_buffer);
     Check(input.Decide(back_buffer, hudless, opacity, true, now).action == addon::HudlessAction::HIDE, "a new Present retained the old replacement");
   }
   Hr(readback->Map(0u, nullptr, reinterpret_cast<void**>(&bytes)));
-  const std::array<int, 3> expected = {153, 102, 204};
+  const std::array<int, 3> expected = {153, difference ? 153 : 102, 204};
   bool matches = true;
   for (size_t pixel = 0; pixel < expected.size(); ++pixel) {
     for (size_t channel = 0; channel < 3u; ++channel) matches = matches && std::abs(static_cast<int>(bytes[pixel * 4u + channel]) - expected[pixel]) <= 1;
@@ -932,7 +1020,7 @@ int main() {
   ComPtr<ID3D12Debug> debug;
   if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debug)))) debug->EnableDebugLayer();
   try {
-    HudSettling(); Policy(); ForcedOffBeforeFgRouting(); TargetHistory(); TimingReadout(); TimingIncompletePairs(); Composer(false); Composer(true); Composer(true, true);
+    HudSettling(); Policy(); ForcedOffBeforeFgRouting(); TargetHistory(); TimingReadout(); TimingIncompletePairs(); Composer(false); Composer(false, false, true); Composer(true); Composer(true, true);
     for (auto format : {DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_FORMAT_R16G16B16A16_FLOAT})
       for (bool reduced : {false, true}) DirectHudSnapshot(format, reduced);
     return 0;

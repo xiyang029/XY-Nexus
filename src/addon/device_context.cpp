@@ -247,7 +247,7 @@ TriggerPoint DeviceContext::BeginFrame(ID3D12CommandQueue* queue, const FrameSet
     present_layout_ = SettleLayout(present_size, Stage::PRESENT, now);  // before UpdateSession, so its Tick sees the size
   }
 
-  if (!present_group || PresentFoveated()) present_source_->Pipeline().ReleaseDepthCopies();
+  if (!present_group) present_source_->Pipeline().ReleaseDepthCopies();
 
   if (!bridged_) {
     const bool extent_changed = present_dlss_producer_.SetExtent(present_group && settings.session.enabled ? present_size : nr::Size{});
@@ -480,7 +480,7 @@ bool DeviceContext::NoteMainEvaluate(const ngx_hooks::DlssFrame& frame, std::chr
     if (!present_group || !settings_.launchpad_motion) {
       present_source_->Pipeline().ReleaseLaunchpadMotion();
     }
-    if (!present_group || PresentFoveated()) present_source_->Pipeline().ReleaseDepthCopies();
+    if (!present_group) present_source_->Pipeline().ReleaseDepthCopies();
     UpdateSession(now);
   }
   return true;
@@ -583,7 +583,7 @@ sources::PipelineResult DeviceContext::OnDlssEvaluate(const ngx_hooks::DlssFrame
   const auto copy_present_inputs = [&]() -> sources::PipelineResult {
     ID3D12GraphicsCommandList* const list = recording_host.NativeList();
     sources::PresentDlssProducer::Inputs wanted{.motion = settings_.motion_vectors && frame.motion_vectors != nullptr,
-                                                .depth = !PresentFoveated() && frame.depth != nullptr};
+                                                .depth = frame.depth != nullptr};
     if (PresentWorkSkip() != nr::SkipReason::NONE || session_->State() != nr::SessionState::ACTIVE) {
       return {.reason = nr::SkipReason::NOT_AFTER_DLSS};
     }
@@ -636,12 +636,14 @@ sources::PipelineResult DeviceContext::OnDlssEvaluate(const ngx_hooks::DlssFrame
     const sources::PipelineResult copied = sources::RecordOnGameList(recording_host, *timeline_, settings_.restore, [&](uint64_t token) {
       auto producer = timeline_->TrackSubmission(token);
       auto& pipeline = present_source_->Pipeline();
-      copied_inputs.depth = wanted.depth && pipeline.RecordDepthCopy(list, {.resource = frame.depth, .rect = frame.depth_region},
-          settings_.depth_inverted.value_or(frame.snapshot.DepthInverted()), producer);
+      const nr::BoundResource depth{.resource = frame.depth, .rect = frame.depth_region};
+      const bool inverted = settings_.depth_inverted.value_or(frame.snapshot.DepthInverted());
+      copied_inputs.depth = wanted.depth && pipeline.RecordDepthCopy(list, depth, inverted, producer, present_layout_, facts_.dlss_motion_upside_down);
       copied_inputs.motion = wanted.motion && pipeline.RecordMotionCopy(list, {.resource = frame.motion_vectors, .rect = frame.motion_region},
           frame.mv_scale_x * settings_.motion_scale_x, frame.mv_scale_y * settings_.motion_scale_y, facts_.dlss_motion_upside_down,
           jitter.x * static_cast<float>(frame.motion_region.width) * settings_.motion_scale_x,
-          jitter.y * static_cast<float>(frame.motion_region.height) * settings_.motion_scale_y, producer);
+          jitter.y * static_cast<float>(frame.motion_region.height) * settings_.motion_scale_y, producer, present_layout_,
+          copied_inputs.depth ? depth : nr::BoundResource{}, inverted);
       return sources::PipelineResult{.recorded = copied_inputs.depth || copied_inputs.motion};
     });
     // A duplicate can supply a missing guide without overwriting the other, already recorded guide.
@@ -1410,7 +1412,7 @@ ContextStatus DeviceContext::Status() const {
       status.ui_correction_note = "Not needed here: the HUD is drawn after NR";
       break;
     case Placement::PRESENT:
-      status.ui_correction_note = "Unavailable here: the HUD is already in this image; use NexusMask.fx";
+      status.ui_correction_note = "Unavailable here: the HUD is already in this image";
       break;
     case Placement::NONE: break;
   }

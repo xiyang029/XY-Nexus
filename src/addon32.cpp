@@ -352,6 +352,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   addon::host::ApplyStartEnabled(*g_state);
 
   const std::filesystem::path game_exe_path = addon::host::ModulePath(nullptr);
+  g_state->overlay.profiles.directory = addon::host::ModulePath(addon_module).parent_path() / "XY-Nexus" / "Profiles";
   g_state->front.emplace(ADDON_FILE, addon::host::ModulePath(addon_module).parent_path(), game_exe_path.parent_path(), addon::NexusStateDirectory(),
                          game_exe_path);
 

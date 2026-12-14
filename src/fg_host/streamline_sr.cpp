@@ -29,8 +29,9 @@ std::recursive_mutex mutex;
 bool wanted = false, added = false, driving = false, shutting_down = false;
 bool frame_tags = false, blocked = false;
 bool waiting_game_fg = false;
-bool detect_game_fg = false, host_fg_enabled = false;
-std::optional<std::chrono::steady_clock::time_point> inactive_since;
+bool detect_game_fg = true, host_fg_enabled = false;
+bool settling_after_off = false;
+std::optional<std::chrono::steady_clock::time_point> inactive_since, active_since;
 std::unordered_map<uint32_t, bool> game_fg_modes;
 std::filesystem::path addon_directory;
 std::string status = "off";
@@ -160,7 +161,10 @@ void Reset() {
   game_fg = false;
   waiting_game_fg = false;
   game_fg_modes.clear();
-  detect_game_fg = host_fg_enabled = false;
+  detect_game_fg = true;
+  settling_after_off = false;
+  host_fg_enabled = false;
+  active_since.reset();
   inactive_since.reset();
   runtime = {};
   pending_disable.reset();
@@ -198,7 +202,10 @@ bool RequestFg(const sl::ViewportHandle& viewport, bool enabled) {
   }
   if (accepted) {
     host_fg_enabled = enabled;
-    if (enabled) detect_game_fg = false;  // Cadence now includes our own frames.
+    detect_game_fg = !enabled;
+    settling_after_off = !enabled;
+    active_since.reset();
+    inactive_since.reset();
   }
   return accepted;
 }
@@ -514,7 +521,6 @@ sl::Result Init(PFun_slInit* real, HMODULE interposer, const sl::Preferences& pr
     // A loaded plugin is capability, not an enabled game option. Keep the original
     // initialization, then wait for an accepted game Off packet before taking over.
     waiting_game_fg = true;
-    detect_game_fg = true;
     active_route = true;
     const auto result = real(preferences, sdk_version);
     added = result == sl::Result::eOk;
@@ -974,10 +980,11 @@ sl::Result GameFgOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOpti
 }
 void ObserveGameFgOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options, sl::Result result) {
   const std::lock_guard guard(mutex);
-  if ((result != sl::Result::eOk && result != sl::Result::eWarnOutOfVRAM) || shutting_down || !active_route) return;
-  detect_game_fg = false;
-  inactive_since.reset();
+  if ((result != sl::Result::eOk && result != sl::Result::eWarnOutOfVRAM) || shutting_down) return;
   const auto unknown = [&] {
+    detect_game_fg = false;
+    active_since.reset();
+    inactive_since.reset();
     waiting_game_fg = true;
     host_fg_enabled = false;
     pending_disable.reset();
@@ -995,6 +1002,7 @@ void ObserveGameFgOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOpt
     case sl::DLSSGMode::eAuto: case sl::DLSSGMode::eDynamic: break;
     default: return unknown();
   }
+  const bool first_mode = game_fg_modes.empty();
   game_fg_modes[static_cast<uint32_t>(viewport)] = options.mode != sl::DLSSGMode::eOff;
   const bool enabled = std::any_of(game_fg_modes.begin(), game_fg_modes.end(), [](const auto& item) { return item.second; });
   const bool completed_disable = pending_disable == static_cast<uint32_t>(viewport);
@@ -1003,6 +1011,12 @@ void ObserveGameFgOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOpt
   if (enabled || completed_disable) pending_disable.reset();
   waiting_game_fg = false;
   game_fg.store(enabled, std::memory_order_release);
+  detect_game_fg = !enabled && !host_fg_enabled;
+  if (changed || first_mode) {
+    settling_after_off = !enabled;
+    active_since.reset();
+    inactive_since.reset();
+  }
   if (changed) {
     RestoreReflex();
     ClearFrames();
@@ -1012,12 +1026,17 @@ void ObserveGameFgOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOpt
 }
 void ObserveFrameGeneration(bool active, bool reliable, std::chrono::steady_clock::time_point now) {
   const std::lock_guard guard(mutex);
-  // Once we have submitted On, the detector sees our own NGX instance/cadence.
-  // Native changes are still observed through both game and provider SetOptions hooks.
-  if (!detect_game_fg || !added || shutting_down) return;
-  if (!reliable) { inactive_since.reset(); return; }
+  // Observe even without an added route. Our own frames cannot establish game ownership.
+  if (!detect_game_fg || shutting_down || host_fg_enabled || pending_disable) return;
+  if (!reliable) { inactive_since.reset(); active_since.reset(); return; }
   if (active) {
     inactive_since.reset();
+    // Both host and game Off leave up to one sample window plus detector hysteresis.
+    if (settling_after_off) {
+      if (!active_since) active_since = now;
+      if (now - *active_since < std::chrono::seconds(4)) return;
+      settling_after_off = false;
+    }
     if (!game_fg || waiting_game_fg) {
       game_fg = true;
       waiting_game_fg = false;
@@ -1027,6 +1046,8 @@ void ObserveFrameGeneration(bool active, bool reliable, std::chrono::steady_cloc
     }
     return;
   }
+  settling_after_off = false;
+  active_since.reset();
   if (!inactive_since) inactive_since = now;
   if (now - *inactive_since < std::chrono::seconds(3)) return;
   if (!waiting_game_fg && !game_fg) return;
@@ -1034,7 +1055,7 @@ void ObserveFrameGeneration(bool active, bool reliable, std::chrono::steady_cloc
   game_fg = false;
   RestoreReflex();
   ClearFrames();
-  Report("panel detector confirms game FG inactive; added FG may take over");
+  Report(wanted ? "panel detector confirms game FG inactive; added FG may take over" : "off");
 }
 void Shutdown() {
   std::unique_lock guard(mutex);

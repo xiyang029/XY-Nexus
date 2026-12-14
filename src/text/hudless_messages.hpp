@@ -24,7 +24,7 @@ inline constexpr char HUDLESS_UI_CORRECTION_UNUSABLE[] = "On, but the game's HUD
 // The evaluate's reasons (addon::FgInput::Decide).
 inline constexpr std::string_view HUDLESS_NO_IMAGE = "no HUD-less image";
 inline constexpr std::string_view HUDLESS_NOT_CHANGED = "NR did not change this image";
-inline constexpr std::string_view HUDLESS_OTHER_FRAME = "another frame's HUD-less image";
+inline constexpr std::string_view HUDLESS_OTHER_FRAME = "another HUD input resource was supplied";
 inline constexpr std::string_view HUDLESS_NOT_USED = "NR ran on the frame with its HUD";
 inline constexpr std::string_view HUDLESS_HIDE_OFF = "hiding is off";
 
@@ -36,7 +36,7 @@ inline constexpr auto HUD_REASON_TEXTS = std::to_array<std::string_view>({
     "no tags seen",                                    // NOT_TAGGED
     "more than one frame tagged",                      // MORE_THAN_ONE_FRAME
     "no HUD opacity tagged",                           // NO_OPACITY
-    "tagged as valid only when made",                  // LIFECYCLE
+    "tag lifetime ends before Present and no snapshot is available",  // LIFECYCLE
     "tagged for part of the frame",                    // EXTENT
     "not the frame's size",                            // SIZE
     "multisampled or layered",                         // SAMPLES

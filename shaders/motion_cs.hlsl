@@ -16,7 +16,7 @@ cbuffer MotionConstants : register(b0) {
   uint flip_y;         // 1.1.6: 1 when the source is upside down against the destination (DLSS's vectors at Present in some engines, Unity's for one)
   float offset_x;      // jitter compensation in destination pixels, after MV scale and before flipping
   float offset_y;
-  uint reserved3;
+  uint depth_mode; // 0 off, 1 standard, 2 reversed
   uint reserved4;
   uint reserved5;
   uint foveation_x;    // foveated grid: the packed per-axis warp (0 = identity) and its realized density
@@ -25,6 +25,10 @@ cbuffer MotionConstants : register(b0) {
   float foveation_gmax_y;
 };
 
+#ifndef __spirv__
+#include "foreground.hlsli"
+Texture2D<float> motion_depth : register(t0);
+#endif
 Texture2D<float4> motion_source : register(t1);
 NEXUS_IMAGE_FORMAT("rg16f") RWTexture2D<float2> motion_target : register(u1);
 
@@ -55,6 +59,12 @@ void main(uint3 id : SV_DispatchThreadID) {
   if (flip_y != 0u) {
     read.y = region.y - 1u - read.y;  // the source's rows run the other way
   }
+#ifndef __spirv__
+  if (depth_mode != 0u) {
+    const float2 depth_uv = float2(n.x, flip_y ? 1.f - n.y : n.y);
+    read = ForegroundTexel(motion_depth, uint2(region_x, region_y), region, depth_uv, read, depth_mode == 2u);
+  }
+#endif
   float2 motion = motion_source.Load(int3(uint2(region_x, region_y) + read, 0)).xy * float2(scale_x, scale_y);
   const float2 offset = float2(offset_x, offset_y);
   if (any(offset != 0.f)) {
@@ -67,7 +77,8 @@ void main(uint3 id : SV_DispatchThreadID) {
     // The vector points at the previous position: warp that endpoint, so a vector crossing the fall-off keeps its
     // exact warped length instead of the length the uniform grid would give it.
     const float2 v_prev = FovWarp(n + motion / float2(image), packed, gmax);
-    motion = (v_prev - v_now) * float2(image);
+    // Keep unwarped components exact even when the other axis is compressed.
+    motion = select(packed != 0u, (v_prev - v_now) * float2(image), motion);
   }
   if (padded) {
     const bool2 reflected = (id.xy % (2u * image)) >= image;

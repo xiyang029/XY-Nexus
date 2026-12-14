@@ -4,7 +4,7 @@
 
 namespace nexus::sources {
 
-// The Present-motion diagnostics both APIs count, written to the once-a-second TRACE line. Each pipeline's PresentMotionCounters derives from it and
+// The Present-motion diagnostics both APIs count, written to the periodic TRACE line. Each pipeline's PresentMotionCounters derives from it and
 // adds the figures only its API keeps.
 struct PresentMotionCounts {
   uint64_t evaluates = 0u;

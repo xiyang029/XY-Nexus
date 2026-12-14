@@ -50,8 +50,8 @@ struct Observer {
   void (*dxgi_retry)(IDXGISwapChain*) = nullptr;
   // HUD-less (design §2): Streamline's tags, reported after the call was forwarded unchanged. `viewport` is an sl::ViewportHandle*,
   // `tags` an sl::ResourceTag array; `frame` is the sl::FrameToken's address, never null. v2 interposers only. They must not throw.
-  void (*hud_tags)(const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count) = nullptr;
-  void (*hud_tags_for_frame)(const sl::FrameToken* frame, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count) = nullptr;
+  void (*hud_tags)(const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* command_buffer) = nullptr;
+  void (*hud_tags_for_frame)(const sl::FrameToken* frame, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* command_buffer) = nullptr;
   // Before Streamline's slShutdown is forwarded.
   void (*sl_shutdown)() = nullptr;
   bool diagnostic_dxgi = false;

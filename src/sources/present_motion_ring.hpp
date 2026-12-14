@@ -19,13 +19,25 @@ namespace nexus::sources {
 // Shared by the Vulkan copies (VkNrPipeline), Direct3D 12's (NrPipeline) and Direct3D 11's bridge ring.
 inline constexpr size_t PRESENT_MOTION_MIN_SLOTS = 4u;
 inline constexpr size_t PRESENT_MOTION_SLOTS = 8u;  // the most a ring grows to (its arrays' size)
-// A present whose own copy is missing binds the newest copy at most this many frames older, so NR keeps DLSS's vectors (no source switch, no history
-// reset, no zero motion); only with none that recent does it fall back (zeros of the copies' shape natively, Launchpad's or none on a bridge).
-// Capped at 1 (2026-11-01, restored 2026-11-17): a vector two frames old points the other way on a fast pan and the reproject lands a texel or more off,
-// smearing shadows and edges; a one-frame-old one does not. Widened to 2 on 2026-11-14 to match upstream 2.0.0, but that two-frame-old copy brought the
-// smear back on the NVFP4 2x/3x presets at Present, so it is back to 1. A present whose own copy is missing falls back only past this age (RecordPresent
-// keeps the reset off, so NR's history survives a one-frame gap).
+// Two rendered frames of lag can smear fast pans. Only native D3D12 can extend this by one generated Present.
 inline constexpr uint64_t PRESENT_MOTION_MAX_AGE = 1u;
+class PresentMotionCadence {
+ public:
+  // Five consecutive successful evaluates span four intervals. Allow 1/3 jitter around 2x.
+  void Record(uint64_t frame) {
+    if (frame == frames_[0]) return;
+    if (frame < frames_[0] || frame - frames_[0] > 3u) *this = {};
+    for (size_t i = 4; i > 0; --i) frames_[i] = frames_[i - 1];
+    frames_[0] = frame;
+  }
+
+  [[nodiscard]] bool CanExtend(uint64_t frame) const {
+    return frames_[4] && frame > frames_[0] && frame - frames_[0] == 2u && frames_[0] - frames_[4] >= 7u;
+  }
+
+ private:
+  uint64_t frames_[5]{};
+};
 // Fix round 1 (M7): at present P the evaluate for P+1 may already have written its slot, (P+1) % N, which held the copy for P+1-N, P's copy of age N-1.
 // So a copy of age N-2 is the oldest a present can always still find; the limit holds for the smallest ring, before any growth.
 static_assert(PRESENT_MOTION_MAX_AGE + 2u <= PRESENT_MOTION_MIN_SLOTS, "an older copy must still be in a four-slot ring when its present binds it");
@@ -93,7 +105,7 @@ enum class PresentMotionWrite : uint8_t {
 template<class PrepareRead>
 [[nodiscard]] PresentMotionPick PickD3D12PresentMotion(std::span<const uint64_t> recorded,
                                                        std::span<const uint64_t> ordered, uint64_t frame,
-                                                       bool foveated, PrepareRead prepare_read) {
+                                                       bool foveated, PrepareRead prepare_read, bool extend = false) {
   if (frame == 0u || recorded.size() != ordered.size()) return {};
   for (uint64_t age = 0u; age <= PRESENT_MOTION_MAX_AGE && age < frame; ++age) {
     const uint64_t candidate = frame - age;
@@ -102,6 +114,11 @@ template<class PrepareRead>
     for (size_t i = 0u; i < recorded.size(); ++i) {
       if (recorded[i] == candidate && prepare_read(i)) return {i, age};
     }
+  }
+  // Never wait on a second-old copy or bypass a newer unready producer.
+  if (extend && frame > 2u) {
+    const auto latest = PickPresentMotion(recorded, frame, 2u);
+    if (latest.age == 2u) return PickPresentMotion(ordered, frame, 2u);
   }
   return {};
 }

@@ -41,10 +41,6 @@ inline std::string Formatted(const char* format, va_list args) {
   return Display(text);
 }
 
-inline void TextUnformatted(const char* text, const char* end = nullptr) {
-  const auto shown = Display(end ? std::string_view(text, end) : std::string_view(text));
-  ImGui::TextUnformatted(shown.c_str());
-}
 inline void TextWrapped(const char* format, ...) {
   va_list args; va_start(args, format); const auto text = Formatted(format, args); va_end(args);
   ImGui::TextWrapped("%s", text.c_str());

@@ -114,9 +114,10 @@ FgDecision FgInput::Decide(uint64_t backbuffer, uint64_t game_hudless, uint64_t 
     } else {
       read_at_.store(Ticks(now), std::memory_order_release);
       if (found->replacement.owner) {
-        const bool same_hudless = (found->inputs.hudless == game_hudless);
+        const bool same_hudless = found->inputs.hudless == game_hudless || found->inputs.hudless_copy == game_hudless;
         // The block may not carry the opacity image; compare it only when both name one.
-        const bool same_opacity = (game_opacity == 0u || found->inputs.opacity == 0u || found->inputs.opacity == game_opacity);
+        const bool same_opacity = game_opacity == 0u || found->inputs.opacity == 0u ||
+                                  found->inputs.opacity == game_opacity || found->inputs.opacity_copy == game_opacity;
         if (same_hudless && same_opacity) {
           decision = {.action = HudlessAction::USE, .replacement = found->replacement, .reason = USED_REASON};
         } else {

@@ -586,7 +586,7 @@ std::shared_ptr<color::HudGpuTimingD3D12>& NrPipeline::EnsureTiming(uint32_t sta
 
 color::HudGpuTimingD3D12* NrPipeline::BeginTiming(uint32_t stage, ID3D12GraphicsCommandList* list, nr::Size size, DXGI_FORMAT format) {
   auto& timer = EnsureTiming(stage);
-  timing_source_ = timer;
+  if (stage <= 2u) timing_source_ = timer;
   return timer && timer->Begin(list, false, size.width, size.height, format, false) ? timer.get() : nullptr;
 }
 
@@ -809,8 +809,7 @@ NrPipeline::AfterNr NrPipeline::RecordAfterNr(ID3D12GraphicsCommandList* list, u
 
 nr::EvaluateResult NrPipeline::Evaluate(ID3D12GraphicsCommandList* list, uint32_t slot, nr::FrameInputs inputs,
                                         const nr::Controls& controls, const nr::StageSlice& slice) {
-  const bool had_motion = (inputs.motion.resource != nullptr);
-  if (!had_motion) {
+  if (!inputs.motion.resource) {
     inputs.motion = {.resource = set_->intermediates.zero_motion.Get()};
     inputs.motion_scale_x = 1.f;
     inputs.motion_scale_y = 1.f;
@@ -983,7 +982,7 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   // The Present path never has the game's own exposure.
   NoteMeterBasis(part.slice.stage, target.encoding, input_scale);
   const ExposureChoice exposure = ChooseExposure(target.encoding, nullptr, 1.f);
-  ID3D12Resource* const source_copy = set_->intermediates.source_copy.Get();
+  ID3D12Resource* source_copy = set_->intermediates.source_copy.Get();
   auto* const hud = separate_source ? target.hud_composer : nullptr;
   // Drain ordinary samples when this recording uses the HUD timer.
   if (stage_timing_[2] && (hud || !queue)) stage_timing_[2]->Poll();
@@ -997,9 +996,10 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
     if (hud) hud->Timing(list, stage, end);
     else if (present_timing.timer) present_timing.timer->Stamp(list, stage, end);
   };
-  // The copy of the game's motion vectors made for this very frame, when
-  // there is one, from the slot the frame it was made for selects (PresentMotionSlotOf).
-  nr::FrameInputs inputs = {.ui_correction = config_.present_ui_correction, .reset_hint = reset_hint};
+  nr::FrameInputs inputs = {.ui_correction = config_.present_ui_correction};
+  const bool external_reset = reset_hint || set_->intermediates.reset_pending;
+  if (external_reset || !target.motion_enabled) motion_copies_.cadence = {};
+  const bool extend = motion_copies_.cadence.CanExtend(frame);
   MotionSource motion_source = MotionSource::NONE;
   bool flip_y = false;
   uint64_t gpu_waits = 0u;
@@ -1007,8 +1007,10 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   uint64_t gpu_wait_failures = 0u;
   std::array<uint64_t, MOTION_COPY_SLOTS> copy_frames = {};
   std::array<nr::Timeline::SubmissionStatus, MOTION_COPY_SLOTS> copy_status = {};
-  for (size_t index = 0u; index < motion_copies_.slots; ++index) {
-    if (motion_copies_.frames[index] == 0u) continue;
+  const bool compatible = motion_copies_.grid == work.foveation && (!foveated || motion_copies_.size == work.image);
+  for (size_t index = 0u; compatible && index < motion_copies_.slots; ++index) {
+    const auto copied = motion_copies_.frames[index];
+    if (!copied || copied > frame || frame - copied > (extend ? 2u : PRESENT_MOTION_MAX_AGE)) continue;
     copy_status[index] = timeline_.InspectSubmission(motion_copies_.producers[index].get(), queue);
     if (copy_status[index].ordered) copy_frames[index] = motion_copies_.frames[index];
   }
@@ -1020,7 +1022,7 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
     older_gpu_waits += status.gpu_wait_enqueued && motion_copies_.frames[index] < frame;
     gpu_wait_failures += status.gpu_wait_failed;
     return status.ordered;
-  });
+  }, extend);
   const bool bridged_motion = target.dlss_motion.resource != nullptr && (!foveated || target.dlss_motion_age == 0u);
   if (pick.slot) {
     const size_t copy = *pick.slot;
@@ -1057,14 +1059,15 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
       motion_source = MotionSource::LAUNCHPAD;
     }
   }
-  // Source depth cannot describe warped colour.
-  if (!foveated && depth_copies_.textures[0]) {
+  // Bind depth only in the projection in which it was captured.
+  if (depth_copies_.textures[0] && depth_copies_.grid == work.foveation && (!foveated || depth_copies_.size == work.image)) {
     // The depth has to describe the frame whose vectors NR reprojects with, so the copy recorded by the same submission as the motion copy bound above
     // is the exact pair and is tried first. When that pair is not ready this frame, the newest ordered copy within the same age still beats no depth:
     // DLSSNR.Depth is an aid to NR's own estimate, and one late copy must not drop it until the next recording.
     std::array<uint64_t, MOTION_COPY_SLOTS> paired_frames = {};
     std::array<uint64_t, MOTION_COPY_SLOTS> ordered_frames = {};
     for (size_t index = 0u; index < MOTION_COPY_SLOTS; ++index) {
+      if (foveated && depth_copies_.frames[index] != frame) continue;
       if (!timeline_.OrderedBefore(depth_copies_.producers[index].get(), queue)) continue;
       ordered_frames[index] = depth_copies_.frames[index];
       if (!pick.slot || depth_copies_.producers[index] == motion_copies_.producers[*pick.slot]) {
@@ -1072,7 +1075,7 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
       }
     }
     PresentMotionPick depth_pick = PickPresentMotion(paired_frames, frame, PRESENT_MOTION_MAX_AGE);
-    if (!depth_pick.slot) {
+    if (!depth_pick.slot && !foveated) {
       depth_pick = PickPresentMotion(ordered_frames, frame, PRESENT_MOTION_MAX_AGE);
     }
     if (depth_pick.slot) {
@@ -1085,9 +1088,15 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   if (motion_source != MotionSource::LAUNCHPAD && launchpad_motion_.texture) {
     RetireLaunchpadMotion();  // Launchpad's vectors stopped coming: its copy goes, behind the recordings that used it
   }
-  if (foveated && motion_source == MotionSource::PRESENT_COPY && !ConvertWorkMotion(list, slot, inputs, work, flip_y)) {
+  if (foveated && !pick.slot && motion_source == MotionSource::PRESENT_COPY && !ConvertWorkMotion(list, slot, inputs, work, flip_y)) {
     motion_source = MotionSource::NONE;
   }
+  // Commit the provider only after NR succeeds. One gap binds zero motion but keeps history.
+  auto next_history = set_->present_change_history;
+  const auto change_input = next_history.Advance(
+      {.source = motion_source, .fresh = motion_source != MotionSource::PRESENT_COPY || (pick.slot ? pick.age : target.dlss_motion_age) == 0u,
+       .allow_gap = target.motion_enabled}, external_reset);
+  inputs.reset_hint = change_input.reset;
   if (motion_copies_.textures[0] || present_motion_counters_.evaluates != 0u) {
     PresentMotionCounters& counters = present_motion_counters_;
     ++counters.presents;
@@ -1102,60 +1111,51 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
       ++counters.older;
     }
     counters.age_max = std::max(counters.age_max, pick.age);
-    const bool provider_changed = motion_source != set_->present_motion;
-    counters.input_resets += inputs.reset_hint;
-    counters.provider_resets += provider_changed;
-    counters.resets += inputs.reset_hint || provider_changed;
-    if (!pick.slot && counters.miss_sample.empty()) {
-      std::string sample = std::format("present-frame={} foveated={} pick=none; bridge={} raw={} bridge-age={} launchpad={} final-source={}; exposure='{}' factor={} metered={} probe={}; slots=[",
-          frame, foveated, bridged_motion, target.dlss_motion_raw, target.dlss_motion_age,
-          target.launchpad_motion.resource != nullptr, static_cast<uint32_t>(motion_source), ExposureLine(set_->exposure_report),
-          exposure.factor, exposure.metered, exposure.probe);
-      bool first = true;
-      for (size_t index = 0u; index < motion_copies_.slots; ++index) {
-        if (!first) sample += ";";
-        first = false;
-        const auto& status = copy_status[index];
-        sample += std::format("{}:frame={},proof={},ordered={},submit={},sameq={},fence={},ready={},gpuwait={},waitfail={},done={},replay={}",
-            index, motion_copies_.frames[index], status.has_proof, status.ordered, status.submitted_frame,
-            status.same_queue, status.fence, status.fence_ready, status.gpu_wait_enqueued, status.gpu_wait_failed, status.complete, status.replayed);
-      }
-      sample += "]";
-      counters.miss_sample = std::move(sample);
-    }
+    counters.extended += pick.age == 2u;
+    counters.hud_background += hud != nullptr;
+    counters.input_resets += external_reset;
+    counters.provider_resets += inputs.reset_hint && !external_reset;
+    counters.resets += inputs.reset_hint;
     const auto now = std::chrono::steady_clock::now();
     // Keep the detailed reports responsive when motion falls back, but aggregate healthy intervals.
-    const bool motion_problem = counters.older != 0u || counters.missed != 0u || counters.skipped_input != 0u
+    const bool motion_problem = counters.missed != 0u || counters.skipped_input != 0u
                              || counters.skipped_ring != 0u || counters.skipped_slot != 0u
                              || counters.gpu_wait_failures != 0u || counters.resets != 0u;
     if (counters.since == std::chrono::steady_clock::time_point{}) {
       counters.since = now;
     } else if (now - counters.since >= std::chrono::seconds(motion_problem ? 1 : 5)) {
-      nr::Logf(nr::LogLevel::TRACE, "Direct3D 12: Present motion: {} copy attempts for {} presents; {} copies, skipped {} (input) {} (ring slot) {} (no writable slot); {} writes redirected; presents bound {} own, {} older, {} none; max copy age {}, max GPU lag {}; {} producer GPU waits ({} failed); {} pipeline reset hints; latest jitter correction {} x {} px; older GPU waits {}; reset causes: input {}, provider {}{}{}",
+      if (!motion_problem && !counters.older && !counters.gpu_waits && !counters.slot_redirects) {
+        nr::Logf(nr::LogLevel::TRACE, "Present MV: {} own / {} presents, {} copies, HUD {}, fused grid {}, GPU lag {}",
+                 counters.own, counters.presents, counters.copies, counters.hud_background, motion_copies_.grid.active(), counters.lag_max);
+      } else {
+        nr::Logf(nr::LogLevel::TRACE, "Direct3D 12: Present motion: {} copy attempts for {} presents; {} copies, skipped {} (input) {} (ring slot) {} (no writable slot); {} writes redirected; presents bound {} own, {} older, {} none; max copy age {}, max GPU lag {}; {} producer GPU waits ({} failed); {} pipeline reset hints; latest jitter correction {} x {} px; older GPU waits {}; reset causes: input {}, provider {}; age-2 reuse {}, HUD background {}",
                counters.evaluates, counters.presents, counters.copies, counters.skipped_input, counters.skipped_ring, counters.skipped_slot,
                counters.slot_redirects, counters.own, counters.older, counters.missed, counters.age_max, counters.lag_max, counters.gpu_waits, counters.gpu_wait_failures,
                counters.resets, counters.offset_x, counters.offset_y, counters.older_gpu_waits, counters.input_resets, counters.provider_resets,
-               counters.miss_sample.empty() ? "" : "; miss sample: ", counters.miss_sample);
+               counters.extended, counters.hud_background);
+      }
       counters = {.since = now};
     }
   }
-  inputs.reset_hint = (inputs.reset_hint || motion_source != set_->present_motion);  // a provider switch
-  set_->present_motion = motion_source;
   // 1. Source copy ← target.
-  timing(color::HudGpuStage::SOURCE_COPY, false);
-  Transition(list, source_copy, PIXEL_AND_COMPUTE_READ, D3D12_RESOURCE_STATE_COPY_DEST);
-  if (separate_source) {
-    // H may have multiple mips; only mip 0 is tagged and consumed. Copy raw bits, including sRGB-typed H.
-    Transition(list, source, target.source_state, D3D12_RESOURCE_STATE_COPY_SOURCE, 0u);
-    const D3D12_TEXTURE_COPY_LOCATION from = {.pResource = source, .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, .SubresourceIndex = 0u};
-    const D3D12_TEXTURE_COPY_LOCATION to = {.pResource = source_copy, .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, .SubresourceIndex = 0u};
-    list->CopyTextureRegion(&to, 0u, 0u, 0u, &from, nullptr);
-    Transition(list, source, D3D12_RESOURCE_STATE_COPY_SOURCE, target.source_state, 0u);
+  if (hud && target.source_state == D3D12_RESOURCE_STATE_COPY_DEST && hud->ReadSnapshot(list, source, format->source_view_format)) {
+    source_copy = source;
   } else {
-    list->CopyResource(source_copy, target.resource);
+    timing(color::HudGpuStage::SOURCE_COPY, false);
+    Transition(list, source_copy, PIXEL_AND_COMPUTE_READ, D3D12_RESOURCE_STATE_COPY_DEST);
+    if (separate_source) {
+      // H may have multiple mips; only mip 0 is tagged and consumed. Copy raw bits, including sRGB-typed H.
+      Transition(list, source, target.source_state, D3D12_RESOURCE_STATE_COPY_SOURCE, 0u);
+      const D3D12_TEXTURE_COPY_LOCATION from = {.pResource = source, .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, .SubresourceIndex = 0u};
+      const D3D12_TEXTURE_COPY_LOCATION to = {.pResource = source_copy, .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, .SubresourceIndex = 0u};
+      list->CopyTextureRegion(&to, 0u, 0u, 0u, &from, nullptr);
+      Transition(list, source, D3D12_RESOURCE_STATE_COPY_SOURCE, target.source_state, 0u);
+    } else {
+      list->CopyResource(source_copy, target.resource);
+    }
+    Transition(list, source_copy, D3D12_RESOURCE_STATE_COPY_DEST, PIXEL_AND_COMPUTE_READ);
+    timing(color::HudGpuStage::SOURCE_COPY, true);
   }
-  Transition(list, source_copy, D3D12_RESOURCE_STATE_COPY_DEST, PIXEL_AND_COMPUTE_READ);
-  timing(color::HudGpuStage::SOURCE_COPY, true);
   timing(color::HudGpuStage::ENCODE, false);
   const nr::Rect copied = {.x = 0u, .y = 0u, .width = size.width, .height = size.height};
   if (exposure.metered || exposure.probe) {
@@ -1183,8 +1183,6 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   timing(color::HudGpuStage::ENCODE, true);
   if (!encoded) return {.recorded = true, .reason = nr::SkipReason::ENCODE_FAILED, .motion_source = motion_source};
   // 3. NR.
-  const bool look_reset = (inputs.reset_hint || set_->intermediates.reset_pending);  // Evaluate pays the owed reset off
-  const bool change_reset = (reset_hint || set_->intermediates.reset_pending);
   timing(color::HudGpuStage::NR, false);
   const nr::EvaluateResult evaluated = Evaluate(list, slot, inputs, controls, part.slice);
   timing(color::HudGpuStage::NR, true);
@@ -1194,11 +1192,9 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   }
   // 4. The change field and optional look stage.
   timing(color::HudGpuStage::LOOK, false);
-  const auto change_input = set_->present_change_history.Advance(
-      {.source = motion_source, .fresh = motion_source != MotionSource::PRESENT_COPY || (pick.slot ? pick.age : target.dlss_motion_age) == 0u,
-       .allow_gap = target.motion_enabled}, change_reset);
+  set_->present_change_history = next_history;
   const AfterNr after = RecordAfterNr(list, slot, encode, evaluated.output, evaluated.passes_run, reduced, look_ready, work.upsampling,
-                                      StabilizeMotionOf(inputs.motion, inputs.motion_scale_x, inputs.motion_scale_y), look_reset, change_input);
+                                      StabilizeMotionOf(inputs.motion, inputs.motion_scale_x, inputs.motion_scale_y), inputs.reset_hint, change_input);
   timing(color::HudGpuStage::LOOK, true);
   if (!after.ok) {
     return {.recorded = true, .reason = nr::SkipReason::ENCODE_FAILED, .motion_source = motion_source, .first_pass_reset = evaluated.first_pass_reset};
@@ -1214,7 +1210,7 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
        .mask = mask.texture, .mask_view_format = mask.format,
        .foveation = work.foveation, .model_input = after.model_input};
   // Check pipeline availability before preparation records copies or barriers.
-  const bool fused = hud && decode.target_view_format == DXGI_FORMAT_R16G16B16A16_FLOAT
+  const bool fused = hud
       && color_.HasHudDecodePipeline(decode.target_view_format)
       && hud->PrepareFusedDecode(list, decode);
   const auto decode_stage = fused ? color::HudGpuStage::FUSED_DECODE : color::HudGpuStage::DECODE;
@@ -1618,17 +1614,22 @@ bool NrPipeline::ConvertWorkMotion(ID3D12GraphicsCommandList* list, uint32_t slo
 }
 
 bool NrPipeline::RecordMotionCopy(ID3D12GraphicsCommandList* list, const nr::BoundResource& motion, float scale_x, float scale_y, bool flip_y,
-                                  float offset_x, float offset_y, const std::shared_ptr<nr::Timeline::SubmissionProof>& producer) {
+                                  float offset_x, float offset_y, const std::shared_ptr<nr::Timeline::SubmissionProof>& producer,
+                                  const WorkLayout& layout, nr::BoundResource depth, bool inverted) {
   PresentMotionCounters& counters = present_motion_counters_;
   ++counters.evaluates;
+  const auto skip = [&](uint64_t& count) {
+    ++count;
+    motion_copies_.cadence = {};
+    return false;
+  };
   counters.offset_x = offset_x;
   counters.offset_y = offset_y;
   const uint64_t current = timeline_.CurrentFrame();
   const uint64_t completed = timeline_.CompletedFrame();
   counters.lag_max = std::max(counters.lag_max, current > completed ? current - completed : 0u);
   if (session_.State() != nr::SessionState::ACTIVE || list == nullptr || motion.resource == nullptr) {
-    ++counters.skipped_input;
-    return false;
+    return skip(counters.skipped_input);
   }
   const D3D12_RESOURCE_DESC description = motion.resource->GetDesc();
   const std::optional<DXGI_FORMAT> view_format = MotionViewFormat(description.Format);
@@ -1638,23 +1639,22 @@ bool NrPipeline::RecordMotionCopy(ID3D12GraphicsCommandList* list, const nr::Bou
   }
   if (!view_format || uint64_t{region.x} + region.width > description.Width
       || uint64_t{region.y} + region.height > description.Height) {
-    ++counters.skipped_input;
-    return false;
+    return skip(counters.skipped_input);
   }
   // The present that closes the current frame binds the copy made for it (RecordPresent).
-  const uint64_t frame = timeline_.CurrentFrame() + 1u;
+  const uint64_t frame = current + 1u;
   const uint32_t slot = timeline_.FindReusableSlot(slot_marks_, next_slot_);
   if (slot == slot_marks_.size()) {
-    ++counters.skipped_ring;
-    return false;
+    return skip(counters.skipped_ring);
   }
-  const nr::Size size = {region.width, region.height};
-  if (motion_copies_.size != size || !motion_copies_.textures[0]) {
+  const bool warped = layout.foveation.active() && layout.image.width && layout.image.height;
+  const auto grid = warped ? layout.foveation : nr::foveation::Grid{};
+  const nr::Size size = warped ? layout.image : nr::Size{region.width, region.height};
+  if (motion_copies_.grid != grid || motion_copies_.size != size || !motion_copies_.textures[0]) {
     RetireMotionCopies();
+    motion_copies_.grid = grid;
     if (!MakeMotionCopies(0u, PRESENT_MOTION_MIN_SLOTS, size)) {
-      motion_copies_ = {};
-      ++counters.skipped_input;
-      return false;
+      return skip(counters.skipped_input);
     }
     motion_copies_.size = size;
   }
@@ -1684,38 +1684,43 @@ bool NrPipeline::RecordMotionCopy(ID3D12GraphicsCommandList* list, const nr::Bou
              previous_slots, motion_copies_.slots);
   }
   if (!selected) {
-    ++counters.skipped_slot;
-    return false;
+    return skip(counters.skipped_slot);
   }
   const size_t index = *selected;
   if (index != preferred) ++counters.slot_redirects;
   CommitSlot(slot, true);
   ID3D12Resource* const target = motion_copies_.textures[index].Get();
+  RecordingTimingScope capture{BeginTiming(3u, list, size, *view_format), list, timeline_, slot_marks_[slot]};
   Transition(list, target, COMPUTE_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-  color_.RecordMotion(list, slot,
-                      {
-                          .source = motion.resource,
-                          .source_view_format = *view_format,
-                          .region = region,
-                          .target = target,
-                          .image = size,
-                          .canvas = size,
-                          .scale_x = scale_x,
-                          .scale_y = scale_y,
-                          .offset_x = offset_x,
-                          .offset_y = offset_y,
-                          .flip_y = flip_y,
-                      });
+  // Project the displacement and jitter directly into destination pixels.
+  const float sx = static_cast<float>(size.width) / region.width;
+  const float sy = static_cast<float>(size.height) / region.height;
+  const bool aligned = warped && (size.width < region.width || size.height < region.height)
+      && depth.rect.width == region.width && depth.rect.height == region.height
+      && depth.rect.x == region.x && depth.rect.y == region.y;
+  const auto z = aligned ? NativeDepthView(depth) : std::nullopt;
+  const bool copied = color_.RecordMotion(list, slot, {.source = motion.resource, .source_view_format = *view_format,
+      .region = region, .target = target, .image = size, .canvas = size,
+      .scale_x = scale_x * sx, .scale_y = scale_y * sy, .offset_x = offset_x * sx, .offset_y = offset_y * sy,
+      .flip_y = flip_y, .foveation = grid, .depth = z ? depth.resource : nullptr,
+      .depth_format = z.value_or(DXGI_FORMAT_R32_FLOAT), .inverted = inverted});
   Transition(list, target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, COMPUTE_READ);
+  capture.applied = copied;
+  motion_copies_.last_write[index] = slot_marks_[slot];
+  if (!copied) {
+    motion_copies_.frames[index] = 0;
+    motion_copies_.producers[index].reset();
+    return skip(counters.skipped_input);
+  }
   ++counters.copies;
+  motion_copies_.cadence.Record(frame);
   motion_copies_.frames[index] = frame;
   motion_copies_.producers[index] = producer;
-  motion_copies_.last_write[index] = slot_marks_[slot];
   return true;
 }
 
 bool NrPipeline::RecordDepthCopy(ID3D12GraphicsCommandList* list, const nr::BoundResource& depth, bool inverted,
-                                 const std::shared_ptr<nr::Timeline::SubmissionProof>& producer) {
+                                 const std::shared_ptr<nr::Timeline::SubmissionProof>& producer, const WorkLayout& layout, bool flip_y) {
   if (session_.State() != nr::SessionState::ACTIVE || list == nullptr || depth.resource == nullptr) return false;
   const D3D12_RESOURCE_DESC description = depth.resource->GetDesc();
   const std::optional<DXGI_FORMAT> format = ReadDepthFormat(description.Format);
@@ -1734,9 +1739,12 @@ bool NrPipeline::RecordDepthCopy(ID3D12GraphicsCommandList* list, const nr::Boun
   const uint64_t frame = timeline_.CurrentFrame() + 1u;
   const uint32_t slot = timeline_.FindReusableSlot(slot_marks_, next_slot_);
   if (slot == slot_marks_.size()) return false;
-  const nr::Size size = {region.width, region.height};
-  if (depth_copies_.size != size || !depth_copies_.textures[0]) {
+  const bool warped = layout.foveation.active() && layout.image.width && layout.image.height;
+  const auto grid = warped ? layout.foveation : nr::foveation::Grid{};
+  const nr::Size size = warped ? layout.image : nr::Size{region.width, region.height};
+  if (depth_copies_.grid != grid || depth_copies_.size != size || !depth_copies_.textures[0]) {
     RetireDepthCopies();
+    depth_copies_.grid = grid;
     if (!MakeDepthCopies(0u, PRESENT_MOTION_MIN_SLOTS, size)) {
       depth_copies_ = {};
       return false;
@@ -1757,11 +1765,13 @@ bool NrPipeline::RecordDepthCopy(ID3D12GraphicsCommandList* list, const nr::Boun
   const size_t index = *selected;
   CommitSlot(slot, true);
   ID3D12Resource* const target = depth_copies_.textures[index].Get();
+  RecordingTimingScope capture{BeginTiming(4u, list, size, *format), list, timeline_, slot_marks_[slot]};
   // Like the direct After DLSS input, depth is already a compute-readable DLSS input. A Load uses the same
   // plane and preserves the sampled depth value, without transitioning the game's resource or copying its stencil.
   Transition(list, target, COMPUTE_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-  const bool copied = color_.RecordDepth(list, slot, depth.resource, *format, region, target);
+  const bool copied = color_.RecordDepth(list, slot, depth.resource, *format, region, target, size, grid, flip_y, inverted);
   Transition(list, target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, COMPUTE_READ);
+  capture.applied = copied;
   depth_copies_.frames[index] = copied ? frame : 0u;
   depth_copies_.inverted[index] = inverted;
   depth_copies_.producers[index] = producer;

@@ -12,6 +12,7 @@
 #include "text/before_fg_messages.hpp"
 #include "ui/controls_coalescer.hpp"
 #include "ui/settings.hpp"
+#include "ui/profiles.hpp"
 #include "ui/status_text.hpp"
 #include "sources/motion_source.hpp"
 
@@ -127,6 +128,7 @@ struct OverlayView {
 
 // Panel state kept across frames.
 struct OverlayState {
+  Profiles profiles;
   NumericEdit numeric_edit;
   OverlayView::Activity activity_start{}, activity_delta{};
   std::chrono::steady_clock::time_point activity_since{};
@@ -148,7 +150,7 @@ struct OverlayState {
   const void* setup_device = nullptr;
 
   // The panel's own state (2026-11-23). Session-only: nothing here is persisted, and ReShade's own close resets it.
-  int panel_tab = 1;         // 0 General, 1 Look, 2 Layers, 3 Fixes, 4 DLSS / Reflex, 5 Advanced
+  int panel_tab = 1;         // 0 General, 1 Look, 2 Layers, 3 Fixes, 4 DLSS / Reflex, 5 Advanced, 6 Profiles
   bool panel_open = false;   // set by the panel hotkey, cleared by the cross, Escape or ReShade's own panel opening
   // True while ReShade's own settings window is up (reshade_open_overlay). The two windows exclude each other: this
   // panel is not drawn while it is true, and neither opening nor closing ReShade's window ever opens this one -- only

@@ -1,4 +1,5 @@
 #pragma once
+#include "color/snapshot_timing.hpp"
 
 #include <d3d12.h>
 #include <wrl/client.h>
@@ -6,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -40,14 +42,18 @@ class HudComposerD3D12 {
     ID3D12Resource* opacity = nullptr;
     D3D12_RESOURCE_STATES opacity_state = D3D12_RESOURCE_STATE_COMMON;
     bool opacity_from_ui_colour = false;
+    bool owned_hudless = false;
+    std::array<std::shared_ptr<SnapshotTiming>, 2> capture{};
   };
   // Reserve N and leave it in PRESENT for NR, without copying H. Null, recording nothing, when no pass or slot is free (its N
   // is still held, or its last submission has not finished) or an image could not be made: the frame is hidden.
-  ID3D12Resource* Begin(ID3D12GraphicsCommandList* list, const Inputs& inputs, uint64_t present_number);
+  ID3D12Resource* Begin(ID3D12GraphicsCommandList* list, const Inputs& inputs, uint64_t present_number,
+                       std::shared_ptr<const void> snapshots = {});
   // After NR applied into N: reuse its raw H snapshot (both shader-read states), copy F and compose.
   // False records nothing: never publish N without a successful composition.
   bool End(ID3D12GraphicsCommandList* list, ID3D12Resource* source_snapshot);
-  // Fuse compatible FP16 decode/composition. Prepare after checking the pipeline, then always Complete.
+  bool ReadSnapshot(ID3D12GraphicsCommandList* list, ID3D12Resource* source, DXGI_FORMAT view);
+  // Fuse compatible FP16 or RGB10 decode/composition. Prepare after checking the pipeline, then always Complete.
   bool PrepareFusedDecode(ID3D12GraphicsCommandList* list, DecodePass& pass);
   void CompleteFusedDecode(ID3D12GraphicsCommandList* list, bool decoded);
   void BeginTiming(ID3D12GraphicsCommandList* list);
@@ -72,6 +78,9 @@ class HudComposerD3D12 {
   };
   struct Slot {
     std::shared_ptr<Image> n;
+    std::shared_ptr<const void> snapshots;  // Keep pooled copies out of circulation until the reader fence passes.
+    std::array<std::shared_ptr<SnapshotTiming>, 2> capture{};
+    uint64_t frequency = 0;
     uint64_t fence_value = 0u;  // signalled when the slot's last frame finished
     bool pending = false;       // begun, not yet submitted
   };
@@ -99,13 +108,18 @@ class HudComposerD3D12 {
   std::vector<std::unique_ptr<Ring>> retiring_;
   bool allocation_warned_ = false;  // diagnostics only; failed allocations never block retries
   // The frame in progress.
+  std::array<double, 2> capture_ms_{};
+  std::array<unsigned, 2> capture_count_{};
   Inputs frame_;
   uint32_t slot_ = 0u;
+  bool reading_snapshot_ = false;
   bool begun_ = false;
   bool ended_ = false;
   bool fused_ = false, preparing_fused_ = false;
   std::shared_ptr<HudGpuTimingD3D12> timing_;
   uint32_t next_slot_ = 0u;
+  uint32_t composed_ = 0, difference_ = 0, switches_ = 0;
+  std::optional<bool> last_difference_;
 };
 
 }  // namespace nexus::color

@@ -1686,7 +1686,7 @@ ContextStatus VkDlssContext::Status() const {
   if (dlss_placement) {
     status.ui_correction_note = "Not needed here: the HUD is drawn after NR";
   } else if (native_present) {
-    status.ui_correction_note = "Unavailable here: the HUD is already in this image; use NexusMask.fx";  // as Direct3D 12's Present path
+    status.ui_correction_note = "Unavailable here: the HUD is already in this image";  // as Direct3D 12's Present path
   }
   status.keep_faces_supported = (!pipeline_ || pipeline_->KeepFacesSupported());
   return status;

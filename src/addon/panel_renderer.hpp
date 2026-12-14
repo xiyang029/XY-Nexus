@@ -20,6 +20,7 @@ class PanelRenderer {
  private:
   struct Panel {
     ui::PanelContext context;
+    unsigned char pending_lead = 0;
     std::map<uint64_t, uint64_t> textures;  // resource view -> resource
   };
   std::map<reshade::api::effect_runtime*, Panel> panels_;

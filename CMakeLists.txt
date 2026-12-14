@@ -70,7 +70,7 @@ add_library(nexus_panel STATIC
   "${NEXUS_IMGUI_INCLUDE}/imgui_draw.cpp"
   "${NEXUS_IMGUI_INCLUDE}/imgui_tables.cpp"
   "${NEXUS_IMGUI_INCLUDE}/imgui_widgets.cpp"
-  src/ui/overlay.cpp src/ui/panel_context.cpp src/ui/panel_font.cpp)
+  src/ui/overlay.cpp src/ui/profiles.cpp src/ui/panel_context.cpp src/ui/panel_font.cpp)
 target_include_directories(nexus_panel PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_include_directories(nexus_panel SYSTEM PRIVATE "${NEXUS_IMGUI_INCLUDE}")
 target_compile_definitions(nexus_panel PRIVATE ImTextureID=ImU64 IMGUI_DISABLE_OBSOLETE_FUNCTIONS
@@ -257,7 +257,7 @@ foreach(shader IN ITEMS "encode_cs|cs_6_0" "decode_vs|vs_6_0" "decode_ps|ps_6_0"
             -Fh "${shader_header}" -Vn g_${shader_name} "${CMAKE_SOURCE_DIR}/shaders/${shader_name}.hlsl"
     DEPENDS "${CMAKE_SOURCE_DIR}/shaders/${shader_name}.hlsl" "${CMAKE_SOURCE_DIR}/shaders/color_common.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/change_common.hlsli" "${CMAKE_SOURCE_DIR}/shaders/decode_common.hlsli"
-            "${CMAKE_SOURCE_DIR}/shaders/foveation.hlsli" "${CMAKE_SOURCE_DIR}/shaders/look_common.hlsli"
+            "${CMAKE_SOURCE_DIR}/shaders/foveation.hlsli" "${CMAKE_SOURCE_DIR}/shaders/hud_common.hlsli" "${CMAKE_SOURCE_DIR}/shaders/foreground.hlsli" "${CMAKE_SOURCE_DIR}/shaders/look_common.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/vk_common.hlsli" "${CMAKE_SOURCE_DIR}/src/color/shader_values.h"
     COMMENT "dxc ${shader_name}.hlsl (${shader_profile})"
     VERBATIM)
@@ -280,7 +280,7 @@ function(nexus_add_spirv name source)
     COMMAND "${NEXUS_DXC_SPIRV}" ${NEXUS_SPIRV_FLAGS} ${ARGN} -Fh "${header}" -Vn g_${name} "${CMAKE_SOURCE_DIR}/shaders/${source}.hlsl"
     DEPENDS "${CMAKE_SOURCE_DIR}/shaders/${source}.hlsl" "${CMAKE_SOURCE_DIR}/shaders/vk_common.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/color_common.hlsli" "${CMAKE_SOURCE_DIR}/shaders/change_common.hlsli"
-            "${CMAKE_SOURCE_DIR}/shaders/decode_common.hlsli" "${CMAKE_SOURCE_DIR}/shaders/foveation.hlsli"
+            "${CMAKE_SOURCE_DIR}/shaders/decode_common.hlsli" "${CMAKE_SOURCE_DIR}/shaders/foveation.hlsli" "${CMAKE_SOURCE_DIR}/shaders/hud_common.hlsli" "${CMAKE_SOURCE_DIR}/shaders/foreground.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/look_common.hlsli" "${CMAKE_SOURCE_DIR}/src/color/shader_values.h"
     COMMENT "dxc (SPIR-V) ${name}"
     VERBATIM)
@@ -478,6 +478,15 @@ add_library(nexus_client STATIC
   src/client/gl_client.cpp)
 target_link_libraries(nexus_client PUBLIC nexus_ipc nexus_bridge nexus_vk nexus_gl d3d9 d3d11 dxgi)
 
+# Localized MSVC /showIncludes can miss header dependencies. Keep both sides
+# of the by-value TakeResult boundary in sync even on incremental builds.
+set_property(SOURCE src/addon.cpp src/addon/before_fg_dx12.cpp src/addon/before_fg_vk.cpp
+  src/addon/hud_tags.cpp src/addon/hud_frame.cpp src/addon/hud_present_d3d12.cpp
+  src/addon/before_fg_report.cpp src/addon/fg_input.cpp src/addon/ngx_bridge.cpp
+  src/addon/streamline_present.cpp tools/hud_present_regression.cpp APPEND PROPERTY OBJECT_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/addon/hud_tags.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/addon/hud_copy_scope.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/addon/fg_input.hpp")
 add_library(nexus_addon SHARED
   src/addon.cpp
   src/addon/host_common.cpp
@@ -604,6 +613,8 @@ add_executable(nexus_streamline_sr_smoke EXCLUDE_FROM_ALL tools/streamline_sr_sm
 target_include_directories(nexus_streamline_sr_smoke SYSTEM PRIVATE "${NEXUS_SL_INCLUDE}")
 target_link_libraries(nexus_streamline_sr_smoke PRIVATE nexus_addon_core nexus_xmx nexus_minhook nexus_minhook_once d3d12 dxgi user32)
 target_link_libraries(nexus_deploy_features_regression PRIVATE nexus_bridge)
+add_executable(nexus_profiles_regression EXCLUDE_FROM_ALL tools/profiles_regression.cpp)
+target_link_libraries(nexus_profiles_regression PRIVATE nexus_panel nexus_ui)
 add_executable(nexus_panel_smoke EXCLUDE_FROM_ALL tools/panel_smoke.cpp)
 target_include_directories(nexus_panel_smoke SYSTEM PRIVATE "${NEXUS_IMGUI_INCLUDE}")
 target_compile_definitions(nexus_panel_smoke PRIVATE ImTextureID=ImU64 IMGUI_DISABLE_OBSOLETE_FUNCTIONS)

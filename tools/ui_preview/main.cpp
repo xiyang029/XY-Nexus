@@ -139,6 +139,7 @@ bool RunPreview(HWND window) {
     settings.pass_count = 2u;
     SetSourcePick(&settings, SourcePick::PRESENT);
     OverlayState state;
+    state.profiles.directory = "XY-Nexus/Profiles";
     OpenPanel(&state);
     state.panel_tab = 1;
     state.panel_focus = "ResolutionMode";

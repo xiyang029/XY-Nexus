@@ -28,6 +28,8 @@ struct Replacement {
 struct HudInputs {
   uint64_t hudless = 0;
   uint64_t opacity = 0;
+  uint64_t hudless_copy = 0;
+  uint64_t opacity_copy = 0;
 };
 
 struct FgDecision {

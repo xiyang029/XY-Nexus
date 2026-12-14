@@ -37,11 +37,11 @@ struct SmokeRouting final : addon::NgxRouting {
 uint32_t observed_fallback_tags = 0;
 std::atomic<uint32_t> hud_capture_reports{0};
 bool verbose_log = false;
-void ObserveTags(const sl::ViewportHandle*, const sl::ResourceTag* tags, uint32_t count) {
+void ObserveTags(const sl::ViewportHandle*, const sl::ResourceTag* tags, uint32_t count, void*) {
   for (uint32_t i = 0; i < count; ++i) observed_fallback_tags += tags[i].type == sl::kBufferTypeHUDLessColor;
 }
-void ObserveFrameTags(const sl::FrameToken*, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count) {
-  ObserveTags(viewport, tags, count);
+void ObserveFrameTags(const sl::FrameToken*, const sl::ViewportHandle* viewport, const sl::ResourceTag* tags, uint32_t count, void* buffer) {
+  ObserveTags(viewport, tags, count, buffer);
 }
 template<class T> T Load(HMODULE dll, const char* name) {
   const auto result = reinterpret_cast<T>(GetProcAddress(dll, name));

@@ -162,6 +162,12 @@ void HudGpuTimingD3D12::Report(const HudGpuSample& sample, uint64_t sequence) {
   std::sort(totals.begin(), totals.end());
   std::sort(tails.begin(), tails.end());
   const size_t p50 = (totals.size() - 1u) / 2u, p95 = (totals.size() * 95u - 1u) / 100u;
+  if (!sample.hud && sample.stage >= 3u) {
+    nr::Logf(nr::LogLevel::INFO, "Capture GPU {} {}x{} format={} n={} (ms): mean={:.4f} p50={:.4f} p95={:.4f} dropped={}",
+             sample.stage == 3u ? "MV+projection" : "depth", sample.width, sample.height, static_cast<int>(sample.format),
+             window.size(), mean[0], totals[p50], totals[p95], dropped_);
+    return;
+  }
   if (!sample.hud && sample.stage < 2u) {
     constexpr const char* names[] = {"before-upscaling", "after-DLSS"};
     nr::Logf(nr::LogLevel::INFO,

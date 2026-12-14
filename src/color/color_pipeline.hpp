@@ -128,6 +128,9 @@ struct MotionPass {
   float offset_y = 0.f;
   bool flip_y = false;               // 1.1.6: `source` is upside down against `target` (motion_cs.hlsl)
   nr::foveation::Grid foveation;
+  ID3D12Resource* depth = nullptr;  // same subrect and producer as the vectors
+  DXGI_FORMAT depth_format = DXGI_FORMAT_R32_FLOAT;
+  bool inverted = false;
 };
 
 // The exposure meter and governor, one thread group, before the encode.
@@ -266,7 +269,8 @@ class ColorPipeline {
   // False (logged, nothing recorded) when slot is out of range. Also used for the change field.
   bool RecordChange(ID3D12GraphicsCommandList* list, uint32_t slot, const ChangePass& pass);
   bool RecordDepth(ID3D12GraphicsCommandList* list, uint32_t slot, ID3D12Resource* source, DXGI_FORMAT view_format,
-                   nr::Rect region, ID3D12Resource* target);
+                   nr::Rect region, ID3D12Resource* target, nr::Size size = {},
+                   nr::foveation::Grid grid = {}, bool flip_y = false, bool inverted = false);
   bool RecordMotion(ID3D12GraphicsCommandList* list, uint32_t slot, const MotionPass& pass);
   // Native depth follows the warped colour positions. Its dedicated descriptor table
   // cannot overwrite motion's table in the same recording. Point sampling preserves edges.
@@ -335,7 +339,7 @@ class ColorPipeline {
   Microsoft::WRL::ComPtr<ID3D12PipelineState> faces_pipeline_;  // Keep faces
   // A null entry records a format whose pipeline could not be built, so it is not retried every frame.
   std::unordered_map<DXGI_FORMAT, Microsoft::WRL::ComPtr<ID3D12PipelineState>> decode_pipelines_;
-  Microsoft::WRL::ComPtr<ID3D12PipelineState> hud_decode_pipeline_;  // FP16 only
+  decltype(decode_pipelines_) hud_decode_pipelines_;
   mutable std::unordered_map<DXGI_FORMAT, bool> typed_uav_store_;
   mutable std::unordered_map<DXGI_FORMAT, bool> shader_load_;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> shader_heap_;  // shader-visible CBV/SRV/UAV ring

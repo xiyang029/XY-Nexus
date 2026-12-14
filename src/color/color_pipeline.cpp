@@ -253,12 +253,13 @@ bool ColorPipeline::Initialize(ID3D12Device* device, std::string* error) {
       nr::Logf(nr::LogLevel::ERR, "could not create the decode pipeline for DXGI format {}: {:#010x}",
                static_cast<int>(format), static_cast<uint32_t>(result));
     }
-    if (format != DXGI_FORMAT_R16G16B16A16_FLOAT) return;
+    if (format != DXGI_FORMAT_R16G16B16A16_FLOAT && format != DXGI_FORMAT_R10G10B10A2_UNORM) return;
     description.PS = {.pShaderBytecode = g_decode_hud_ps, .BytecodeLength = sizeof(g_decode_hud_ps)};
     description.NumRenderTargets = 2u;
     description.RTVFormats[1] = format;
-    // An unsupported FP16 MRT pipeline leaves the separate decode/composition path available.
-    if (FAILED(device_->CreateGraphicsPipelineState(&description, IID_PPV_ARGS(&hud_decode_pipeline_)))) hud_decode_pipeline_.Reset();
+    // An unsupported MRT pipeline leaves the separate decode/composition path available.
+    auto& hud_pipeline = hud_decode_pipelines_[format];
+    if (FAILED(device_->CreateGraphicsPipelineState(&description, IID_PPV_ARGS(&hud_pipeline)))) hud_pipeline.Reset();
   };
   for (const DXGI_FORMAT format : {DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_B8G8R8A8_UNORM,
                                    DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, DXGI_FORMAT_R10G10B10A2_UNORM,
@@ -336,23 +337,26 @@ bool ColorPipeline::RecordChange(ID3D12GraphicsCommandList* list, uint32_t slot,
 }
 
 bool ColorPipeline::RecordDepth(ID3D12GraphicsCommandList* list, uint32_t slot, ID3D12Resource* source,
-                                DXGI_FORMAT view_format, nr::Rect region, ID3D12Resource* target) {
+                                DXGI_FORMAT view_format, nr::Rect region, ID3D12Resource* target, nr::Size size,
+                                nr::foveation::Grid grid, bool flip_y, bool inverted) {
   if (!depth_pipeline_ || !SlotInRange(slot, "RecordDepth")) return false;
   const uint32_t base = slot * DESCRIPTORS_PER_SLOT + MOTION_TABLE;  // dedicated slot from the depth recording
   WriteTable(base, {{source, view_format}}, {{target, DXGI_FORMAT_R32_FLOAT}});
-  const std::array<uint32_t, 4> constants = {region.x, region.y, region.width, region.height};
-  DispatchCompute(list, depth_pipeline_.Get(), constants, base, region.width, region.height);
+  if (!size.width || !size.height) size = {region.width, region.height};
+  const std::array<uint32_t, 12> constants = {region.x, region.y, region.width, region.height, size.width, size.height,
+      grid.x.packed, grid.y.packed, Bits(grid.x.gmax), Bits(grid.y.gmax), flip_y ? 1u : 0u, inverted ? 1u : 0u};
+  DispatchCompute(list, depth_pipeline_.Get(), constants, base, size.width, size.height);
   return true;
 }
 
 bool ColorPipeline::RecordMotion(ID3D12GraphicsCommandList* list, uint32_t slot, const MotionPass& pass) {
   if (!SlotInRange(slot, "RecordMotion")) return false;
   const uint32_t base = slot * DESCRIPTORS_PER_SLOT + MOTION_TABLE;
-  WriteTable(base, {{}, {pass.source, pass.source_view_format}, ExposureView(nullptr)}, {{}, {pass.target, DXGI_FORMAT_R16G16_FLOAT}});
+  WriteTable(base, {{pass.depth, pass.depth_format}, {pass.source, pass.source_view_format}, ExposureView(nullptr)}, {{}, {pass.target, DXGI_FORMAT_R16G16_FLOAT}});
   const std::array<uint32_t, PASS_CONSTANTS> constants = {
       pass.region.x, pass.region.y, pass.region.width, pass.region.height, pass.image.width, pass.image.height,
       pass.canvas.width, pass.canvas.height, Bits(pass.scale_x), Bits(pass.scale_y),
-      (pass.flip_y ? 1u : 0u), Bits(pass.offset_x), Bits(pass.offset_y), 0u, 0u, 0u,
+      (pass.flip_y ? 1u : 0u), Bits(pass.offset_x), Bits(pass.offset_y), pass.depth ? (pass.inverted ? 2u : 1u) : 0u, 0u, 0u,
       pass.foveation.x.packed, pass.foveation.y.packed, Bits(pass.foveation.x.gmax), Bits(pass.foveation.y.gmax),
   };
   DispatchCompute(list, motion_pipeline_.Get(), constants, base, pass.canvas.width, pass.canvas.height);
@@ -378,7 +382,7 @@ bool ColorPipeline::RecordDecode(ID3D12GraphicsCommandList* list, uint32_t slot,
   ID3D12PipelineState* pipeline = nullptr;
   if (hud) {
     if (!HasHudDecodePipeline(pass.target_view_format) || !pass.hud_final || !pass.hud_opacity || pass.target_view_srgb) return false;
-    pipeline = hud_decode_pipeline_.Get();
+    pipeline = hud_decode_pipelines_.at(pass.target_view_format).Get();
   } else {
     const auto found = decode_pipelines_.find(pass.target_view_format);
     if (found == decode_pipelines_.end() || !found->second) return false;
@@ -422,7 +426,7 @@ bool ColorPipeline::RecordDecode(ID3D12GraphicsCommandList* list, uint32_t slot,
   list->SetGraphicsRoot32BitConstants(0u, static_cast<UINT>(constants.size()), constants.data(), 0u);
   list->SetGraphicsRootDescriptorTable(1u, GpuDescriptor(base));
   if (hud) {
-    list->SetGraphicsRoot32BitConstant(3u, pass.hud_alpha_channel, 0u);
+    list->SetGraphicsRoot32BitConstant(3u, pass.hud_alpha_channel | (pass.target_view_format == DXGI_FORMAT_R10G10B10A2_UNORM ? 4u : 0u), 0u);
     list->SetGraphicsRootDescriptorTable(2u, GpuDescriptor(slot * DESCRIPTORS_PER_SLOT + HUD_TABLE));
   }
   list->SetPipelineState(pipeline);
@@ -435,7 +439,8 @@ bool ColorPipeline::RecordDecode(ID3D12GraphicsCommandList* list, uint32_t slot,
 }
 
 bool ColorPipeline::HasHudDecodePipeline(DXGI_FORMAT format) const {
-  return format == DXGI_FORMAT_R16G16B16A16_FLOAT && hud_decode_pipeline_;
+  const auto found = hud_decode_pipelines_.find(format);
+  return found != hud_decode_pipelines_.end() && found->second;
 }
 
 bool ColorPipeline::RecordComputeDecode(ID3D12GraphicsCommandList* list, uint32_t slot, const ComputeDecodePass& pass) {

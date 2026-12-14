@@ -4,7 +4,14 @@ param([switch]$Rebuild)
 $ErrorActionPreference = 'Stop'
 $previewExe = Join-Path $PSScriptRoot 'build\ui-preview\nexus-ui-preview.exe'
 
-if ($Rebuild -or -not (Test-Path -LiteralPath $previewExe -PathType Leaf)) {
+$preview = Get-Item -LiteralPath $previewExe -ErrorAction SilentlyContinue
+if ($preview -and -not $Rebuild) {
+    $inputs = 'src\ui', 'tools\ui_preview', 'src\sources\work_size.cpp', 'src\color\encoding.cpp' |
+        ForEach-Object { Join-Path $PSScriptRoot $_ }
+    $Rebuild = [bool](Get-ChildItem -LiteralPath $inputs -File -Recurse |
+        Where-Object { $_.LastWriteTimeUtc -gt $preview.LastWriteTimeUtc } | Select-Object -First 1)
+}
+if ($Rebuild -or -not $preview) {
     $running = Get-Process -Name 'nexus-ui-preview' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -eq $previewExe }
     if ($running) {

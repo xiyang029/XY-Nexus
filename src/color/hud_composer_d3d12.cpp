@@ -188,29 +188,50 @@ bool HudComposerD3D12::EnsureRing(ID3D12Resource* back_buffer, uint64_t present_
     }
     return false;
   }
+  capture_ms_ = {};
+  capture_count_ = {};
   ring_ = std::move(ring);
   allocation_warned_ = false;
   next_slot_ = 0u;
   return true;
 }
 
-ID3D12Resource* HudComposerD3D12::Begin(ID3D12GraphicsCommandList* list, const Inputs& inputs, uint64_t present_number) {
-  if (!device_ || begun_ || inputs.back_buffer == nullptr || inputs.hudless == nullptr || inputs.opacity == nullptr) return nullptr;
+ID3D12Resource* HudComposerD3D12::Begin(ID3D12GraphicsCommandList* list, const Inputs& inputs, uint64_t present_number,
+                                       std::shared_ptr<const void> snapshots) {
+  if (!device_ || begun_ || inputs.back_buffer == nullptr || inputs.hudless == nullptr) return nullptr;
   if (IsSrgb(inputs.back_buffer->GetDesc().Format)) return nullptr;  // no UNORM render target over an sRGB-typed image
   if (!EnsureRing(inputs.back_buffer, present_number)) return nullptr;
   const uint64_t completed = fence_->GetCompletedValue();
   std::optional<uint32_t> free;
-  for (uint32_t step = 0u; step < RING && !free; ++step) {
+  if (completed == UINT64_MAX) return nullptr;
+  for (uint32_t step = 0u; step < RING; ++step) {
     const uint32_t index = (next_slot_ + step) % RING;
-    const Slot& slot = ring_->slots[index];
-    if (!slot.pending && completed >= slot.fence_value && slot.n.use_count() == 1) free = index;
+    Slot& slot = ring_->slots[index];
+    if (slot.pending || completed < slot.fence_value) continue;
+    for (size_t i = 0; i < slot.capture.size(); ++i) {
+      if (!slot.capture[i]) continue;
+      if (auto ms = slot.capture[i]->Milliseconds(slot.frequency)) {
+        capture_ms_[i] += *ms;
+        if (++capture_count_[i] == 120u) {
+          nr::Logf(nr::LogLevel::INFO, "Capture GPU {} {}x{} n=120 mean={:.4f} ms", i ? "Alpha" : "HUDless",
+                   ring_->width, ring_->height, capture_ms_[i] / 120.);
+          capture_ms_[i] = 0.;
+          capture_count_[i] = 0;
+        }
+      }
+      slot.capture[i].reset();
+    }
+    slot.snapshots.reset();
+    if (!free && slot.n.use_count() == 1) free = index;
   }
-  if (!free || completed == UINT64_MAX) return nullptr;
+  if (!free) return nullptr;
   if (!PipelineFor(DescribeFormat(ring_->format)->source_view_format)) return nullptr;
   slot_ = *free;
   next_slot_ = (slot_ + 1u) % RING;
   Slot& slot = ring_->slots[slot_];
   slot.pending = true;
+  slot.capture = inputs.capture;
+  slot.snapshots = std::move(snapshots);
   frame_ = inputs;
   begun_ = true;
   ended_ = false;
@@ -236,6 +257,18 @@ void HudComposerD3D12::RestoreFinal(ID3D12GraphicsCommandList* list) {
                  {frame_.opacity, READ_IN_PASS, frame_.opacity_state}});
 }
 
+bool HudComposerD3D12::ReadSnapshot(ID3D12GraphicsCommandList* list, ID3D12Resource* source, DXGI_FORMAT view) {
+  // A null alias pointer can still pin the pool entry through submission.
+  if (!begun_ || reading_snapshot_ || !frame_.owned_hudless || !ring_->slots[slot_].snapshots.use_count()
+      || source != frame_.hudless || source == frame_.back_buffer || source == frame_.opacity
+      || frame_.hudless_state != D3D12_RESOURCE_STATE_COPY_DEST) return false;
+  const auto desc = source->GetDesc();
+  if (desc.MipLevels != 1u || (desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) || ReadFormat(desc.Format) != view) return false;
+  Barriers(list, {{source, frame_.hudless_state, N_REST_STATE}});
+  reading_snapshot_ = true;
+  return true;
+}
+
 bool HudComposerD3D12::End(ID3D12GraphicsCommandList* list, ID3D12Resource* source_snapshot) {
   if (begun_ && ended_ && fused_) return true;  // already composed by the NR decode, safe to publish N
   if (!begun_ || ended_ || !list || !source_snapshot) return false;
@@ -248,7 +281,7 @@ bool HudComposerD3D12::End(ID3D12GraphicsCommandList* list, ID3D12Resource* sour
   if (snapshot_desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || snapshot_desc.Width != ring.width
       || snapshot_desc.Height != ring.height || snapshot_desc.DepthOrArraySize != 1u || snapshot_desc.MipLevels != 1u
       || snapshot_desc.SampleDesc.Count != 1u || snapshot_desc.SampleDesc.Quality != 0u
-      || snapshot_desc.Format != info.copy_format || (snapshot_desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) != 0u
+      || (snapshot_desc.Format != info.copy_format && !(reading_snapshot_ && source_snapshot == frame_.hudless)) || (snapshot_desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) != 0u
       || source_snapshot == n || source_snapshot == back_buffer) return false;
   const DXGI_FORMAT target_format = info.source_view_format;  // UNORM or FLOAT: never an sRGB render target
   ID3D12PipelineState* const pipeline = PipelineFor(target_format);
@@ -258,7 +291,8 @@ bool HudComposerD3D12::End(ID3D12GraphicsCommandList* list, ID3D12Resource* sour
   Timing(list, HudGpuStage::FINAL_COPY, true);
   Timing(list, HudGpuStage::COMPOSE, false);
 
-  const DXGI_FORMAT opacity_format = frame_.opacity->GetDesc().Format;
+  // A typed null SRV fills t3 for difference composition.
+  const DXGI_FORMAT opacity_format = frame_.opacity ? frame_.opacity->GetDesc().Format : DXGI_FORMAT_R8_UNORM;
   const std::pair<ID3D12Resource*, DXGI_FORMAT> reads[SHADER_RESOURCES] = {
       {ring.final_copy.Get(), info.source_view_format}, {n, ReadFormat(ring.format)}, {source_snapshot, info.source_view_format}, {frame_.opacity, ReadFormat(opacity_format)}};
   D3D12_CPU_DESCRIPTOR_HANDLE cpu = srv_heap_->GetCPUDescriptorHandleForHeapStart();
@@ -278,7 +312,7 @@ bool HudComposerD3D12::End(ID3D12GraphicsCommandList* list, ID3D12Resource* sour
   gpu.ptr += static_cast<UINT64>(slot_) * SHADER_RESOURCES * srv_size_;
 
   const bool unit = (info.source_view_format != DXGI_FORMAT_R16G16B16A16_FLOAT);
-  const uint32_t constants[ROOT_CONSTANTS] = {AlphaChannel(opacity_format, frame_.opacity_from_ui_colour), unit ? 1u : 0u};
+  const uint32_t constants[ROOT_CONSTANTS] = {frame_.opacity ? AlphaChannel(opacity_format, frame_.opacity_from_ui_colour) : 4u, unit ? 1u : 0u};
   ID3D12DescriptorHeap* heaps[] = {srv_heap_.Get()};
   list->SetDescriptorHeaps(1u, heaps);
   list->SetGraphicsRootSignature(root_signature_.Get());
@@ -300,9 +334,8 @@ bool HudComposerD3D12::End(ID3D12GraphicsCommandList* list, ID3D12Resource* sour
 }
 
 bool HudComposerD3D12::PrepareFusedDecode(ID3D12GraphicsCommandList* list, DecodePass& pass) {
-  if (!begun_ || ended_ || preparing_fused_ || !list || pass.target != ring_->slots[slot_].n->resource.Get()) return false;
-  // UNORM intermediate RTV rounding is not reproduced exactly by the fused shader.
-  if (pass.target_view_format != DXGI_FORMAT_R16G16B16A16_FLOAT) return false;
+  if (!begun_ || ended_ || preparing_fused_ || !list || !frame_.opacity || pass.target != ring_->slots[slot_].n->resource.Get()) return false;
+  if (pass.target_view_format != DXGI_FORMAT_R16G16B16A16_FLOAT && pass.target_view_format != DXGI_FORMAT_R10G10B10A2_UNORM) return false;
   const auto info = DescribeFormat(ring_->format);
   if (!info || pass.target_view_srgb || pass.target_view_format != info->source_view_format) return false;
   Timing(list, HudGpuStage::FINAL_COPY, false);
@@ -329,6 +362,10 @@ void HudComposerD3D12::CompleteFusedDecode(ID3D12GraphicsCommandList* list, bool
 void HudComposerD3D12::Close(ID3D12GraphicsCommandList* list) {
   if (!begun_) return;
   Barriers(list, {{ring_->slots[slot_].n->resource.Get(), (ended_ && !fused_ ? READ_IN_PASS : D3D12_RESOURCE_STATE_PRESENT), N_REST_STATE}});
+  if (reading_snapshot_) {
+    Barriers(list, {{frame_.hudless, N_REST_STATE, frame_.hudless_state}});
+    reading_snapshot_ = false;
+  }
   if (timing_) timing_->Finish(list, ended_);
   begun_ = false;
 }
@@ -336,9 +373,22 @@ void HudComposerD3D12::Close(ID3D12GraphicsCommandList* list) {
 void HudComposerD3D12::Submitted(ID3D12CommandQueue* queue) {
   if (!ring_ || !ring_->slots[slot_].pending || begun_) return;
   Slot& slot = ring_->slots[slot_];
+  slot.frequency = 0;
+  if (slot.capture[0] || slot.capture[1]) queue->GetTimestampFrequency(&slot.frequency);
   const bool submitted = SUCCEEDED(queue->Signal(fence_.Get(), fence_value_ + 1u));
   slot.fence_value = submitted ? ++fence_value_ : UINT64_MAX;
   slot.pending = false;
+  if (submitted && ended_) {
+    const bool difference = !frame_.opacity;
+    switches_ += last_difference_ && *last_difference_ != difference;
+    last_difference_ = difference;
+    difference_ += difference;
+    if (++composed_ == 300u) {
+      nr::Logf(nr::LogLevel::INFO, "HUD composition: {} opacity, {} same-frame difference, {} switches",
+               composed_ - difference_, difference_, switches_);
+      composed_ = difference_ = switches_ = 0;
+    }
+  }
   if (timing_) timing_->Submitted(queue, submitted ? slot.fence_value : 0u);
 }
 
@@ -360,11 +410,14 @@ void HudComposerD3D12::Retire(uint64_t present_number) {
 
 void HudComposerD3D12::Release(uint64_t present_number) {
   if (!ring_ || begun_) return;
+  last_difference_.reset();
   ring_->retired_at = present_number;
   retiring_.push_back(std::move(ring_));
 }
 
 void HudComposerD3D12::Destroy() {
+  composed_ = difference_ = switches_ = 0;
+  last_difference_.reset();
   ring_.reset();
   retiring_.clear();
   pipelines_.clear();

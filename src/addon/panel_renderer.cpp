@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <vector>
 
 #include "addon/reshade_api.hpp"
 #include "ui/overlay.hpp"
@@ -9,6 +10,34 @@
 namespace nexus::addon {
 namespace {
 namespace api = reshade::api;
+
+// An ANSI message loop can deliver each byte of an IME character as a
+// separate ReShade queue entry, even across frames. Keep Unicode intact.
+std::vector<unsigned short> DecodePanelText(std::span<const unsigned short> chars, unsigned char& lead) {
+  std::vector<unsigned short> result;
+  if (chars.empty()) return result;
+  result.reserve(chars.size() + 1);
+  const UINT page = GetACP();
+  for (const auto c : chars) {
+    if (lead) {
+      const char pair[] = {static_cast<char>(lead), static_cast<char>(c)};
+      wchar_t decoded;
+      if (c <= 0xff && MultiByteToWideChar(page, MB_ERR_INVALID_CHARS, pair, 2, &decoded, 1) == 1) {
+        result.push_back(decoded);
+        lead = 0;
+        continue;
+      }
+      result.push_back(lead);
+      lead = 0;
+    }
+    if (c >= 0x80 && c <= 0xff && IsDBCSLeadByteEx(page, static_cast<BYTE>(c))) {
+      lead = static_cast<unsigned char>(c);
+    } else {
+      result.push_back(c);
+    }
+  }
+  return result;
+}
 
 void DestroyTexture(api::device* device, uint64_t view, uint64_t resource) {
   device->destroy_resource_view({view});
@@ -103,27 +132,33 @@ bool PanelRenderer::Draw(api::effect_runtime* runtime, const ui::OverlayView& vi
   for (size_t i = 0; i < keys.size(); ++i) {
     keys[i] = ImGui::IsKeyDown(static_cast<ImGuiKey>(ImGuiKey_NamedKey_BEGIN + i));
   }
+  auto& panel = panels_[runtime];
+  if (io.AppFocusLost) panel.pending_lead = 0;
+  const auto characters = DecodePanelText(
+      {io.InputQueueCharacters.Data, static_cast<size_t>(io.InputQueueCharacters.Size)}, panel.pending_lead);
   ui::PanelInput input{
       .width = io.DisplaySize.x, .height = io.DisplaySize.y, .dt = io.DeltaTime,
       .mouse_x = io.MousePos.x, .mouse_y = io.MousePos.y, .wheel_x = io.MouseWheelH, .wheel_y = io.MouseWheel,
       .ctrl = io.KeyCtrl, .shift = io.KeyShift, .alt = io.KeyAlt, .super = io.KeySuper, .focused = !io.AppFocusLost,
-      .keys = keys, .characters = {io.InputQueueCharacters.Data, static_cast<size_t>(io.InputQueueCharacters.Size)},
+      .keys = keys, .characters = characters,
   };
   for (uint32_t button = 0; button < IM_ARRAYSIZE(input.mouse_down); ++button) {
     input.mouse_down[button] = runtime->is_mouse_button_down(button);
     input.mouse_released[button] = runtime->is_mouse_button_released(button);
   }
-  auto& panel = panels_[runtime];
   FrameSink sink(runtime, panel.textures);
   state->panel_drew = false;
   const bool edited = panel.context.DrawFrame(input, sink, runtime->get_hwnd(), view, settings, state);
-  if (!state->panel_open) panel.context.Suspend();
+  if (!state->panel_open) Suspend(runtime);
   if (state->panel_drew) io.MouseDrawCursor = true;
   return edited;
 }
 
 void PanelRenderer::Suspend(api::effect_runtime* runtime) {
-  if (const auto found = panels_.find(runtime); found != panels_.end()) found->second.context.Suspend();
+  if (const auto found = panels_.find(runtime); found != panels_.end()) {
+    found->second.pending_lead = 0;
+    found->second.context.Suspend();
+  }
 }
 
 void PanelRenderer::Release(api::effect_runtime* runtime) {

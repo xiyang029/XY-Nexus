@@ -258,7 +258,7 @@ struct StatusView {
 [[nodiscard]] std::string FormatStatusLine(const StatusView& view);
 
 // The working card's frame-generation note, including the detector source.
-[[nodiscard]] std::string FormatFrameGenerationLine(bool active, uint32_t multiplier, bool from_ngx);
+[[nodiscard]] std::string FormatFrameGenerationLine(bool active, uint32_t multiplier, bool from_ngx, bool from_streamline);
 // The frame-rate row (addon/frame_rate.hpp): real frames per second, and the rate frame generation
 // presents -- the provider's counted batch, or real x the measured multiplier (then `output_estimated`).
 // Empty while the measurement is stale or missing.

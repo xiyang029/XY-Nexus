@@ -18,6 +18,7 @@
 #include "sources/after_dlss_source.hpp"
 #include "sources/present_dlss_producer.hpp"
 #include "sources/present_motion_ring.hpp"
+#include "sources/present_change_history.hpp"
 #include "testing/identity_host.hpp"
 #include "testing/hud_gpu_timing.hpp"
 #include "testing/nr_pipeline.hpp"
@@ -125,6 +126,29 @@ void PresentDlssProducer() {
 }
 
 void PresentMotionReadFallback() {
+  using sources::MotionSource;
+  sources::PresentMotionCadence cadence;
+  for (auto frame : {1u, 2u, 3u, 4u, 5u}) cadence.Record(frame);
+  Check(!cadence.CanExtend(7), "ordinary rendering widened motion age");
+  for (auto frame : {27355u, 27358u, 27359u, 27362u, 27364u}) cadence.Record(frame);
+  Check(cadence.CanExtend(27366) && !cadence.CanExtend(27367), "2x jitter or expiration mishandled");
+  std::array<uint64_t, 4> ring{27364, 27353, 27362, 27359};
+  const auto no_wait = [](size_t) { return false; };
+  Check(sources::PickD3D12PresentMotion(ring, ring, 27366, true, no_wait, cadence.CanExtend(27366)).slot == 0u,
+        "ordered DLSS copy lost at Present 27366");
+  auto ready = ring;
+  ready[0] = 0;
+  Check(!sources::PickD3D12PresentMotion(ring, ready, 27366, true, no_wait, true).slot, "unsafe extended copy");
+  ready = ring;
+  ring[1] = 27365;
+  Check(!sources::PickD3D12PresentMotion(ring, ready, 27366, true, no_wait, true).slot, "ignored newer producer");
+  sources::PresentChangeHistory history;
+  const sources::PresentChangeMotion dlss{MotionSource::PRESENT_COPY, true, true}, gap{MotionSource::NONE, false, true};
+  Check(history.Advance(dlss, false).reset && !history.Advance(gap, false).reset && !history.Advance(dlss, false).reset,
+        "single motion gap reset history");
+  Check(!history.Advance(gap, false).reset && history.Advance(gap, false).reset && !history.Advance(gap, false).reset,
+        "persistent motion loss should reset once");
+  Check(history.Advance(dlss, false).reset && history.Advance(gap, true).reset, "explicit reset was suppressed");
   const std::array<uint64_t, 5> copies{10u, 9u, 9u, 8u, 11u};
   const std::array<uint64_t, 5> all_ready = copies;
   std::vector<size_t> checked;
@@ -936,6 +960,44 @@ void DepthRingLifetime() {
   std::cout << "PASS production depth ring: unrelated recordings, replayable writers, slot redirection and outstanding Present readers\n";
 }
 
+void FoveatedForeground() {
+  Gpu gpu;
+  constexpr UINT full = 64, side = 33;
+  const nr::foveation::Grid grid{nr::foveation::MakeAxis(full, 32, 8, .5f), {}};
+  Check(grid.active(), "missing test grid");
+  for (bool reverse : {false, true}) {
+    std::vector<float> depth(full * full, .5f), mv(full * full * 2u, 0.f);
+    const UINT near_pixel = 31u * full + 31u;
+    depth[near_pixel] = reverse ? .9f : .1f;
+    mv[near_pixel * 2u + 1u] = 2.f;
+    auto z = gpu.Texture(full, full, DXGI_FORMAT_R32_FLOAT, depth.data(), 4);
+    auto vectors = gpu.Texture(full, full, DXGI_FORMAT_R32G32_FLOAT, mv.data(), 8);
+    auto z_out = gpu.Texture(side, side, DXGI_FORMAT_R32_FLOAT);
+    auto mv_out = gpu.Texture(side, side, DXGI_FORMAT_R16G16_FLOAT);
+    constexpr nr::Rect region{0, 0, full, full};
+    constexpr nr::Size size{side, side};
+    Check(gpu.color.RecordDepth(gpu.list.Get(), 0, z.Get(), DXGI_FORMAT_R32_FLOAT, region, z_out.Get(), size,
+                                grid, reverse, reverse), "warped depth dispatch");
+    Check(gpu.color.RecordMotion(gpu.list.Get(), 1, {.source = vectors.Get(), .source_view_format = DXGI_FORMAT_R32G32_FLOAT,
+        .region = region, .target = mv_out.Get(), .image = size, .canvas = size, .scale_y = .5f, .offset_y = .5f,
+        .flip_y = reverse, .foveation = grid, .depth = z.Get(), .inverted = reverse}), "warped MV dispatch");
+    auto zr = gpu.Readback(z_out.Get()), mr = gpu.Readback(mv_out.Get());
+    gpu.Submit();
+    const auto centre = [](const auto& read) {
+      void* data = nullptr;
+      Hr(read.buffer->Map(0, nullptr, &data));
+      uint32_t bits;
+      std::memcpy(&bits, static_cast<const std::byte*>(data) + (side / 2) * (read.pitch + 4u), 4);
+      read.buffer->Unmap(0, nullptr);
+      return bits;
+    };
+    Check(centre(zr) == std::bit_cast<uint32_t>(depth[near_pixel]), "foreground depth mismatch");
+    const auto bits = centre(mr) >> 16;
+    Check(bits == (reverse ? 0xbe00u : 0x3e00u), "foreground MV scale, jitter or flip mismatch");
+  }
+  std::cout << "PASS foveated foreground depth and MV, normal/reverse Z, scaling, jitter and flip" << std::endl;
+}
+
 void DepthCopies() {
   Gpu gpu;
   constexpr UINT width = 31u, height = 29u;
@@ -1043,6 +1105,7 @@ void Pixels() {
 int main() {
   try {
     DepthRingLifetime();
+    FoveatedForeground();
     GpuReportThrottle(); EncodeFootprints(); EdgeAwarePixels(); CompactFootprints(); FoveationPercentOverflowRegression(); PresentMotionWriteSlots(); PresentDlssProducer(); PresentMotionReadFallback(); Lifetime(); ProducerProofs(); RecordingBatches(); PresentGpuTiming(); SplitGpuTiming(); ColorHistory(); Pixels(); LookHistory(); LookSceneCutGpu(); ChangeStabilizeGpu(); PerPassStrengthsGpu(); ExposureBlendRateLimitGpu(); DepthCopies(); return 0; }
   catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << '\n'; return 1; }
 }
