@@ -5,7 +5,7 @@
 #include <optional>
 #include <span>
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // DLSS's vectors are copied at the game's evaluate for the present that closes the frame. Vulkan and D3D11 use the frame's indexed slot
 // (PresentMotionSlotOf); D3D12 prefers that slot and redirects to another retired slot when needed. A slot is written only once the CPU sees its last
@@ -106,4 +106,4 @@ template<class PrepareRead>
   return {};
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

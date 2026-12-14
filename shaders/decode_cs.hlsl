@@ -1,8 +1,8 @@
 #include "decode_common.hlsli"
 
-// With UPLIFT_VK_SOURCE_STORAGE decode_common.hlsli has declared it (the in-place target).
-#if !UPLIFT_VK_SOURCE_STORAGE
-UPLIFT_IMAGE_FORMAT(UPLIFT_VK_TARGET_FORMAT) RWTexture2D<float4> target_texture : register(u0);
+// With NEXUS_VK_SOURCE_STORAGE decode_common.hlsli has declared it (the in-place target).
+#if !NEXUS_VK_SOURCE_STORAGE
+NEXUS_IMAGE_FORMAT(NEXUS_VK_TARGET_FORMAT) RWTexture2D<float4> target_texture : register(u0);
 #endif
 
 // NR's result into a region of a UAV target (DLSS's Output, pre-SR's private

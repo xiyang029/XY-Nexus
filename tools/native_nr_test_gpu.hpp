@@ -16,7 +16,7 @@
 #include "testing/ngx_parameters.hpp"
 #include "testing/check.hpp"
 
-namespace uplift::native_nr_test {
+namespace nexus::native_nr_test {
 using Microsoft::WRL::ComPtr;
 constexpr auto READ = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 constexpr auto UAV = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
@@ -115,4 +115,4 @@ struct Gpu {
   }
 };
 
-}  // namespace uplift::native_nr_test
+}  // namespace nexus::native_nr_test

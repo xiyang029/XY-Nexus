@@ -6,15 +6,15 @@
 #include <mutex>
 #include <string>
 
-namespace uplift::nr {
+namespace nexus::nr {
 namespace {
 
 void DefaultSink(LogLevel level, std::string_view message, void* /*user*/) {
   constexpr std::string_view PREFIXES[] = {
-      "[Uplift] error: ",
-      "[Uplift] warning: ",
-      "[Uplift] ",
-      "[Uplift] trace: ",
+      "[Nexus] error: ",
+      "[Nexus] warning: ",
+      "[Nexus] ",
+      "[Nexus] trace: ",
   };
   std::string line(PREFIXES[static_cast<size_t>(level)]);
   line.append(message);
@@ -61,4 +61,4 @@ void Log(LogLevel level, std::string_view message) {
   }
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

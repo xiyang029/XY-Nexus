@@ -12,7 +12,7 @@
 #include "nr/ngx.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 // How long a DLSS feature goes without an evaluate before it counts as paused. One interval for the whole add-on: a main feature the game has stopped
 // evaluating (MainHandle) and the game's DLSS paused in a context (no main evaluate) share it.
@@ -40,7 +40,7 @@ enum class FeatureKind : uint8_t {
   OTHER,
   UPSCALER,          // SuperSampling (1) or RayReconstruction (13): the After-DLSS input
   FRAME_GENERATION,  // FrameGeneration (11)
-  NEURAL_RENDERING,  // Reserved18: another NR producer, since Uplift never creates NR through the core
+  NEURAL_RENDERING,  // Reserved18: another NR producer, since Nexus never creates NR through the core
 };
 
 [[nodiscard]] FeatureKind KindOf(NVSDK_NGX_Feature feature);
@@ -65,7 +65,7 @@ class FeatureRegistry {
  public:
   void OnCreate(const NVSDK_NGX_Handle* handle, NVSDK_NGX_Feature feature, const void* device, const CreateSnapshot& snapshot,
                 NgxApi api = NgxApi::D3D12);
-  // A feature the game created before Uplift's hooks were in place, adopted at its first hooked evaluate: registered as OnCreate
+  // A feature the game created before Nexus's hooks were in place, adopted at its first hooked evaluate: registered as OnCreate
   // registers it, unless `handle` already is (a hooked create on another thread won the race, and its record is the right one). True when this call
   // registered it.
   bool TryAdopt(const NVSDK_NGX_Handle* handle, NVSDK_NGX_Feature feature, const void* device, const CreateSnapshot& snapshot, NgxApi api);
@@ -76,11 +76,11 @@ class FeatureRegistry {
   void OnRelease(const NVSDK_NGX_Handle* handle);
   // A successful evaluate of `handle` returned at `when`. A registered upscaler's record keeps it as its last activity with the gap before it, and
   // starts a new run after a gap over DLSS_IDLE_MINIMUM (MainHandle); a `when` no later than the record's changes nothing. A registered NEURAL_RENDERING feature's is
-  // kept for LastEvaluated (Uplift never registers its own NR). Any other handle, known or not, is ignored. Any game thread may call it; it takes
+  // kept for LastEvaluated (Nexus never registers its own NR). Any other handle, known or not, is ignored. Any game thread may call it; it takes
   // the exclusive lock, since it writes a record.
   void OnEvaluate(const NVSDK_NGX_Handle* handle, std::chrono::steady_clock::time_point when = std::chrono::steady_clock::now());
   // When a registered NEURAL_RENDERING feature last evaluated; nullopt when none has. A release keeps the time (the reader ages it out), and so
-  // does a core shutdown. Limit: a feature the game created before Uplift's hooks were installed is never registered, so its
+  // does a core shutdown. Limit: a feature the game created before Nexus's hooks were installed is never registered, so its
   // evaluations are not seen. Other kinds read as nullopt (an upscaler's activity is its record's).
   [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> LastEvaluated(FeatureKind kind) const;
   // The game shut NGX down for `api`: drops `api`'s features of `device` and of the unknown device (null); a null `device` drops every
@@ -94,7 +94,7 @@ class FeatureRegistry {
   // it. Fed by every create, so the Vulkan passthrough (no watching contexts) learns it too.
   [[nodiscard]] bool UpscalerCreated(const void* device) const;
   // How many DLSS-SR or Ray Reconstruction features the game has created on `device` this session (0 for none, or once the device went). A
-  // create after the game's own NGX shutdown proves it re-initialised NGX there (a DLSS setting changed), which ends Uplift's hold on the device.
+  // create after the game's own NGX shutdown proves it re-initialised NGX there (a DLSS setting changed), which ends Nexus's hold on the device.
   [[nodiscard]] uint64_t UpscalerCreates(const void* device) const;
   // The game's DLSS is live on `device`: a DLSS-SR or Ray Reconstruction feature of `api` is created and not yet released there, or on an
   // unknown device (MainHandle's rule: it may be this device's main handle). A pause (a live feature the game does not evaluate) is live; the release of the
@@ -129,4 +129,4 @@ class FeatureRegistry {
   std::optional<std::chrono::steady_clock::time_point> last_nr_evaluate_;  // the last NEURAL_RENDERING evaluate; nullopt: none yet
 };
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

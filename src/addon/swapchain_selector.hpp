@@ -2,7 +2,7 @@
 
 #include <chrono>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // NR runs on one swap chain per device, the first that presents, until
 // it has not presented for `handover` (a launcher or splash window giving way to the game's).
@@ -31,4 +31,4 @@ class SwapchainSelector {
   std::chrono::steady_clock::time_point last_present_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

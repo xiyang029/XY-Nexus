@@ -1,7 +1,7 @@
 #include "vk/present_relay_host.hpp"
 #include <algorithm>
 
-namespace uplift::vk {
+namespace nexus::vk {
 namespace {
 VkImageLayout Layout(Usage usage) {
   switch (usage) {
@@ -131,4 +131,4 @@ void PresentRelayHost::Destroy() {
   if (ring_->WaitIdle(std::chrono::seconds(2)) || failure_ == VK_ERROR_DEVICE_LOST) ring_->Destroy();
   ring_.reset();
 }
-}  // namespace uplift::vk
+}  // namespace nexus::vk

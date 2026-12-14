@@ -16,7 +16,7 @@
 #include "client/nr_link.hpp"
 #include "ipc/protocol.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
 // What a D3D9 format crosses as. An X8R8G8B8 or A2R10G10B10 image crosses through a converting StretchRect into its
 // twin (both exact both ways); the others cross as they are.
@@ -28,7 +28,7 @@ struct D3D9FormatMap {
 };
 
 // A D3D9 device's frames to and from NR through an NrLink. KMT on a 9Ex device, BLOCK
-// otherwise. The same two transports carry UPLIFT_MASK and LaunchPad's UPLIFT_MV. ReShade-free: it takes native
+// otherwise. The same two transports carry NEXUS_MASK and LaunchPad's NEXUS_MV. ReShade-free: it takes native
 // pointers and calls only StretchRect, GetRenderTargetData, UpdateSurface, LockRect/UnlockRect, CreateTexture, CreateRenderTarget,
 // CreateOffscreenPlainSurface, CreateQuery/Issue/GetData and, on ReShade's effect textures, GetLevelDesc and GetSurfaceLevel.
 // Its CPU wait is bounded by GPU_CAP: a frame whose GPU work outlasts the cap is skipped, and the frames after it
@@ -51,7 +51,7 @@ class D3D9Client {
   // `running` (the last FRAME reply said the helper's Session is not OFF) it makes the twins and, on KMT, the shared texture, and
   // the target says whether a frame block is mapped (`block_mapped`): the helper hands one out again while it is not, so a block
   // that arrived when these objects did not exist yet (a late first FRAME reply) is asked for afresh, never lost. `at_present`
-  // refuses a multisampled source: "Multisampled back buffers need the Uplift technique on Direct3D 9: NR then runs on ReShade's
+  // refuses a multisampled source: "Multisampled back buffers need the Nexus technique on Direct3D 9: NR then runs on ReShade's
   // resolved copy". The colour space is the caller's (a D3D9 swap chain reports none).
   ipc::Target Describe(IDirect3DSurface9* source, bool running, bool at_present);
   // The FRAME reply's news (the reply of a FRAME sent this present): pull and map a new block; release everything when the
@@ -59,20 +59,20 @@ class D3D9Client {
   void Apply(const ipc::Reply& reply, NrLink& link);
   // At the trigger point: out, RUN, back. True when NR's result reached `source`. `source` is the back buffer at PRESENT, or the
   // event's own render-target surface (bit 0 masked) at the marker and after the effects. `motion` is this
-  // frame's UPLIFT_MV texture (G16R16F; the texture variable's binding, which on D3D9 IS the IDirect3DTexture9, bit 0 masked) at the
-  // Uplift technique while LaunchPad feeds it, null elsewhere. Its level 0 goes out beside the colour (KMT: StretchRect into a shared
+  // frame's NEXUS_MV texture (G16R16F; the texture variable's binding, which on D3D9 IS the IDirect3DTexture9, bit 0 masked) at the
+  // Nexus technique while LaunchPad feeds it, null elsewhere. Its level 0 goes out beside the colour (KMT: StretchRect into a shared
   // twin; BLOCK: GetRenderTargetData into a SYSTEMMEM surface, both before the one event query) and the RUN carries `motion`. A frame
   // without one releases the motion, which the helper retires with that RUN.
   bool Run(IDirect3DSurface9* source, IDirect3DTexture9* motion, addon::TriggerPoint point, NrLink& link);
   // The last Run put a RUN on the wire (the helper has seen its point); false when it skipped or failed before sending.
   [[nodiscard]] bool LastRunSent() const { return run_sent_; }
-  // At the end of the effects: UPLIFT_MASK toward the next RUN. `mask` is the texture variable's binding: on D3D9 a
+  // At the end of the effects: NEXUS_MASK toward the next RUN. `mask` is the texture variable's binding: on D3D9 a
   // shader-resource view IS the IDirect3DTexture9 (bit 0 masked), not a surface; its level 0 is the source. KMT:
   // StretchRect into a shared twin (an X8R8G8B8 mask becomes A8R8G8B8); BLOCK: GetRenderTargetData into a SYSTEMMEM surface, collected by
   // the next Run once its own event query has passed. While a request has no reply nothing is touched: the helper may still
   // read the shared twin or the mask block. An unsupported format releases the previous mask.
   void CopyMask(IDirect3DTexture9* mask, NrLink& link);
-  void ReleaseMask();  // no enabled effect writes UPLIFT_MASK: the twin, the SYSTEMMEM surface and the mapping go
+  void ReleaseMask();  // no enabled effect writes NEXUS_MASK: the twin, the SYSTEMMEM surface and the mapping go
   // Every object this client made, on both sides of the device: the DEFAULT-pool twins, plain surface, shared texture and query
   // (a live one makes IDirect3DDevice9::Reset fail with D3DERR_INVALIDCALL), the SYSTEMMEM surface and the block's view. Called at
   // destroy_command_queue (ReShade raises it before every Reset and ResetEx), destroy_device, when the helper is gone.
@@ -80,7 +80,7 @@ class D3D9Client {
   void ReleaseAll();
   // VRAM only: the twins, the plain surface, the KMT texture, and the KMT twins of the mask and the motion
   [[nodiscard]] uint64_t SharedBytes() const { return vram_bytes_ + mask_.vram_bytes + motion_.vram_bytes; }
-  [[nodiscard]] std::string Line() const;  // "Direct3D 9 (32-bit or 64-bit): NR runs in Uplift's 64-bit helper (...)"
+  [[nodiscard]] std::string Line() const;  // "Direct3D 9 (32-bit or 64-bit): NR runs in Nexus's 64-bit helper (...)"
 
  private:
   D3D9Client() = default;
@@ -159,4 +159,4 @@ class D3D9Client {
   std::optional<Failure> motion_failure_;
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

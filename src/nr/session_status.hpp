@@ -12,7 +12,7 @@
 
 #include "nr/types.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 enum class SessionState : uint8_t {
   OFF,
@@ -75,4 +75,4 @@ struct SessionStatus {
   return "OFF";
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

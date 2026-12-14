@@ -9,7 +9,7 @@
 #include "nr/log.hpp"
 #include "text/hudless_messages.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 // Format families the composer reads in stored values (design §3, condition 6). A HUD-less image matches the
@@ -131,4 +131,4 @@ bool HudSettle::Admit(HudReason reason) noexcept {
   return usable_ >= HUD_SETTLE_PRESENTS;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

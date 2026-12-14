@@ -26,16 +26,16 @@ cbuffer MotionConstants : register(b0) {
 };
 
 Texture2D<float4> motion_source : register(t1);
-UPLIFT_IMAGE_FORMAT("rg16f") RWTexture2D<float2> motion_target : register(u1);
+NEXUS_IMAGE_FORMAT("rg16f") RWTexture2D<float2> motion_target : register(u1);
 
 // 1.0.1 (the Launchpad investigation): the longest vector NR is given, in canvases per axis. A vector more than twice the canvas long points off
 // the frame however long it is, so clamping it there keeps its direction (history off-screen) while NR, the stabiliser and the look never see
 // thousands of canvases (65504 px, RG16F's largest finite value, from an optical flow on a cut). Every source copied here gets it: the game's DLSS
-// vectors (the Present copy, the pre-SR canvas) and Launchpad's UPLIFT_MV.
+// vectors (the Present copy, the pre-SR canvas) and Launchpad's NEXUS_MV.
 static const float MOTION_LIMIT_CANVASES = 2.f;
 
-// The game's motion vectors copied into an Uplift texture in destination pixels, resampled to the
-// work image, with padded texels mirrored and their reflected components negated. Uplift binds the
+// The game's motion vectors copied into a Nexus texture in destination pixels, resampled to the
+// work image, with padded texels mirrored and their reflected components negated. Nexus binds the
 // result with its full size as the subrect and a scale of (1, 1). A non-finite vector (Inf, NaN)
 // becomes no motion; a finite one is clamped to MOTION_LIMIT_CANVASES.
 [numthreads(8, 8, 1)]

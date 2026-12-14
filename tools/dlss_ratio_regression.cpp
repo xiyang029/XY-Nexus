@@ -9,10 +9,10 @@
 #include <string>
 
 namespace {
-using namespace uplift;
+using namespace nexus;
 using Callback = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter*);
 
-using uplift::testing::Check;
+using nexus::testing::Check;
 
 using Parameters = testing::NgxParameters<>;
 

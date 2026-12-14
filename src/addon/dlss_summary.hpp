@@ -9,9 +9,9 @@
 #include "nr/ngx.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
-// The first game DLSS evaluate a process shows Uplift, written once at INFO so a remote tester's ReShade.log says what the game or mod
+// The first game DLSS evaluate a process shows Nexus, written once at INFO so a remote tester's ReShade.log says what the game or mod
 // does. Plain data: FormatDlssSummary is pure.
 struct DlssSummary {
   std::string_view api;     // "Direct3D 11", "Direct3D 12", "Vulkan"
@@ -43,4 +43,4 @@ struct DlssSummary {
 // game's, valid for the hooked call alone (on Vulkan, the copies the frame points at): call it from that call. Takes no lock and keeps no resource.
 [[nodiscard]] DlssSummary SummarizeEvaluate(ngx_hooks::NgxApi api, const ngx_hooks::DlssFrame& frame, std::string_view device);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

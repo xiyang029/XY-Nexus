@@ -9,7 +9,7 @@
 #include "nr/host.hpp"
 #include "nr/snippet.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 class RealHost final : public Host {
  public:
@@ -40,4 +40,4 @@ class RealHost final : public Host {
   bool query_memory_failed_logged_ = false;  // log a failed QueryVideoMemoryInfo once, not every frame
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

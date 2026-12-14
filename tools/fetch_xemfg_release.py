@@ -24,7 +24,7 @@ def sha256(data):
 
 
 def download(url):
-    request = urllib.request.Request(url, headers={'User-Agent': 'GITC-Uplift-XeMFG-inputs'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'XY-Nexus-XeMFG-inputs'})
     with urllib.request.urlopen(request, timeout=90) as response:
         data = response.read(128*1024*1024 + 1)
     if len(data) > 128*1024*1024:

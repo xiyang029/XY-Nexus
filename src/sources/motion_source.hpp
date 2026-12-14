@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // The motion vectors a recording bound, for the overlay's "Motion vectors" line.
 // NrPipeline reports this mechanically, from what it was given or what it found for Present; it cannot
@@ -13,7 +13,7 @@ enum class MotionSource : uint8_t {
   NONE,          // the all-zero texture
   DIRECT,        // the game's own DLSS motion vectors, bound in place (After DLSS, Before upscaling)
   PRESENT_COPY,  // the copy, made at a DLSS evaluate for this present (Source = Present)
-  LAUNCHPAD,     // UPLIFT_MV from Uplift.fx, bound on the Present path
+  LAUNCHPAD,     // NEXUS_MV from Nexus.fx, bound on the Present path
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

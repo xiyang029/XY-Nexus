@@ -51,12 +51,12 @@ cbuffer FacesConstants : register(b0) {
   float fill_tolerance; // the chromaticity distance at which the fill's similarity reaches 0 (Colour tolerance)
 };
 
-static const uint FACES_MODE_LEVEL = UPLIFT_FACES_MODE_LEVEL;
-static const uint FACES_MODE_FIRST = UPLIFT_FACES_MODE_FIRST;    // pass 1: L1 rewritten with its result, F1 with the mask
-static const uint FACES_MODE_SHOW = UPLIFT_FACES_MODE_SHOW;     // Show the face mask: the mask tinted into the result
-static const uint FACES_MODE_DESPIKE = UPLIFT_FACES_MODE_DESPIKE;  // `changed` - `reference`, clamped to its ring's range, into the detail image
-static const uint FLAG_FIRST = UPLIFT_FACES_FLAG_FIRST;          // LEVEL: pass 1 (the weights from |D|), else a later pass (the weights are pass 1's mask)
-static const uint FLAG_FILL = UPLIFT_FACES_FLAG_FILL;           // LEVEL of pass 1 also writes the fill pyramid; FIRST fills the mask from it
+static const uint FACES_MODE_LEVEL = NEXUS_FACES_MODE_LEVEL;
+static const uint FACES_MODE_FIRST = NEXUS_FACES_MODE_FIRST;    // pass 1: L1 rewritten with its result, F1 with the mask
+static const uint FACES_MODE_SHOW = NEXUS_FACES_MODE_SHOW;     // Show the face mask: the mask tinted into the result
+static const uint FACES_MODE_DESPIKE = NEXUS_FACES_MODE_DESPIKE;  // `changed` - `reference`, clamped to its ring's range, into the detail image
+static const uint FLAG_FIRST = NEXUS_FACES_FLAG_FIRST;          // LEVEL: pass 1 (the weights from |D|), else a later pass (the weights are pass 1's mask)
+static const uint FLAG_FILL = NEXUS_FACES_FLAG_FILL;           // LEVEL of pass 1 also writes the fill pyramid; FIRST fills the mask from it
 
 static const float3 LUMA_WEIGHTS = float3(0.2126f, 0.7152f, 0.0722f);
 static const float WEIGHT_FLOOR = 1.f / 1024.f;  // the normalised low-pass needs this much weight around a pixel; below it LP is 0 (and so is M)
@@ -79,13 +79,13 @@ Texture2D<float4> reference_texture : register(t1);  // LEVEL 1, DESPIKE: `refer
 Texture2D<float4> extra_texture : register(t2);      // LEVEL 1 of a later pass: the mask; LATER: `reference`
 Texture2D<float4> detail_texture : register(t3);     // FIRST, LATER with a speck radius: the despiked difference
 Texture2D<float4> fill_texture : register(t4);       // FIRST with FLAG_FILL: the fill pyramid
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> target_texture : register(u0);  // LEVEL: the atlas; FIRST, LATER: `changed`; SHOW: the result;
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> target_texture : register(u0);  // LEVEL: the atlas; FIRST, LATER: `changed`; SHOW: the result;
                                                                                     // DESPIKE: the detail image
 // Vulkan: the set's third storage binding, so the second (the colour pipeline's RG16F placeholder) is never declared here.
 #if defined(__spirv__)
 [[vk::binding(18, 0)]]
 #endif
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> second_target : register(u1);  // FIRST: F1 in, the mask out; LEVEL with FLAG_FILL: the fill pyramid
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> second_target : register(u1);  // FIRST: F1 in, the mask out; LEVEL with FLAG_FILL: the fill pyramid
 
 groupshared float4 speck_tile[SPECK_TILE * SPECK_TILE];  // DESPIKE: (D, 1) of the tile's pixels; 0 outside the canvas or where not finite
 

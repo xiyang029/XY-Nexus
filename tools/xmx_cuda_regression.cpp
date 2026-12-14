@@ -13,7 +13,7 @@ namespace xefg_cuda::regression {
 using native::kUnwrappedObject;
 using native::kBaseInterface;
 
-using uplift::testing::Check;
+using nexus::testing::Check;
 
 struct FakeList {
     void** table{};
@@ -363,7 +363,7 @@ void Run() {
 // real NVAPI descriptors and submits the shipped INT8 MMA kernel. A scalar convolution checks
 // every output byte, including zero-padded edges and independent per-channel bias.
 void DriverSmoke(const char* fatbinPath) {
-    using namespace uplift::native_nr_test;
+    using namespace nexus::native_nr_test;
     Gpu gpu(true);
     ComPtr<ID3D12Device> nativeDevice;
     Check(native::Unwrap(gpu.device.Get(), nativeDevice) && nativeDevice.Get() == gpu.device.Get(),
@@ -444,7 +444,7 @@ void DriverSmoke(const char* fatbinPath) {
 int main(int argc, char** argv) {
     try {
         if (argc == 3 && std::string_view(argv[1]) == "--driver") xefg_cuda::regression::DriverSmoke(argv[2]);
-        else { xefg_cuda::regression::Check(argc == 1, "usage: uplift_xmx_cuda_regression [--driver fatbin]"); xefg_cuda::regression::Run(); }
+        else { xefg_cuda::regression::Check(argc == 1, "usage: nexus_xmx_cuda_regression [--driver fatbin]"); xefg_cuda::regression::Run(); }
         return 0;
     }
     catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << std::endl; return 1; }

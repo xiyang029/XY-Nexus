@@ -90,11 +90,11 @@ src/smooth_motion/runtime.cpp 使用三种 API 的 fence hook 和公共呈现循
 
 在仓库根目录初始化 VS x64 环境后构建并运行回归测试。使用 `--baseline` 时关闭对应测试程序的驱动 Smooth Motion，其他测试需先在驱动配置中开启，再启动程序。
 
-    cmake --build --preset release --target uplift_addon uplift_smooth_motion_dx12 uplift_smooth_motion_dx11 uplift_smooth_motion_runtime_regression
-    build/release/uplift_smooth_motion_runtime_regression.exe
-    build/release/uplift_smooth_motion_dx12.exe --uncapped --1440p --pipeline=3 --cpu=2000 --work=700000 --baseline
-    build/release/uplift_smooth_motion_dx12.exe --uncapped --1440p --pipeline=3 --cpu=2000 --work=700000
-    build/release/uplift_smooth_motion_dx12.exe --readback --pipeline=3
+    cmake --build --preset release --target nexus_addon nexus_smooth_motion_dx12 nexus_smooth_motion_dx11 nexus_smooth_motion_runtime_regression
+    build/release/nexus_smooth_motion_runtime_regression.exe
+    build/release/nexus_smooth_motion_dx12.exe --uncapped --1440p --pipeline=3 --cpu=2000 --work=700000 --baseline
+    build/release/nexus_smooth_motion_dx12.exe --uncapped --1440p --pipeline=3 --cpu=2000 --work=700000
+    build/release/nexus_smooth_motion_dx12.exe --readback --pipeline=3
 
 旧版本对照使用 build/make_sm_before.py 仅移除本次新增的同步 hook，其他适配器逻辑保持一致；build/build_sm_before.cmd 单独链接为 build/sm_probe_before.exe。
 

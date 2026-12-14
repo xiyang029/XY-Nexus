@@ -8,10 +8,10 @@
 
 #include "vk/device_hook.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // The system loader's instance-level exports. vulkan-1.dll is only ever looked up with GetModuleHandleW, never loaded:
-// Uplift acts only where the game loaded Vulkan itself. The exports are cached for good, which is sound because DeviceHook::Install pins the
+// Nexus acts only where the game loaded Vulkan itself. The exports are cached for good, which is sound because DeviceHook::Install pins the
 // module before anything else uses it (DXVK would otherwise free it with its last instance).
 struct Loader {
   HMODULE module = nullptr;
@@ -72,4 +72,4 @@ struct Device {
   [[nodiscard]] static std::optional<Device> Open(VkDevice device);
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

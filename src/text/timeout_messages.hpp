@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace uplift::text {
+namespace nexus::text {
 
 // A capped wait ran out this many times in a row: the operation, the cap in seconds, then the count.
 inline constexpr char CONSECUTIVE_TIMEOUTS_LINE[] = "{} did not finish within {} s, {} times in a row";
@@ -36,4 +36,4 @@ inline constexpr std::array<std::string_view, 4u> COUNT_WORDS = {"zero", "one", 
   return std::format(PRESENT_QUEUE_STOPPED_LINE, CapSeconds(cap), CountInWords(count));
 }
 
-}  // namespace uplift::text
+}  // namespace nexus::text

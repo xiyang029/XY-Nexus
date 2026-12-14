@@ -10,9 +10,9 @@
 #include "bridge/d3d11_bridge.hpp"
 #include "ngx_hooks/dlss_capture.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
-// One bridged recording on the private list -- a fresh UPLIFT_MASK into NR's own copy, then DeviceContext::Run
+// One bridged recording on the private list -- a fresh NEXUS_MASK into NR's own copy, then DeviceContext::Run
 // on `targets.color` (COMMON in and out). True when NR wrote targets.color. The 64-bit bridges and the helper share it.
 bool RecordNr(addon::DeviceContext& context, addon::TriggerPoint point, ID3D12GraphicsCommandList* list,
               const BridgeTargets& targets);
@@ -30,4 +30,4 @@ DlssHandoff RunDlssStage(D3D11Bridge& bridge, addon::DeviceContext& context, add
 // when the recording was submitted and its own result stands (it wrote, or it said why it did not apply NR). `nr_applied`: the recording's own result.
 [[nodiscard]] nr::SkipReason HandoffSkipReason(const DlssHandoff& handoff, bool nr_applied);
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

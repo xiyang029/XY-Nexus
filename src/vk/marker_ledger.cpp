@@ -1,6 +1,6 @@
 #include "vk/marker_ledger.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 MarkerLedger::Reservation MarkerLedger::Reserve(bool ngx) {
   if (proven_) return {};
@@ -48,4 +48,4 @@ bool MarkerLedger::Destroyed(const void* device) {
   return false;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

@@ -12,9 +12,9 @@
 
 #include "vk/nr_functions.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
-// Native NR at Present records into command buffers of Uplift's own, never into ReShade's immediate command list (NGX's
+// Native NR at Present records into command buffers of Nexus's own, never into ReShade's immediate command list (NGX's
 // commands there reached every add-on's command-list events on a list no add-on had seen created, and crashed No Man's Sky in another add-on). A ring
 // of SLOTS primary buffers, each in its own pool, allocated through the game's chain from the family of ReShade's effect queue
 // (DeviceRecord::graphics_family), so ReShade and every add-on see them as ordinary command lists. Each slot has a fence its submission signals; a slot
@@ -75,4 +75,4 @@ class CommandRing {
   bool begun_ = false;
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

@@ -23,7 +23,7 @@
 #include "gl/interop.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 // The game API's name in the OpenGL bridge's texts ("The OpenGL bridge stopped: ...").
 inline constexpr std::string_view GL_BRIDGE_LABEL = "OpenGL";
@@ -34,7 +34,7 @@ inline constexpr std::string_view GL_BRIDGE_LABEL = "OpenGL";
 //   RunBridgedFrame's ordering. CPU-ordered (a driver without it, or one that refused the import): the copy in, a capped GLsync
 //   wait, NR, a capped CPU wait, the copy out; no cross-API fence is shared and no cross-API GPU wait is queued.
 // - Every GL call goes through the GameHost (ReShade's API in the add-on) or the src/gl/ Interop, always with the runtime's context current (GameHost::Valid()).
-//   Uplift makes no wgl* call and no GL call at destroy_device.
+//   Nexus makes no wgl* call and no GL call at destroy_device.
 //   Every CPU wait is capped; a timeout skips that frame, and MAX_CONSECUTIVE_TIMEOUTS in a row stop the bridge.
 // - The frame is FB0 at the present event and ReShade's intermediate (the event's rtv resource) at the technique and after the effects.
 // - Not thread-safe: the add-on's lock.
@@ -67,9 +67,9 @@ class GlBridge final : public PrivateDeviceBridge {
   // One bridged recording. True when NR's result reached `frame`. `frame`: FB0 at PRESENT, the event's rtv resource at the technique and after the effects.
   // Nothing runs after the latch, while the ring is busy (which includes a CPU-ordered recording of an earlier frame still in flight after its 2 s wait ran out:
   // both count in BusySkips), without a shared copy, for a frame of another size than the shared copy, or without a valid host. `motion`: this frame's
-  // UPLIFT_MV (RG16F; handle 0: none).
+  // NEXUS_MV (RG16F; handle 0: none).
   bool Run(gl::GameHost& host, const gl::ImageInfo& frame, const gl::ImageInfo& motion, const Recorder& record);
-  // At the end of the effects: UPLIFT_MASK into the shared mask, for the next Run's targets.mask.
+  // At the end of the effects: NEXUS_MASK into the shared mask, for the next Run's targets.mask.
   void CopyMask(gl::GameHost& host, const gl::ImageInfo& mask);
   void ReleaseMask(gl::GameHost& host);  // deletes only while host.Valid(): otherwise the names wait for the next valid frame
   // Deletes the two imported GL semaphores now (GL calls: the runtime's context must be current). For a bridge dropped before it ever ran, a failed
@@ -143,7 +143,7 @@ class GlBridge final : public PrivateDeviceBridge {
   Shared color_;
   Shared mask_;
   Shared motion_;
-  MotionShareKeep motion_keep_;  // the run of recordings without UPLIFT_MV while motion_ is held
+  MotionShareKeep motion_keep_;  // the run of recordings without NEXUS_MV while motion_ is held
   bool mask_fresh_ = false;  // CopyMask wrote mask_ since the last recording
   std::optional<ShareFailure> color_failure_;
   std::optional<ShareFailure> mask_failure_;
@@ -160,4 +160,4 @@ class GlBridge final : public PrivateDeviceBridge {
   std::string latch_;                // set once: the bridge stopped for the session
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

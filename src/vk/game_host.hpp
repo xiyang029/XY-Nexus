@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // ReShade's api::resource_usage values (the pinned reshade_api_resource.hpp), so the ReShade-free Vulkan side can name the states its barriers
 // move between. The add-on static_asserts them (reshade_vk_host.cpp); the smokes map them the way ReShade's Vulkan backend does
@@ -47,4 +47,4 @@ class GameHost {
   virtual void DestroyImage(VkImage image) = 0;                   // safe inside destroy_device: only the device is needed
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

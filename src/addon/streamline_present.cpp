@@ -28,7 +28,7 @@
 #include "ngx_hooks/minhook_once.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon::streamline {
+namespace nexus::addon::streamline {
 namespace {
 
 
@@ -65,11 +65,11 @@ constexpr char PROVIDER_TABLE_FULL_LINE[] = "Before FG: no free hook for {} at {
 constexpr wchar_t SYSTEM_DXGI_FILE[] = L"\\dxgi.dll";
 constexpr char FACTORY1_EXPORT[] = "CreateDXGIFactory1";
 // The DiagnosticBeforeFG trace names each probe as the factory's source.
-constexpr char RAW_PROBE_SOURCE[] = "Uplift probe";
-constexpr char UPGRADED_PROBE_SOURCE[] = "Uplift upgraded probe";
+constexpr char RAW_PROBE_SOURCE[] = "Nexus probe";
+constexpr char UPGRADED_PROBE_SOURCE[] = "Nexus upgraded probe";
 // The probe's slUpgradeInterface: its result, then the raw factory and the object that came back.
 constexpr char PROBE_UPGRADE_LINE[] = "Before FG DX12: probe slUpgradeInterface result={} raw={} upgraded={}";
-// No hooked Streamline v2 slUpgradeInterface: a v1 host, or an entry Uplift could not hook.
+// No hooked Streamline v2 slUpgradeInterface: a v1 host, or an entry Nexus could not hook.
 constexpr char PROBE_NO_UPGRADE_LINE[] = "Before FG DX12: probe skipped slUpgradeInterface (no hooked Streamline v2 entry)";
 // Streamline's proxies found by type: no probe upgrade is needed, so no third party's slUpgradeInterface hook sees one.
 constexpr char PROBE_UPGRADE_NOT_NEEDED_LINE[] = "Before FG DX12: probe slUpgradeInterface not needed: Streamline's proxy classes were found by type";
@@ -101,7 +101,7 @@ constexpr char PROXY_CLASS_MISSING_LINE[] = "Before FG: Streamline's {} class no
 // "dxgi.dll" by name, so where it hooks the factory class (no eUseDXGIFactoryProxy) the class it hooks is that module's
 // wrapper class, which no system factory shows (The Last of Us Part II, 17 Nov 2026). Compared case-insensitively.
 constexpr wchar_t DXGI_FILE_NAME[] = L"dxgi.dll";
-constexpr char NON_SYSTEM_PROBE_SOURCE[] = "Uplift probe through a non-system dxgi.dll";
+constexpr char NON_SYSTEM_PROBE_SOURCE[] = "Nexus probe through a non-system dxgi.dll";
 // The module's path, the factory call's HRESULT, and whose code answers the factory's QueryInterface.
 constexpr char NON_SYSTEM_PROBE_LINE[] = "Before FG DX12: non-system dxgi.dll probe {} result={:#x} factory class={}";
 constexpr char WRAPPER_CLASS[] = "the module's own";  // the module wraps factories: Streamline's class hooks land here
@@ -119,9 +119,9 @@ constexpr char NON_SYSTEM_NO_EXPORT_LINE[] = "Before FG DX12: non-system dxgi.dl
 // The system probe did not run: the system dxgi.dll (null when not loaded) has no CreateDXGIFactory1 of its own, or its call failed.
 constexpr char SYSTEM_PROBE_SKIPPED_LINE[] = "Before FG DX12: no system probe: system dxgi.dll={} has no CreateDXGIFactory1 of its own";
 constexpr char SYSTEM_PROBE_FAILED_LINE[] = "Before FG DX12: no system probe: CreateDXGIFactory1 failed hr={:#x}";
-// A non-system dxgi.dll's export reached Streamline's factory export during Uplift's probe: the export's name.
+// A non-system dxgi.dll's export reached Streamline's factory export during Nexus's probe: the export's name.
 constexpr char WRAPPER_CHAIN_REFUSED_LINE[] =
-    "Before FG: a non-system dxgi.dll's CreateDXGIFactory1 called Streamline's {} during Uplift's probe; refused, nothing was hooked (issue 18)";
+    "Before FG: a non-system dxgi.dll's CreateDXGIFactory1 called Streamline's {} during Nexus's probe; refused, nothing was hooked (issue 18)";
 constexpr HRESULT PROBE_REFUSED = DXGI_ERROR_UNSUPPORTED;
 
 // A pure forwarder: sl.interposer's one-line proxy method that loads the wrapped object (at +10h in Streamline 2, +8 in
@@ -132,7 +132,7 @@ constexpr HRESULT PROBE_REFUSED = DXGI_ERROR_UNSUPPORTED;
 // The second is the proxy factory's CreateSwapChainForComposition in every Streamline 2 interposer; the third is the device
 // proxy's. The linker folds identical forwarders, so one function can serve that slot for several proxy classes: a command
 // list's SetGraphicsRootConstantBufferView is the swapchain's slot 38 (GitHub PR 21). Such a method changes nothing at that
-// level, so Uplift never hooks one.
+// level, so Nexus never hooks one.
 constexpr std::array<uint8_t, 3> LOAD_WRAPPED = {0x48u, 0x8Bu, 0x49u};  // mov rcx,[rcx+disp8]; the offset byte follows
 constexpr std::array<uint8_t, 3> LOAD_VTABLE_RAX = {0x48u, 0x8Bu, 0x01u};  // mov rax,[rcx]
 constexpr std::array<uint8_t, 3> LOAD_VTABLE_R10 = {0x4Cu, 0x8Bu, 0x11u};  // mov r10,[rcx]
@@ -186,10 +186,10 @@ constexpr char OPTIONS_RELEASE_FAILED_LINE[] =
 // entry is abandoned untouched. While it stays, a plug-in reloaded at that address cannot be hooked again.
 constexpr char OPTIONS_PLUGIN_GONE_LINE[] =
     "Before FG: the DLSS-G plug-in holding the slDLSSGSetOptions hook at {} was unloaded before slShutdown; the hook is left untouched";
-// Streamline's DLSS-G feature (sl::kFeatureDLSS_G) and the function Uplift reads its mode from.
+// Streamline's DLSS-G feature (sl::kFeatureDLSS_G) and the function Nexus reads its mode from.
 constexpr char SET_OPTIONS_NAME[] = "slDLSSGSetOptions";
 // A game keeps slDLSSGSetOptions from one slGetFeatureFunction call (Streamline's SL_FEATURE_FUN_IMPORT_STATIC helper), so
-// after slShutdown Uplift asks for it again itself (see RequeryOptions): what it was after, Streamline's result, the
+// after slShutdown Nexus asks for it again itself (see RequeryOptions): what it was after, Streamline's result, the
 // function and whether it is hooked now.
 constexpr char GET_FEATURE_EXPORT[] = "slGetFeatureFunction";
 constexpr char UPGRADE_EXPORT[] = "slUpgradeInterface";
@@ -731,7 +731,7 @@ sl::Result OnUpgrade(void** object) {
   return result;
 }
 
-// Set while Uplift's probe calls a non-system dxgi.dll's export. That export must not reach Streamline's factory export,
+// Set while Nexus's probe calls a non-system dxgi.dll's export. That export must not reach Streamline's factory export,
 // which would hook a factory class for the whole process (issue 18): such a call is refused, not passed on.
 thread_local bool inside_wrapper_probe;
 // Sets the flag for one call and clears it on every way out: left set by an export that unwinds, it would refuse every
@@ -988,8 +988,8 @@ sl::Result OnShutdown() {
 }
 
 // slDLSSGSetOptions lives in the DLSS-G plug-in, so unlike an interposer export it is never pinned, and it is hooked only
-// once Uplift's slShutdown hook is in place to take the hook out first. The interposer that served the function is already
-// pinned by Uplift's slGetFeatureFunction hook. A hook slShutdown released is removed before the next one is created: the
+// once Nexus's slShutdown hook is in place to take the hook out first. The interposer that served the function is already
+// pinned by Nexus's slGetFeatureFunction hook. A hook slShutdown released is removed before the next one is created: the
 // reloaded plug-in often comes back at the same address.
 bool AttachSetOptions(void* address) {
   if (!address || !ProviderOwned(address, GetModuleHandleW(DLSSG_PLUGIN_FILE))) return false;
@@ -1027,11 +1027,11 @@ sl::Result OnGetFeature(sl::Feature feature, const char* name, void*& output) {
   return result;
 }
 
-// After a slShutdown released the slDLSSGSetOptions hook, Uplift asks for the function again at points every restarted host
+// After a slShutdown released the slDLSSGSetOptions hook, Nexus asks for the function again at points every restarted host
 // passes on its own thread, with no new hook: a successful slUpgradeInterface, and the outermost swapchain creation once it
-// has returned, DXGI or Vulkan. A restart is followed by a new swapchain. Outermost only, so Uplift never calls Streamline
+// has returned, DXGI or Vulkan. A restart is followed by a new swapchain. Outermost only, so Nexus never calls Streamline
 // from inside Streamline's own creation. It calls the export as the game does, through whatever hooks are on it now, never
-// Uplift's saved trampoline: a third party hooked before Uplift may have been unloaded since (RenoDX, reloaded with ReShade's
+// Nexus's saved trampoline: a third party hooked before Nexus may have been unloaded since (RenoDX, reloaded with ReShade's
 // add-ons). Before slInit the query fails and the flag stays set for the next one. Once Streamline has answered, the flag
 // is cleared even when the answer cannot be hooked (another module's function, a plug-in back at an abandoned address, or a
 // failed install): asking again would get the same answer at every later upgrade and creation of that instance. The next
@@ -1049,7 +1049,7 @@ void RequeryOptions(const char* after) {
   if (!query) return;
   void* function = nullptr;
   const auto result = query(sl::kFeatureDLSS_G, SET_OPTIONS_NAME, function);
-  // Through Uplift's own slGetFeatureFunction hook the function is attached already; AttachSetOptions then only confirms it.
+  // Through Nexus's own slGetFeatureFunction hook the function is attached already; AttachSetOptions then only confirms it.
   const bool hooked = result == sl::Result::eOk && AttachSetOptions(function);
   if (result == sl::Result::eOk && !hooked) {
     const std::lock_guard guard(install_mutex);
@@ -1343,7 +1343,7 @@ void LogProxyClass(const char* name, HMODULE module, void** vtable, const std::s
 
 // Streamline's proxy factory and proxy swapchain, found by type in the interposer's image: their creation, Present and
 // resize methods are attached before the game makes a chain through them, however it reached them (an upgrade before
-// Uplift started, a third party's wrapper around the proxy). Attach's rules apply unchanged: only interposer code, never a
+// Nexus started, a third party's wrapper around the proxy). Attach's rules apply unchanged: only interposer code, never a
 // pure forwarder, first free entry. True when either class was found.
 bool BindProxyClasses(HMODULE module) {
   void** const factory_table = VtableByType(module, std::string_view(FACTORY_TYPE_NAME, sizeof(FACTORY_TYPE_NAME)));
@@ -1381,7 +1381,7 @@ void BindSystemProbes(HMODULE system) {
     return;
   }
   BindFactory(raw.Get(), RAW_PROBE_SOURCE);
-  // The fallback for an interposer whose proxy classes were not found by type: a host that upgraded its factory before Uplift
+  // The fallback for an interposer whose proxy classes were not found by type: a host that upgraded its factory before Nexus
   // started does not call slUpgradeInterface again, and every Streamline proxy factory shares one proxy's methods. A third
   // party that hooks slUpgradeInterface sees this upgrade and may wrap its result (MFG Unlocker), which is why it is only a
   // fallback. The proxy holds its own reference to raw and releases it with its last Release; an unchanged pointer means no
@@ -1558,4 +1558,4 @@ bool StreamlineLoaded() { return interposer.load(std::memory_order_acquire) != n
 FgMode Mode() { return EffectiveMode(mode.load(std::memory_order_acquire), slfg::PanelFgOffActive()); }
 std::string_view ModeName(FgMode value) { return FG_MODE_NAMES[static_cast<size_t>(value)]; }
 
-}  // namespace uplift::addon::streamline
+}  // namespace nexus::addon::streamline

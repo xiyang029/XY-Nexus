@@ -11,7 +11,7 @@
 #include "nr/snippet.hpp"
 #include "vk/nr_functions.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // The Session's Host on the game's Vulkan device. The snippet is bound with VULKAN_Init_Ext2 on the GAME's device; the
 // budget reads the DXGI adapter with the device's LUID (VidMm counts every API's allocations, so the process's local usage is what the game
@@ -33,7 +33,7 @@ class VkHost final : public Host {
   MemoryInfo QueryMemory() override;                        // the adapter's LOCAL segment, logged once on failure
   std::optional<uint64_t> QueryRuntimeBytes() override;
   std::chrono::steady_clock::time_point Now() override { return std::chrono::steady_clock::now(); }
-  // Every Uplift image stays in GENERAL: one global memory barrier, ALL_COMMANDS to ALL_COMMANDS, whatever the D3D12 states say.
+  // Every Nexus image stays in GENERAL: one global memory barrier, ALL_COMMANDS to ALL_COMMANDS, whatever the D3D12 states say.
   void Transition(ID3D12GraphicsCommandList* list, ID3D12Resource* resource, D3D12_RESOURCE_STATES before,
                   D3D12_RESOURCE_STATES after) override;
 
@@ -52,4 +52,4 @@ class VkHost final : public Host {
   bool query_memory_failed_logged_ = false;  // log a failed QueryVideoMemoryInfo once, not every frame
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

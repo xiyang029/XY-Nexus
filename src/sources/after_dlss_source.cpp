@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // The original game handle's before/after resource staging uses the same device-owned pipeline object,
 // while the NR feature itself remains the game's NGX handle.
@@ -81,4 +81,4 @@ PipelineResult AfterDlssSource::Run(DlssFrameHost& host, const ngx_hooks::DlssFr
   return result;
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

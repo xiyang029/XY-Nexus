@@ -11,7 +11,7 @@
 #include "bridge/d3d12_side.hpp"
 #include "ipc/protocol.hpp"
 
-namespace uplift::helper {
+namespace nexus::helper {
 
 // How one game API's frame crosses into the helper and back, on the helper's D3D12Side. One
 // transport per attach: BLOCK (plain D3D9, a shared-memory block opened as a D3D12 heap), KMT (D3D9Ex, and D3D11 without
@@ -33,7 +33,7 @@ class Transport {
   // their list signals: the caller sets the reply event when the GPU has passed it, and only after it has written the whole
   // reply, so the add-on never reads a reply that is still being written.
   virtual void Run(const ipc::Run& run, addon::DeviceContext& context, ipc::Reply* reply, uint64_t* complete_at) = 0;
-  // UPLIFT_MASK went away (no enabled effect writes it), so the shared mask is retired (every transport).
+  // NEXUS_MASK went away (no enabled effect writes it), so the shared mask is retired (every transport).
   virtual void ReleaseMask() {}
   // SHARE_MASK and SHARE_MOTION (every transport): FENCED makes the shared texture and hands its NT handle back, BLOCK makes a
   // block (a file mapping opened as a heap) and hands its mapping, size and row pitch back, KMT opens the add-on's shared texture.
@@ -56,4 +56,4 @@ class Transport {
 // The transport `kind` names, on `side`; nullptr with `error` set for NONE, or when its objects could not be made.
 [[nodiscard]] std::unique_ptr<Transport> MakeTransport(ipc::Transport kind, bridge::D3D12Side& side, std::string* error);
 
-}  // namespace uplift::helper
+}  // namespace nexus::helper

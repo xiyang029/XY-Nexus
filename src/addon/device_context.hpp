@@ -40,7 +40,7 @@
 #include "ui/settings.hpp"
 #include "ui/status_text.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // What the ReShade adapter supplies for one Present-path NR recording.
 class FrameHost {
@@ -105,7 +105,7 @@ struct ContextStatus {
   // What Setup and the working card need, from every path.
   bool game_passes_motion = true;                                    // the latest main evaluate carried motion vectors (true before any)
   ui::MotionGap dlss_motion_gap = ui::MotionGap::NONE;               // why DLSS's vectors are not what NR used on the latest recording
-  ui::MotionGap launchpad_gap = ui::MotionGap::NONE;                 // the same for Launchpad's UPLIFT_MV
+  ui::MotionGap launchpad_gap = ui::MotionGap::NONE;                 // the same for Launchpad's NEXUS_MV
   ui::ResolutionMode resolution_applied = ui::ResolutionMode::FULL;  // the stored mode, or Full where it cannot apply
   color::Upsampling upsampling = color::Upsampling::EDGE_AWARE;
   // NR is held off after the game's NGX shutdown until its DLSS starts again (ui::D3D12_NGX_SHUT_DOWN_REASON); empty otherwise, and once abandoned
@@ -133,7 +133,7 @@ struct ContextStatus {
   uint32_t group_count = 0u;
 };
 
-// How long the game's Direct3D 12 NGX shutdown waits for NR's submitted work before Uplift releases NR on the device (else abandons it), as Vulkan's.
+// How long the game's Direct3D 12 NGX shutdown waits for NR's submitted work before Nexus releases NR on the device (else abandons it), as Vulkan's.
 inline constexpr std::chrono::milliseconds D3D12_CORE_SHUTDOWN_WAIT{2000};
 
 // The DLSS placements' reason on a bridged context; Source After DLSS shows it on the placement line.
@@ -200,7 +200,7 @@ class DeviceContext {
   TriggerPoint OnTechnique(bool is_marker) { return trigger_.OnTechnique(is_marker); }
   void EndFrame() { trigger_.EndFrame(); }
   // Records Present-path NR for this frame. `entry_state`: the back buffer's state in the calling event.
-  // `motion`: this frame's UPLIFT_MV, only from the Uplift technique's event; or, with `motion_is_dlss` (the Vulkan bridge's copy of DLSS's vectors,
+  // `motion`: this frame's NEXUS_MV, only from the Nexus technique's event; or, with `motion_is_dlss` (the Vulkan bridge's copy of DLSS's vectors,
   // made in the game's frame), those vectors, bound as DLSS's own copy for this present (no Launchpad then).
   // `dlss_scale_x/y`, with `motion_is_dlss`: the vectors' scale (MV.Scale x MotionScale), for Direct3D 11's ring, which keeps DLSS's raw vectors;
   // 1 for Vulkan's copies, which the copy already scaled. On a context made with ContextOptions::dlss_stages they are raw, so the
@@ -271,7 +271,7 @@ class DeviceContext {
   // list completes at once through DropTokens. Thread-safe.
   void SubmitTokens(std::span<const uint64_t> tokens, ID3D12CommandQueue* queue, uint32_t thread_id,
                     std::chrono::steady_clock::time_point now);
-  // A closed list whose Uplift work was first recorded with `first_token` was submitted again
+  // A closed list whose Nexus work was first recorded with `first_token` was submitted again
   // without a Reset. Thread-safe.
   void ResubmitTokens(std::span<const uint64_t> recordings, ID3D12CommandQueue* queue, uint32_t thread_id,
                       std::chrono::steady_clock::time_point now);
@@ -289,7 +289,7 @@ class DeviceContext {
   void Teardown();
   // The game is about to shut the NGX core down for this device (NVSDK_NGX_D3D12_Shutdown1: a DLSS setting changed, or the game
   // quits), on the game's thread before the core's own runs. With NR loaded: a wait of at most `cap` for its submitted work (the frame fence and the
-  // completion tokens), then the features' release, DestroyParameters, the snippet's Shutdown1 and the unload, so every NGX call of Uplift's precedes the
+  // completion tokens), then the features' release, DestroyParameters, the snippet's Shutdown1 and the unload, so every NGX call of Nexus's precedes the
   // core's; when the wait runs out, NR is abandoned instead (no NGX call) and never loads here again. Either way NR is held off from now on: no NGX call on
   // this device until the game's DLSS starts there again (CoreShutdownHold: BeginFrame sees `upscaler_creates`, FeatureRegistry::UpscalerCreates now, rise,
   // or OnDlssEvaluate sees a feature newer than `serial`, FeatureRegistry::LastSerial now), and the teardown then makes none. A bridged context (a private
@@ -300,7 +300,7 @@ class DeviceContext {
   // runtime.
   [[nodiscard]] const CoreShutdownHold& CoreHold() const { return core_hold_; }
   void SeedCoreHold(const CoreShutdownHold& hold) { core_hold_ = hold; }
-  // The texture the add-on copies the effect's UPLIFT_MASK into at the end
+  // The texture the add-on copies the effect's NEXUS_MASK into at the end
   // of ReShade's effects. Null, with the copy released, unless NR is running and `mask` is readable.
   ID3D12Resource* PrepareMaskCopy(const D3D12_RESOURCE_DESC* mask);
   void NoteMaskCopied() { present_source_->Pipeline().NoteMaskCopied(); }
@@ -512,4 +512,4 @@ class DeviceContext {
   std::string game_device_removed_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

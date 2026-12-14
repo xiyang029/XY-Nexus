@@ -25,8 +25,8 @@
 // closed form; only the fall-off band runs the 4-step Newton inverse, and the
 // encode footprint skips even that on the plateau, where the warp is affine.
 
-#ifndef UPLIFT_FOVEATION_HLSLI
-#define UPLIFT_FOVEATION_HLSLI
+#ifndef NEXUS_FOVEATION_HLSLI
+#define NEXUS_FOVEATION_HLSLI
 
 struct FovAxis {
   float a;     // plateau half-width
@@ -171,4 +171,4 @@ float2 FovFullToWorkPos(uint2 pixel, uint2 src, uint2 dst, uint2 packed, float2 
                 FovFullToWorkPos1(pixel.y, src.y, dst.y, packed.y, gmax.y));
 }
 
-#endif  // UPLIFT_FOVEATION_HLSLI
+#endif  // NEXUS_FOVEATION_HLSLI

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <sl_core_api.h>
 
-namespace uplift::addon::slnr {
+namespace nexus::addon::slnr {
 
 // The existing Network selector: 1 Legacy, 2 Small FP8, everything else restores the game.
 void SetDesiredPreset(uint32_t preset);
@@ -15,4 +15,4 @@ void AfterFreeResources(sl::Feature feature, const sl::ViewportHandle& viewport,
 // Discard borrowed provider addresses before Streamline unloads its plugins.
 void BeforeShutdown();
 
-}  // namespace uplift::addon::slnr
+}  // namespace nexus::addon::slnr

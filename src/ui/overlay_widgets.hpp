@@ -1,6 +1,6 @@
 #pragma once
 
-// Settings rows, controls and formatting shared by the Uplift panel's tabs.
+// Settings rows, controls and formatting shared by the Nexus panel's tabs.
 // Widget colours and icons come from overlay_style.hpp; labels go through localized_imgui.hpp.
 
 #include <array>
@@ -17,7 +17,7 @@
 #include "ui/overlay_style.hpp"
 #include "ui/panel_font.hpp"
 
-namespace uplift::ui::widgets {
+namespace nexus::ui::widgets {
 
 using namespace style;
 
@@ -876,4 +876,4 @@ bool TabBar(const char* id, const std::array<const char*, Count>& english, int* 
   return true;
 }
 
-}  // namespace uplift::ui::widgets
+}  // namespace nexus::ui::widgets

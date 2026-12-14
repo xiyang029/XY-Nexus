@@ -19,7 +19,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT m
 
 namespace {
 using Microsoft::WRL::ComPtr;
-using namespace uplift::ui;
+using namespace nexus::ui;
 
 uint32_t pressed_key = 0;
 
@@ -206,7 +206,7 @@ bool RunPreview(HWND window) {
         DrawOverlayWindow(view, &settings, &state, window);
       } else {
         ImGui::SetNextWindowPos({24.f, 24.f}, ImGuiCond_Once);
-        if (ImGui::Begin("GITC Uplift UI Preview", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        if (ImGui::Begin("XY Nexus UI Preview", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
           if (ImGui::Button("Open panel")) OpenPanel(&state);
         }
         ImGui::End();
@@ -241,7 +241,7 @@ bool RunPreview(HWND window) {
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   ImGui_ImplWin32_EnableDpiAwareness();
-  constexpr wchar_t class_name[] = L"GITCUpliftPreview";
+  constexpr wchar_t class_name[] = L"XYNexusPreview";
   WNDCLASSW window_class{};
   window_class.lpfnWndProc = WindowProc;
   window_class.hInstance = instance;
@@ -252,13 +252,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   constexpr DWORD style = WS_OVERLAPPEDWINDOW;
   RECT rect{0, 0, 1300, 800};
   AdjustWindowRect(&rect, style, FALSE);
-  HWND window = CreateWindowExW(0, class_name, L"GITC Uplift UI Preview", style, CW_USEDEFAULT, CW_USEDEFAULT,
+  HWND window = CreateWindowExW(0, class_name, L"XY Nexus UI Preview", style, CW_USEDEFAULT, CW_USEDEFAULT,
                                 rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr, instance, nullptr);
   // The backdrop fixture is decoded through WIC, which wants an apartment of its own.
   const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   const bool ok = window && RunPreview(window);
   if (SUCCEEDED(com)) CoUninitialize();
   if (IsWindow(window)) DestroyWindow(window);
-  if (!ok) MessageBoxW(nullptr, L"Could not start or render the Direct3D 11 preview.", L"GITC Uplift UI Preview", MB_OK | MB_ICONERROR);
+  if (!ok) MessageBoxW(nullptr, L"Could not start or render the Direct3D 11 preview.", L"XY Nexus UI Preview", MB_OK | MB_ICONERROR);
   return ok ? 0 : 1;
 }

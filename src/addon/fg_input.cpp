@@ -5,7 +5,7 @@
 
 #include "text/hudless_messages.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 // Design §1: HIDE outlives its Present by at most this; USE never does (each Present drops its image first).
@@ -178,4 +178,4 @@ bool FgInput::ConsumeThreadMark(uint64_t image) noexcept {
   return true;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

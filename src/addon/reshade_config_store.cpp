@@ -4,7 +4,7 @@
 
 #include "addon/reshade_api.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 std::optional<std::string> ReshadeConfigStore::Get(std::string_view key) const {
   const std::string key_text(key);
@@ -25,4 +25,4 @@ void ReshadeConfigStore::Set(std::string_view key, std::string_view value) {
   reshade::set_config_value(nullptr, ui::CONFIG_SECTION, std::string(key).c_str(), std::string(value).c_str());
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

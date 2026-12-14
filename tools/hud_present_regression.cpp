@@ -23,7 +23,7 @@
 #include "native_nr_test_gpu.hpp"
 
 using Microsoft::WRL::ComPtr;
-using namespace uplift;
+using namespace nexus;
 
 namespace {
 using native_nr_test::Check;

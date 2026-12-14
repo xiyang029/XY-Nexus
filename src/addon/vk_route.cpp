@@ -2,7 +2,7 @@
 
 #include <format>
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 // DecideVkStages: why the DLSS stages are greyed while VulkanNr is not Native, with the two settings' names it gives.
@@ -25,7 +25,7 @@ constexpr std::string_view HELPER_PICKED_REASON = "Vulkan NR at Present is set t
 constexpr std::string_view OWNER_NATIVE_PRESENT_NAME = "native NR at Present";
 constexpr std::string_view OWNER_NATIVE_DLSS_STAGE_NAME = "native NR at a DLSS stage";
 constexpr std::string_view OWNER_BRIDGE_NAME = "the private Direct3D 12 device";
-constexpr std::string_view OWNER_HELPER_NAME = "Uplift's helper process";
+constexpr std::string_view OWNER_HELPER_NAME = "Nexus's helper process";
 constexpr std::string_view OWNER_NONE_NAME = "nobody";
 // VkOwnerChangeLine: the change's cause, and the line.
 constexpr std::string_view STAGE_CHANGED_CAUSE = "the NR stage changed";
@@ -36,7 +36,7 @@ constexpr char OWNER_CHANGE_LINE[] = "NR moves from {} to {} ({}): the old one d
 // VkRouteLine: the log's line for each route.
 constexpr std::string_view NATIVE_ROUTE_LINE = "Vulkan: NR at Present runs natively on the game's Vulkan device";
 constexpr char D3D12_ROUTE_LINE[] = "Vulkan: NR at Present runs on a private Direct3D 12 device: {}";
-constexpr char HELPER_ROUTE_LINE[] = "Vulkan: NR at Present runs in Uplift's helper process: {}";
+constexpr char HELPER_ROUTE_LINE[] = "Vulkan: NR at Present runs in Nexus's helper process: {}";
 
 }  // namespace
 
@@ -197,4 +197,4 @@ std::string VkRouteLine(const VkRouteChoice& choice) {
   return std::format(HELPER_ROUTE_LINE, choice.reason);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

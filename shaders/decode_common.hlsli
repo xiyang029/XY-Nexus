@@ -1,5 +1,5 @@
-#ifndef UPLIFT_DECODE_COMMON_HLSLI
-#define UPLIFT_DECODE_COMMON_HLSLI
+#ifndef NEXUS_DECODE_COMMON_HLSLI
+#define NEXUS_DECODE_COMMON_HLSLI
 
 #include "change_common.hlsli"
 #include "foveation.hlsli"
@@ -33,17 +33,17 @@ cbuffer DecodeConstants : register(b0) {
 };
 
 // On Vulkan's After DLSS the decode works in place: the target (DLSS's output, u0) is also where the original pixel is read.
-#if UPLIFT_VK_SOURCE_STORAGE
-UPLIFT_IMAGE_FORMAT(UPLIFT_VK_TARGET_FORMAT) RWTexture2D<float4> target_texture : register(u0);
-#define UPLIFT_LOAD_SOURCE(pixel) target_texture[uint2(pixel)]
+#if NEXUS_VK_SOURCE_STORAGE
+NEXUS_IMAGE_FORMAT(NEXUS_VK_TARGET_FORMAT) RWTexture2D<float4> target_texture : register(u0);
+#define NEXUS_LOAD_SOURCE(pixel) target_texture[uint2(pixel)]
 #else
 Texture2D<float4> source_texture : register(t0);
-#define UPLIFT_LOAD_SOURCE(pixel) source_texture.Load(int3((pixel), 0))
+#define NEXUS_LOAD_SOURCE(pixel) source_texture.Load(int3((pixel), 0))
 #endif
 Texture2D<float4> change_texture : register(t1);
 Texture2D<float> exposure_texture : register(t2);
 Texture2D<float4> model_input_texture : register(t4);
-Texture2D<float4> mask_texture : register(t3);  // Uplift's copy of UPLIFT_MASK, read with OPTION_MASK
+Texture2D<float4> mask_texture : register(t3);  // Nexus's copy of NEXUS_MASK, read with OPTION_MASK
 
 static const float RANGE_SIGMA = 0.5f;     // the range kernel's width, in stops
 static const float MIN_WEIGHT = 1e-4f;     // below this total the edge-aware sample falls back to bilinear
@@ -118,7 +118,7 @@ float MaskAt(uint2 pixel) {
 
 // Region pixel `pixel` (0-based) in the stored encoding, with the source's alpha.
 float4 DecodePixel(uint2 pixel) {
-  const float4 source = UPLIFT_LOAD_SOURCE(uint2(source_x, source_y) + pixel);
+  const float4 source = NEXUS_LOAD_SOURCE(uint2(source_x, source_y) + pixel);
   // v2 design §3.13, step 11: the mask scales the final change at this pixel, so 0 is exactly the original.
   // It is read first: Compose's zero-change path returns the source untouched, so a masked-out pixel skips
   // the upsample and the rebuild entirely. OPTION_MASK is uniform, so the branch costs nothing.
@@ -178,4 +178,4 @@ float4 DecodePixel(uint2 pixel) {
                 source.a);
 }
 
-#endif  // UPLIFT_DECODE_COMMON_HLSLI
+#endif  // NEXUS_DECODE_COMMON_HLSLI

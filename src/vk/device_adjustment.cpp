@@ -7,7 +7,7 @@
 
 #include "vk/ngx_device_extensions.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 DeviceAdjustment BuildDeviceAdjustment(const DeviceAdjustmentInput& input) {
   const auto listed = [&input](std::string_view name) {
@@ -56,4 +56,4 @@ DeviceAdjustment BuildDeviceAdjustment(const DeviceAdjustmentInput& input) {
   return adjustment;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

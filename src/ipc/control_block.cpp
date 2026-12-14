@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <format>
 
-namespace uplift::ipc {
+namespace nexus::ipc {
 namespace {
 
 // The ring's two counters as interlocked values: read with a compare-exchange that changes nothing.
@@ -82,9 +82,9 @@ bool HeaderMatches(const ControlBlock& block, std::string_view build_id, std::st
     return true;
   }
   *why = std::format(
-      "gitc-uplift-helper64.exe (build {}) does not match the Uplift add-on next to it (build {}): copy both files from one Uplift build",
+      "XY-Nexus-helper64.exe (build {}) does not match the Nexus add-on next to it (build {}): copy both files from one Nexus build",
       build_id, (block.magic == MAGIC ? theirs : std::string_view("unknown")));
   return false;
 }
 
-}  // namespace uplift::ipc
+}  // namespace nexus::ipc

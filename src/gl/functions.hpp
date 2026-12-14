@@ -11,7 +11,7 @@
 // The GL game side, ReShade-free, in both halves. Nothing here links opengl32.lib or imports
 // opengl32.dll: the Windows SDK's GL/gl.h supplies the GL 1.1 types and macros, every function is resolved at run time, and the constants it lacks
 // are local. A struct member is never named like a GL 1.1 export (GetError, not glGetError), so nothing can call the import by mistake.
-namespace uplift::gl {
+namespace nexus::gl {
 
 // Bound import/query cleanup even when the error flag does not clear.
 inline constexpr uint32_t ERROR_DRAIN_LIMIT = 16u;
@@ -53,8 +53,8 @@ inline constexpr GLenum GL_DEVICE_LUID_EXT = 0x9599;
 // module's wglGetProcAddress. Every call is made with the runtime's context current, in the present event or an effect event.
 //
 // The functions resolved through wglGetProcAddress are the driver's, which ReShade has detoured, so a call to one
-// may raise ReShade events (init_resource, bind_render_targets_and_depth_stencil) into other add-ons, under Uplift's lock. The rule that follows:
-// Uplift registers no handler for such an event that takes its lock (it registers none).
+// may raise ReShade events (init_resource, bind_render_targets_and_depth_stencil) into other add-ons, under Nexus's lock. The rule that follows:
+// Nexus registers no handler for such an event that takes its lock (it registers none).
 struct Functions {
   HGLRC(WINAPI* GetCurrentContext)() = nullptr;
   // GL 1.1, the system module's exports:
@@ -94,7 +94,7 @@ struct Functions {
   std::string cpu_reason;
 
   // With a context current. nullopt, with `missing` naming the first gap: the system opengl32.dll, GL 4.5's glCreateTextures, or
-  // GL_EXT_memory_object / GL_EXT_memory_object_win32 (the texts the card shows after "Uplift could not start on this OpenGL context: ").
+  // GL_EXT_memory_object / GL_EXT_memory_object_win32 (the texts the card shows after "Nexus could not start on this OpenGL context: ").
   static std::optional<Functions> Load(std::string* missing);
 };
 
@@ -103,4 +103,4 @@ struct Functions {
 // after this has said the context is the runtime's.
 [[nodiscard]] HGLRC CurrentContext();
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

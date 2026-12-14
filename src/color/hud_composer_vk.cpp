@@ -10,7 +10,7 @@
 #include "nr/log.hpp"
 #include "vk/loader.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 namespace {
 
 constexpr uint32_t SAMPLED_BINDINGS = 4u;  // F, N, H, A: t0..t3
@@ -426,4 +426,4 @@ void HudComposerVk::Destroy() {
   device_ = VK_NULL_HANDLE;
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

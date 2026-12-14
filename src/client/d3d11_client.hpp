@@ -19,7 +19,7 @@
 #include "ipc/protocol.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
 // A D3D11 device's frames to and from NR through an NrLink. FENCED on a device with
 // ID3D11Device5 and ID3D11DeviceContext4 (NT textures and two shared fences, split across the IPC: RunBridgedFrame
@@ -56,11 +56,11 @@ class D3D11Client {
   // device could not open the helper's fences, so this client is KMT now (Kind() says so) and the caller must DETACH and ATTACH
   // afresh with it.
   bool Apply(const ipc::Reply& reply, NrLink& link);
-  // One RUN: the back buffer (and `motion`, this frame's UPLIFT_MV, FENCED only) out, NR, back. True when NR's
+  // One RUN: the back buffer (and `motion`, this frame's NEXUS_MV, FENCED only) out, NR, back. True when NR's
   // result reached `back_buffer`.
   bool Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, addon::TriggerPoint point, NrLink& link);
   [[nodiscard]] bool LastRunSent() const { return run_sent_; }  // the last Run put a RUN on the wire
-  // At the end of the effects: UPLIFT_MASK into the shared mask, for the next Run (FENCED only).
+  // At the end of the effects: NEXUS_MASK into the shared mask, for the next Run (FENCED only).
   MaskCopy CopyMask(ID3D11Resource* mask, NrLink& link);
   void ReleaseMask();
   // destroy_device, the helper gone. True when it released something (a shared texture, a fence or the query): the D3D11 context frees those at
@@ -147,4 +147,4 @@ class D3D11Client {
   uint64_t busy_skips_ = 0u;
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

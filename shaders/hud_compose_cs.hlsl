@@ -1,5 +1,5 @@
 // HUD-less (design §4), Vulkan: out = F + (1 - A) * (N - H) in stored values, as hud_compose_ps does on Direct3D 12. The result goes to
-// a UNORM or float storage image (UPLIFT_VK_TARGET_FORMAT) that is then copied raw over the back buffer; for a BGRA8 back buffer the
+// a UNORM or float storage image (NEXUS_VK_TARGET_FORMAT) that is then copied raw over the back buffer; for a BGRA8 back buffer the
 // channels are written swapped into an RGBA8 storage image, so the raw copy lands them in place.
 #include "vk_common.hlsli"
 
@@ -7,7 +7,7 @@ Texture2D<float4> final_frame : register(t0);
 Texture2D<float4> nr_hudless : register(t1);
 Texture2D<float4> game_hudless : register(t2);
 Texture2D<float4> opacity : register(t3);
-UPLIFT_IMAGE_FORMAT(UPLIFT_VK_TARGET_FORMAT) RWTexture2D<float4> output : register(u0);
+NEXUS_IMAGE_FORMAT(NEXUS_VK_TARGET_FORMAT) RWTexture2D<float4> output : register(u0);
 
 struct HudCompose {
   uint alpha_channel;  // 0: the opacity is in .r; 3: in .a

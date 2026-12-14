@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Hooks nvapi64.dll's nvapi_QueryInterface so the 4-bit NR kernels can replace the runtime's Model A
 // launches. Installed on the nvapi-available poll, like the FG preset and Reflex hooks. The layers stay
@@ -20,4 +20,4 @@ void RequestNvfp4(bool wanted);
 // Vulkan has no CUDA-on-D3D12 path: a 4-bit choice is refused up front, with a reason.
 void RefuseNvfp4(const char* reason);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

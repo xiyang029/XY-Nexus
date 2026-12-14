@@ -1,5 +1,5 @@
-#ifndef UPLIFT_CHANGE_COMMON_HLSLI
-#define UPLIFT_CHANGE_COMMON_HLSLI
+#ifndef NEXUS_CHANGE_COMMON_HLSLI
+#define NEXUS_CHANGE_COMMON_HLSLI
 
 #include "color_common.hlsli"
 
@@ -151,4 +151,4 @@ float3 ResolveStrengths(float3 given, float3 returned, float transfer_strength, 
   return SrgbEncode(GamutClip(rebuilt));
 }
 
-#endif  // UPLIFT_CHANGE_COMMON_HLSLI
+#endif  // NEXUS_CHANGE_COMMON_HLSLI

@@ -9,7 +9,7 @@
 #include "nr/session_status.hpp"
 #include "text/helper_messages.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 namespace {
 
 constexpr uint32_t FRAME_CAP_MS = 100u;        // FRAME, ATTACH, DETACH, STOP, QUIT
@@ -105,7 +105,7 @@ void RemoteNr::Kill() {
     Sleep(5u);
   }
   if (!launcher_->ExitCode()) {
-    nr::Logf(nr::LogLevel::WARN, uplift::text::EXIT_TIMEOUT_LINE, std::chrono::duration<double>(KILL_EXIT_WAIT).count());
+    nr::Logf(nr::LogLevel::WARN, nexus::text::EXIT_TIMEOUT_LINE, std::chrono::duration<double>(KILL_EXIT_WAIT).count());
   }
 }
 
@@ -230,9 +230,9 @@ std::optional<ipc::Reply> RemoteNr::Present(bool enabled, const ipc::Frame& fram
   }
   if (launcher_->State() == ipc::HelperState::STARTING) {
     if (launcher_->StartedFor() > START_CAP) {
-      Fail(std::format(uplift::text::START_TIMEOUT_LINE, START_CAP.count()));
+      Fail(std::format(nexus::text::START_TIMEOUT_LINE, START_CAP.count()));
     }
-    return std::nullopt;  // "Starting Uplift's 64-bit helper"
+    return std::nullopt;  // "Starting Nexus's 64-bit helper"
   }
   if (!announced_) {
     announced_ = true;
@@ -414,4 +414,4 @@ void RemoteNr::Stop(uint64_t waited11, std::string_view reason) {
   Transact(request, FRAME_CAP_MS);
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

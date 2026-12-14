@@ -8,7 +8,7 @@
 #include "nr/types.hpp"
 #include "shader_values.h"
 
-namespace uplift::color {
+namespace nexus::color {
 
 inline constexpr uint32_t PASS_CONSTANTS = 24u;
 inline uint32_t Bits(float value) { return std::bit_cast<uint32_t>(value); }
@@ -40,8 +40,8 @@ std::array<uint32_t, PASS_CONSTANTS> EncodeConstants(const Pass& pass, uint32_t 
 // All callers use compact histories. Keep the shader ABI bit to preserve the measured GPU program.
 template <class Pass>
 std::array<uint32_t, PASS_CONSTANTS> StabilizeConstants(uint32_t mode, const Pass& pass, nr::Rect rect, bool vectors) {
-  const uint32_t flags = (pass.reset ? UPLIFT_STABILIZE_FLAG_RESET : 0u) | (pass.motion_mode ? UPLIFT_STABILIZE_FLAG_MOTION : 0u)
-                         | (vectors ? UPLIFT_STABILIZE_FLAG_VECTORS : 0u) | UPLIFT_STABILIZE_FLAG_PACKED_HISTORY;
+  const uint32_t flags = (pass.reset ? NEXUS_STABILIZE_FLAG_RESET : 0u) | (pass.motion_mode ? NEXUS_STABILIZE_FLAG_MOTION : 0u)
+                         | (vectors ? NEXUS_STABILIZE_FLAG_VECTORS : 0u) | NEXUS_STABILIZE_FLAG_PACKED_HISTORY;
   return {
       pass.atlas.image.width, pass.atlas.image.height, pass.atlas.levels, mode, pass.bands.stable_level, flags,
       Bits(pass.rate), Bits(pass.bands.low_level), Bits(pass.motion.scale_x), Bits(pass.motion.scale_y), rect.x,
@@ -52,8 +52,8 @@ std::array<uint32_t, PASS_CONSTANTS> StabilizeConstants(uint32_t mode, const Pas
 template <class Pass>
 std::array<uint32_t, 20> ShapeConstants(const Pass& pass, bool history, bool detail) {
   const auto& shape = pass.settings;
-  const uint32_t flags = (pass.sdr ? UPLIFT_SHAPE_FLAG_SDR : 0u) | (history ? UPLIFT_SHAPE_FLAG_STABILIZED : 0u)
-                        | (detail ? UPLIFT_SHAPE_FLAG_DETAIL : 0u) | UPLIFT_SHAPE_FLAG_PACKED_HISTORY;
+  const uint32_t flags = (pass.sdr ? NEXUS_SHAPE_FLAG_SDR : 0u) | (history ? NEXUS_SHAPE_FLAG_STABILIZED : 0u)
+                        | (detail ? NEXUS_SHAPE_FLAG_DETAIL : 0u) | NEXUS_SHAPE_FLAG_PACKED_HISTORY;
   return {pass.atlas.image.width, pass.atlas.image.height, pass.atlas.levels, flags,
       Bits(pass.bands.low_level), pass.bands.peak_level, Bits(shape.tone), Bits(shape.detail),
       Bits(shape.halo), Bits(shape.brighten), Bits(shape.darken), Bits(shape.color), Bits(shape.hue),
@@ -64,12 +64,12 @@ std::array<uint32_t, 20> ShapeConstants(const Pass& pass, bool history, bool det
 // change_stabilize_cs.hlsl's constants: no modes, so no atlas.
 template <class Pass>
 std::array<uint32_t, PASS_CONSTANTS> ChangeStabilizeConstants(const Pass& pass, nr::Rect rect, bool vectors) {
-  const uint32_t flags = (pass.reset ? UPLIFT_CHANGE_STABILIZE_FLAG_RESET : 0u) | (vectors ? UPLIFT_CHANGE_STABILIZE_FLAG_VECTORS : 0u)
-                         | (pass.flat_denoise ? UPLIFT_CHANGE_STABILIZE_FLAG_FLAT_DENOISE : 0u);
+  const uint32_t flags = (pass.reset ? NEXUS_CHANGE_STABILIZE_FLAG_RESET : 0u) | (vectors ? NEXUS_CHANGE_STABILIZE_FLAG_VECTORS : 0u)
+                         | (pass.flat_denoise ? NEXUS_CHANGE_STABILIZE_FLAG_FLAT_DENOISE : 0u);
   return {
       pass.image.width, pass.image.height, Bits(pass.rate), flags, rect.x, rect.y,
       (vectors ? rect.width : 1u), (vectors ? rect.height : 1u), Bits(pass.motion.scale_x), Bits(pass.motion.scale_y),
   };
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

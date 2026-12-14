@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-namespace uplift::nr {
+namespace nexus::nr {
 namespace {
 
 // Starting sizes for the process module list and one module's path.
@@ -36,4 +36,4 @@ std::vector<ProcessModule> EnumerateProcessModules() {
   return result;
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

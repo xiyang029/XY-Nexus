@@ -20,7 +20,7 @@
 #include "ipc/protocol.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
 // ReShade's api::resource_usage values (the pinned reshade_api_resource.hpp), so this ReShade-free client can name the states its barriers move between. The
 // add-on static_asserts them (reshade_d3d12_host.cpp). general is COMMON on D3D12 and present is PRESENT; `undefined` is never used (it asserts on D3D12).
@@ -46,7 +46,7 @@ class D3D12Host {
   virtual bool Wait(ID3D12Fence* fence, uint64_t value) = 0;                   // command_queue::wait: no flush; everything recorded or flushed later waits
 };
 
-// A 32-bit Direct3D 12 game's frames to and from NR in gitc-uplift-helper64.exe through an NrLink. D3D11Client's FENCED half with Direct3D 12 calls:
+// A 32-bit Direct3D 12 game's frames to and from NR in XY-Nexus-helper64.exe through an NrLink. D3D11Client's FENCED half with Direct3D 12 calls:
 // the helper's NT textures and both fences are opened on the game's native device (OpenSharedHandle, so no ReShade event is raised), RunBridgedFrame runs unchanged
 // on this side, and every command is recorded through the D3D12Host. There is no CPU-ordered fallback: Direct3D 12 always has shared fences.
 //
@@ -73,11 +73,11 @@ class D3D12Client {
   // The FRAME reply's news: opens the helper's fences and shared textures (taking every NT handle in the reply), runs the fence watchdog, and retires the shared
   // surfaces when the helper's NR is not running.
   void Apply(const ipc::Reply& reply, NrLink& link, D3D12Host& host);
-  // One RUN: the back buffer (in `entry_state`: present at PRESENT, render_target in the effects) and `motion` (this frame's UPLIFT_MV, in
+  // One RUN: the back buffer (in `entry_state`: present at PRESENT, render_target in the effects) and `motion` (this frame's NEXUS_MV, in
   // shader_resource; null for none) out, NR, back. True when NR's result reached `back_buffer`.
   bool Run(D3D12Host& host, ID3D12Resource* back_buffer, D3D12Usage entry_state, ID3D12Resource* motion, addon::TriggerPoint point, NrLink& link);
   [[nodiscard]] bool LastRunSent() const { return run_sent_; }  // the last Run put a RUN on the wire
-  // At the end of the effects: UPLIFT_MASK (in shader_resource) into the shared mask, for the next Run.
+  // At the end of the effects: NEXUS_MASK (in shader_resource) into the shared mask, for the next Run.
   void CopyMask(D3D12Host& host, ID3D12Resource* mask, NrLink& link);
   void ReleaseMask(D3D12Host& host);
   // The helper is gone (or the transport is): every shared surface and opened fence goes behind the retire fence. True when it held any.
@@ -172,4 +172,4 @@ class D3D12Client {
   uint64_t busy_skips_ = 0u;
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

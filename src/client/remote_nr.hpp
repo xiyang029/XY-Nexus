@@ -16,11 +16,11 @@
 #include "ipc/helper_launcher.hpp"
 #include "ipc/protocol.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
 struct RemoteNrConfig {
-  std::filesystem::path helper_exe;  // <add-on folder>\gitc-uplift-helper64.exe
-  std::string build_id;              // UPLIFT_BUILD_ID
+  std::filesystem::path helper_exe;  // <add-on folder>\XY-Nexus-helper64.exe
+  std::string build_id;              // NEXUS_BUILD_ID
   ipc::Attach attach;                // LUID, API, transport, snippet path, NGX data folder, add-on file name
 };
 
@@ -127,4 +127,4 @@ class RemoteNr final : public NrLink {
   std::string last_error_;                  // the last FRAME error logged (once per text)
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

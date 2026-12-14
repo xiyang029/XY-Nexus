@@ -1,5 +1,5 @@
-#ifndef UPLIFT_COLOR_COMMON_HLSLI
-#define UPLIFT_COLOR_COMMON_HLSLI
+#ifndef NEXUS_COLOR_COMMON_HLSLI
+#define NEXUS_COLOR_COMMON_HLSLI
 
 // GPU twin of src/color/reference.cpp: same functions, same maths. tests/gpu/color_gpu_test.cpp
 // compares the two, so change both together.
@@ -190,4 +190,4 @@ float3 EncodeModel(uint encoding, uint primaries, float3 value, float input_scal
   return SrgbEncode(GamutClip(NeutwoLuminance(scene)));
 }
 
-#endif  // UPLIFT_COLOR_COMMON_HLSLI
+#endif  // NEXUS_COLOR_COMMON_HLSLI

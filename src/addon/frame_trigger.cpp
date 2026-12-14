@@ -4,14 +4,14 @@
 
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 std::string_view TriggerPointName(TriggerPoint point) {
   switch (point) {
     case TriggerPoint::NONE:          return "none";
     case TriggerPoint::PRESENT:       return "before effects";
-    case TriggerPoint::MARKER:        return "Uplift technique";
-    case TriggerPoint::EARLY_MARKER:  return "Present (Uplift technique rendered earlier)";
+    case TriggerPoint::MARKER:        return "Nexus technique";
+    case TriggerPoint::EARLY_MARKER:  return "Present (Nexus technique rendered earlier)";
   }
   return "none";
 }
@@ -32,7 +32,7 @@ TriggerPoint FrameTrigger::OnPresent(bool marker_expected, bool effects_on, bool
   }
   if (was_waiting && !marker_missed_) {
     marker_missed_ = true;
-    nr::Log(nr::LogLevel::WARN, "the Uplift technique did not render on ReShade's command list; NR runs before effects until the technique returns");
+    nr::Log(nr::LogLevel::WARN, "the Nexus technique did not render on ReShade's command list; NR runs before effects until the technique returns");
   }
   return marker_missed_ ? BeforeEffects(defer) : TriggerPoint::NONE;
 }
@@ -57,4 +57,4 @@ TriggerPoint FrameTrigger::OnTechnique(bool is_marker) {
   return std::exchange(marker_missed_, false) ? TriggerPoint::NONE : TriggerPoint::MARKER;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

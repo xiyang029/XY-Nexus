@@ -5,7 +5,7 @@
 
 #include "nr/types.hpp"
 
-namespace uplift::look {
+namespace nexus::look {
 
 inline constexpr float CHANGE_STABILIZE_MS = 60.f;
 
@@ -148,4 +148,4 @@ struct FacesParameters {
 // The largest of the 2x2 texels of `level` around work pixel (x, y): the halo's P_max.
 [[nodiscard]] float PeakAround(const std::vector<float>& peaks, const Atlas& atlas, uint32_t level, uint32_t x, uint32_t y);
 
-}  // namespace uplift::look
+}  // namespace nexus::look

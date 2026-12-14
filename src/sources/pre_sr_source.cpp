@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 PreSrSource::PreSrSource(NrPipeline& pipeline, nr::Timeline& timeline) : pipeline_(pipeline), timeline_(timeline) {}
 
@@ -37,4 +37,4 @@ PipelineResult PreSrSource::Run(DlssFrameHost& host, const ngx_hooks::DlssFrame&
   return result;
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

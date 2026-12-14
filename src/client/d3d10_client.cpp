@@ -8,7 +8,7 @@
 #include "memory_units.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -117,7 +117,7 @@ bool D3D10Client::Run(ID3D10Resource* back_buffer, ID3D10Resource* motion, addon
   run_sent_ = false;
   SyncLatches(link);
   if (Stopped() || !color_.relay || back_buffer == nullptr) return false;
-  // LaunchPad's UPLIFT_MV crosses like the colour. Kept through a run of up to MOTION_KEEP_PRESENTS recordings without one, and retired past it; a kept
+  // LaunchPad's NEXUS_MV crosses like the colour. Kept through a run of up to MOTION_KEEP_PRESENTS recordings without one, and retired past it; a kept
   // keyed texture is not handed over or taken, so it holds only its last use. The D3D11 client's own share with the helper is not this client's to retire.
   Keyed* motion_keyed = nullptr;
   const std::optional<D3D10_TEXTURE2D_DESC> motion_description = bridge::TextureDesc(motion);
@@ -134,7 +134,7 @@ bool D3D10Client::Run(ID3D10Resource* back_buffer, ID3D10Resource* motion, addon
         // Logged once: not retried for this size.
         motion_failure_ = ShareFailure{.size = size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = {.result = result}};
         nr::Logf(nr::LogLevel::WARN,
-                 "UPLIFT_MV could not be shared with the Direct3D 11 relay (HRESULT {:#010x}); NR runs without LaunchPad's motion",
+                 "NEXUS_MV could not be shared with the Direct3D 11 relay (HRESULT {:#010x}); NR runs without LaunchPad's motion",
                  static_cast<uint32_t>(result));
       }
     }
@@ -200,7 +200,7 @@ void D3D10Client::CopyMask(ID3D10Resource* mask, NrLink& link) {
     if (!relay_->CreateKeyed(size, format->view_format, format->bytes_per_pixel, &mask_, &result)) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = size, .format = format->view_format, .cause = {.result = result}};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with the Direct3D 11 relay (DXGI_FORMAT {}, HRESULT {:#010x})",
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with the Direct3D 11 relay (DXGI_FORMAT {}, HRESULT {:#010x})",
                static_cast<int>(format->view_format), static_cast<uint32_t>(result));
       return;
     }
@@ -255,8 +255,8 @@ void D3D10Client::ReleaseAll() {
 
 std::string D3D10Client::Line() const {
   const std::string_view transport = (d3d11_->Kind() == ipc::Transport::FENCED ? "shared textures and fences" : "shared texture, CPU-ordered");
-  return std::format("Direct3D 10 ({}): NR runs in Uplift's 64-bit helper through a Direct3D 11 relay ({}, {:.1f} MiB)", BITNESS, transport,
+  return std::format("Direct3D 10 ({}): NR runs in Nexus's 64-bit helper through a Direct3D 11 relay ({}, {:.1f} MiB)", BITNESS, transport,
                      static_cast<double>(SharedBytes()) / BYTES_PER_MIB);
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

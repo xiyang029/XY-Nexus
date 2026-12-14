@@ -6,7 +6,7 @@
 #include "vk/game_host.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // Uses private command buffers on the application's graphics queue. Bridge/helper processing remains in its existing owner.
 class PresentRelayHost final : public GameHost {
@@ -42,4 +42,4 @@ class PresentRelayHost final : public GameHost {
   std::unordered_map<VkImage, nr::Size> sizes_;
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

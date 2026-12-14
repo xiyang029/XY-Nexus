@@ -3,7 +3,7 @@
 #include "nr/keys.hpp"
 #include "nr/feature.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // Backend setters retain NGX's typed resource overloads.
 template <class SetResource>
@@ -33,4 +33,4 @@ void BindEvaluateParameters(NVSDK_NGX_Parameter* parameters, const EvaluateInput
   parameters->Set(keys::DEPTH_INVERTED, inputs.depth_inverted);
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

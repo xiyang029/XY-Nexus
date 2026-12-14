@@ -13,7 +13,7 @@
 #include "addon/vk_dlss_context.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 inline constexpr std::string_view E2E_SOURCE_KEY = "Source";
 inline constexpr std::string_view E2E_PRE_UPSCALE_KEY = "PreUpscale";
@@ -40,4 +40,4 @@ struct E2eHarness {
   std::array<uint64_t, STAGE_COUNT> stage_recordings_ = {};
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

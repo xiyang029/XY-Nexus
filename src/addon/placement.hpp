@@ -12,7 +12,7 @@
 #include "nr/skip_reason.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 struct PlacementChoice {
   Placement placement = Placement::NONE;
@@ -48,7 +48,7 @@ inline constexpr std::string_view DLSS_OFF_LINE = "DLSS is off on this device (t
 // The pause interval, defined once with the registry that also uses it (ngx_hooks/feature_registry.hpp).
 using ngx_hooks::DLSS_IDLE_MINIMUM;
 // The add-on's FrameFacts::dlss_released and SetupFacts::dlss_off: DLSS was seen on `device` and no DLSS feature of
-// `api` is live there now (FeatureRegistry::UpscalerLive): the game released it, or on Direct3D 11 shut NGX down (Uplift's NR there is on its private device,
+// `api` is live there now (FeatureRegistry::UpscalerLive): the game released it, or on Direct3D 11 shut NGX down (Nexus's NR there is on its private device,
 // so nothing waits on the game's NGX). Direct3D 12's and Vulkan's shutdowns never reach the registry: the core-shutdown hold and the native Vulkan context's stopped
 // rule gate them first. The registry is not asked before DLSS was seen.
 [[nodiscard]] bool DlssReleased(const ngx_hooks::FeatureRegistry& registry, const void* device, ngx_hooks::NgxApi api, bool dlss_seen);
@@ -157,4 +157,4 @@ struct MessageInputs {
 // message ("NR skipped: needs 1.2 GB, 0.8 GB free") says more than the one-word reason.
 [[nodiscard]] std::string ContextMessage(const MessageInputs& inputs);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

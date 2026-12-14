@@ -5,7 +5,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 const Loader* Loader::Get() {
   static std::atomic<const Loader*> cached{nullptr};
@@ -103,10 +103,10 @@ std::optional<Device> Device::Open(VkDevice device) {
     // A device the hook never saw can only run CPU-ordered, and only when it can import memory at all.
     opened.record = {
         .memory_win32 = (opened.vkGetMemoryWin32HandlePropertiesKHR != nullptr),
-        .not_adjusted = "Uplift did not see this device being created",
+        .not_adjusted = "Nexus did not see this device being created",
     };
   }
   return opened;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

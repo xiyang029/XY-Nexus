@@ -12,12 +12,12 @@
 
 #include "addon/reflex_limiter.hpp"
 
-using namespace uplift::addon;
+using namespace nexus::addon;
 using Microsoft::WRL::ComPtr;
 
 namespace {
 
-using uplift::testing::Check;
+using nexus::testing::Check;
 
 void Restore177FpsCap() {
   using namespace std::chrono_literals;
@@ -94,7 +94,7 @@ void NativeModeAndRetry() {
   limiter.OnNative(&game, cap, accept, now);
   Check(requests.size() == 2 && requests.back().bLowLatencyBoost && requests.back().minimumIntervalUs == 2000u
         && requests.back().bUseMarkersToOptimize && !game.bLowLatencyBoost && limiter.State().mode == 2u,
-        "unmatched device lost mode override or received an Uplift driver cap");
+        "unmatched device lost mode override or received a Nexus driver cap");
 
   limiter.OnPresent(cap, now, accept);
   Check(requests.size() == 3 && requests.back().minimumIntervalUs == 5650u && limiter.State().fps_cap == 177u,
@@ -180,7 +180,7 @@ void Policy() {
         "native cap changed the game packet or discarded its settings");
   limiter.OnPresent({}, now + 54ms, accept);
   Check(requests.back().minimumIntervalUs == 20000u && !requests.back().bLowLatencyMode,
-        "clearing Uplift's settings also cleared the game's cap");
+        "clearing Nexus's settings also cleared the game's cap");
   game.version = 0u;
   const auto count = requests.size();
   other.OnNative(&game, cap, accept);

@@ -12,7 +12,7 @@
 
 #include "ipc/protocol.hpp"
 
-namespace uplift::ipc {
+namespace nexus::ipc {
 
 // Copies `text` into a fixed field: cut at a UTF-8 character boundary when it does not fit, and always terminated.
 void CopyTextBytes(char* out, size_t capacity, std::string_view text);
@@ -38,9 +38,9 @@ void LogWrite(LogRing* ring, std::string_view line);
 void LogDrain(LogRing* ring, const std::function<void(std::string_view line)>& sink);
 
 // The helper's check of the block the add-on made, before it touches D3D12: the magic, the protocol version, the block's
-// size and the build id all match. On a mismatch `why` reads "gitc-uplift-helper64.exe (build X) does not match the Uplift add-on next to
-// it (build Y): copy both files from one Uplift build" (X is `build_id`, this side's; Y is the header's).
+// size and the build id all match. On a mismatch `why` reads "XY-Nexus-helper64.exe (build X) does not match the Nexus add-on next to
+// it (build Y): copy both files from one Nexus build" (X is `build_id`, this side's; Y is the header's).
 // Only the header's first fields are read, so a block from another protocol version is safe to check.
 [[nodiscard]] bool HeaderMatches(const ControlBlock& block, std::string_view build_id, std::string* why);
 
-}  // namespace uplift::ipc
+}  // namespace nexus::ipc

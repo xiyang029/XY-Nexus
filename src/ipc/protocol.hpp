@@ -1,19 +1,19 @@
 #pragma once
 
-// The add-ons and gitc-uplift-helper64.exe share this fixed-width control block.
+// The add-ons and XY-Nexus-helper64.exe share this fixed-width control block.
 // Layout or field-meaning changes bump PROTOCOL_VERSION; both architectures assert CONTROL_BLOCK_BYTES.
 
 #include <cstddef>
 #include <cstdint>
 
-namespace uplift::ipc {
+namespace nexus::ipc {
 
 inline constexpr uint32_t MAGIC = 0x464C5055u;    // "UPLF"
 // 2: Target::block_mapped; 3: Api::D3D10, Share::kmt_handle, mask/motion blocks; 4: Api::VULKAN, Transport::SHARED_CPU;
 // 5: Api::OPENGL, Api::D3D12, Handles::color_bytes (and FENCED's mask_bytes and motion_bytes), Reply::to12_completed and to11_completed;
 // 6: Status::placement, motion_source, dlss_motion_gap, launchpad_gap, resolution_applied, upsampling and the work, canvas and frame sizes
 // (12 uint32_t, +48 bytes): what the 32-bit add-on's Setup and status card read; 7: Status::exposure_line (+256 bytes).
-// 8: Frame::uplift_mv_lumenite (+8 bytes); 9: Status::network_diagnostic (+256 bytes); 10: Status::legacy_runtime (+8 with alignment).
+// 8: Frame::nexus_mv_lumenite (+8 bytes); 9: Status::network_diagnostic (+256 bytes); 10: Status::legacy_runtime (+8 with alignment).
 // 11: network diagnostics for all ten passes (+3840 bytes).
 // 12-13: game-facing Present and per-pass network/style records; 14: the early-marker motion extent; 15: Status::keep_faces_supported.
 inline constexpr uint32_t PROTOCOL_VERSION = 16u;
@@ -62,8 +62,8 @@ struct Attach {
   Api api = Api::D3D9;
   Transport transport = Transport::NONE;
   char snippet_path[PATH_BYTES] = {};        // UTF-8: addon::LocateSnippet in the add-on; empty = not found
-  char ngx_data_directory[PATH_BYTES] = {};  // UTF-8: UpliftStateDirectory() / "ngx"
-  char addon_file[TEXT_BYTES] = {};          // "gitc-uplift.addon32" or "gitc-uplift.addon64", for the runtime card
+  char ngx_data_directory[PATH_BYTES] = {};  // UTF-8: NexusStateDirectory() / "ngx"
+  char addon_file[TEXT_BYTES] = {};          // "XY-Nexus.addon32" or "XY-Nexus.addon64", for the runtime card
 };
 
 struct Target {
@@ -86,11 +86,11 @@ struct Frame {
   uint32_t nr_allowed = 1u;
   uint32_t unreported_point = 0u;  // addon::TriggerPoint the add-on reached last frame without a RUN
   uint32_t retry_now = 0u;
-  uint32_t mask_running = 0u;  // an enabled technique writes UPLIFT_MASK (helper_front.hpp's MaskEffectRunning); every transport
+  uint32_t mask_running = 0u;  // an enabled technique writes NEXUS_MASK (helper_front.hpp's MaskEffectRunning); every transport
   uint32_t drain_now = 0u;     // NR's owner moved away from the helper: with nr_allowed 0, it drains with no grace
-  uint32_t uplift_mv_lumenite = 0u;  // UPLIFT_MV holds Lumenite's vectors, not Launchpad's (the readouts name it)
+  uint32_t nexus_mv_lumenite = 0u;  // NEXUS_MV holds Lumenite's vectors, not Launchpad's (the readouts name it)
   uint32_t game_facing_present = 0u;
-  uint32_t early_motion_width = 0u;  // written rectangle in UPLIFT_MV when the marker ran before Present
+  uint32_t early_motion_width = 0u;  // written rectangle in NEXUS_MV when the marker ran before Present
   uint32_t early_motion_height = 0u;
   Target target;
 };
@@ -99,8 +99,8 @@ struct Run {
   uint64_t in = 0u;          // FENCED: the to12 value D3D11 signalled and flushed
   uint64_t out = 0u;         // FENCED: the to11 value D3D11 will wait for, once the reply says it was submitted
   uint32_t point = 0u;       // addon::TriggerPoint
-  uint32_t mask_fresh = 0u;  // UPLIFT_MASK was copied into the shared mask since the last RUN (BLOCK and KMT too)
-  uint32_t motion = 0u;      // UPLIFT_MV was copied into the shared motion for this RUN (BLOCK and KMT too)
+  uint32_t mask_fresh = 0u;  // NEXUS_MASK was copied into the shared mask since the last RUN (BLOCK and KMT too)
+  uint32_t motion = 0u;      // NEXUS_MV was copied into the shared motion for this RUN (BLOCK and KMT too)
   uint32_t reserved = 0u;
 };
 
@@ -248,4 +248,4 @@ static_assert(offsetof(ControlBlock, request) % 8u == 0u && offsetof(ControlBloc
 // Both processes use the Interlocked*64 functions on it, which need 8 alignment on x86 too.
 static_assert(offsetof(ControlBlock, heartbeat) % 8u == 0u);
 
-}  // namespace uplift::ipc
+}  // namespace nexus::ipc

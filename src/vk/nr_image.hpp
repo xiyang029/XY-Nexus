@@ -8,11 +8,11 @@
 
 #include "vk/nr_functions.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
-// An image Uplift owns on the game's device (the colour pipeline's models, the zero motion, the placeholders): one dedicated device-local
+// An image Nexus owns on the game's device (the colour pipeline's models, the zero motion, the placeholders): one dedicated device-local
 // allocation, a 2D view of the whole image, and the NVSDK_NGX_Resource_VK the snippet is handed for it (NR's A, B and zero motion travel as pointers
-// to `ngx`, nr/vk_handles.hpp). Header-only on purpose: the colour pipeline (uplift_color) and the sources (uplift_sources) both make images, and
+// to `ngx`, nr/vk_handles.hpp). Header-only on purpose: the colour pipeline (nexus_color) and the sources (nexus_sources) both make images, and
 // neither links the Vulkan side's library.
 struct NrImage {
   VkImage image = VK_NULL_HANDLE;
@@ -102,4 +102,4 @@ inline void DestroyNrImage(const NrFunctions& functions, VkDevice device, NrImag
   return true;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

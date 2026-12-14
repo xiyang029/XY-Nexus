@@ -17,7 +17,7 @@
 #include "sources/pipeline_rules.hpp"
 #include "sources/native_color_allocation.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 namespace {
 
 // Superior Scaling's fallback rule (PR #237): a degradation the card only names tersely warns once in the
@@ -76,7 +76,7 @@ void TransitionPair(ID3D12GraphicsCommandList* list, ID3D12Resource* a, D3D12_RE
   if (count) list->ResourceBarrier(count, barriers);
 }
 
-// The view format the game's depth is read with, or nullopt when Uplift cannot read it. The recording samples the depth in a compute shader
+// The view format the game's depth is read with, or nullopt when Nexus cannot read it. The recording samples the depth in a compute shader
 // (depth_cs.hlsl reads one plane), so a typed depth-stencil resource is read through the plain twin of its depth plane -- the same bits, stencil
 // dropped -- and no copy or reinterpretation of the resource itself is needed. That twin is what the resource's own depth format returns:
 // D16_UNORM -> R16_UNORM, D32_FLOAT -> R32_FLOAT, D24_UNORM_S8_UINT -> R24_UNORM_X8_TYPELESS, D32_FLOAT_S8X24_UINT -> R32_FLOAT_X8X24_TYPELESS.
@@ -109,7 +109,7 @@ std::optional<DXGI_FORMAT> NativeDepthView(nr::BoundResource input) {
   return ReadDepthFormat(desc.Format);
 }
 
-// A float SRV format for the game's motion-vector texture, or nullopt when Uplift cannot read it.
+// A float SRV format for the game's motion-vector texture, or nullopt when Nexus cannot read it.
 std::optional<DXGI_FORMAT> MotionViewFormat(DXGI_FORMAT format) {
   switch (format) {
     case DXGI_FORMAT_R16G16_TYPELESS:
@@ -193,7 +193,7 @@ bool NrPipeline::MakeMotionCopies(size_t first, size_t end, nr::Size size) {
   bool made = true;
   for (size_t index = first; index < end; ++index) {
     motion_copies_.textures[index] = CreateTexture(size, DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ,
-                                                   L"Uplift DLSS motion copy");
+                                                   L"Nexus DLSS motion copy");
     made = made && static_cast<bool>(motion_copies_.textures[index]);
   }
   if (!made) {
@@ -221,7 +221,7 @@ void NrPipeline::RetireMotionCopies() {
 bool NrPipeline::MakeDepthCopies(size_t first, size_t end, nr::Size size) {
   bool made = true;
   for (size_t index = first; index < end; ++index) {
-    depth_copies_.textures[index] = CreateTexture(size, DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ, L"Uplift DLSS depth copy");
+    depth_copies_.textures[index] = CreateTexture(size, DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ, L"Nexus DLSS depth copy");
     made = made && static_cast<bool>(depth_copies_.textures[index]);
   }
   if (!made) {
@@ -273,10 +273,10 @@ bool NrPipeline::EnsureFaces(nr::Size canvas) {
   const look::Atlas layout = look::MakeAtlas(canvas);
   constexpr D3D12_RESOURCE_FLAGS UAV = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
   FaceSurfaces created = {
-      .twin = CreateTexture(canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Uplift Keep faces twin"),
-      .detail = CreateTexture(canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Uplift Keep faces detail"),
-      .atlas = CreateTexture(layout.size, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Uplift Keep faces pyramid"),
-      .fill = CreateTexture(layout.size, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Uplift Keep faces fill pyramid"),
+      .twin = CreateTexture(canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Nexus Keep faces twin"),
+      .detail = CreateTexture(canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Nexus Keep faces detail"),
+      .atlas = CreateTexture(layout.size, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Nexus Keep faces pyramid"),
+      .fill = CreateTexture(layout.size, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Nexus Keep faces fill pyramid"),
       .layout = layout,
       .size = canvas,
       .bytes = FaceSurfaceBytes(canvas),
@@ -402,24 +402,24 @@ nr::SkipReason NrPipeline::EnsureIntermediates(const SetPlan& plan) {
                           : same_copy && held.source_copy ? held.source_copy
                           : CreateTexture(plan.sizes.output, plan.copy_format, D3D12_RESOURCE_FLAG_NONE,
                                           (plan.kind == TargetKind::PRESENT ? PIXEL_AND_COMPUTE_READ : COMPUTE_READ),
-                                          L"Uplift source copy")),
-      .model_a = same_canvas ? held.model_a : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Uplift model A"),
-      .model_b = same_canvas ? held.model_b : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Uplift model B"),
+                                          L"Nexus source copy")),
+      .model_a = same_canvas ? held.model_a : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Nexus model A"),
+      .model_b = same_canvas ? held.model_b : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ, L"Nexus model B"),
       .zero_motion = same_canvas ? held.zero_motion : Texture(),
       .change = held.plan.sizes.image == plan.sizes.image ? held.change : Texture(),
       .canvas_motion = (plan.canvas_motion
                             ? same_canvas && held.canvas_motion ? held.canvas_motion
-                            : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R16G16_FLOAT, UAV, COMPUTE_READ, L"Uplift canvas motion")
+                            : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R16G16_FLOAT, UAV, COMPUTE_READ, L"Nexus canvas motion")
                             : Texture()),
       .private_color = (private_color ? held.plan.sizes.private_color == plan.sizes.private_color && held.private_color ? held.private_color
                                : CreateTexture(plan.sizes.private_color, DXGI_FORMAT_R16G16B16A16_FLOAT, UAV, COMPUTE_READ,
-                                               L"Uplift pre-SR colour")
+                                               L"Nexus pre-SR colour")
                                : Texture()),
       .plan = plan,
       .last_use = held.last_use,
   };
   if (plan.native_depth) created.native_depth = same_canvas && held.native_depth ? held.native_depth
-      : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R32_FLOAT, UAV, COMPUTE_READ, L"Uplift native NR depth");
+      : CreateTexture(plan.sizes.canvas, DXGI_FORMAT_R32_FLOAT, UAV, COMPUTE_READ, L"Nexus native NR depth");
   const bool complete = created.model_a && created.model_b
                         && (plan.copy_format == DXGI_FORMAT_UNKNOWN || created.source_copy)
                         && (!plan.canvas_motion || created.canvas_motion) && (!private_color || created.private_color);
@@ -461,7 +461,7 @@ bool NrPipeline::EnsureChange(bool required) {
   }
   if (set.change) return true;
   set.change = CreateTexture(set.plan.sizes.image, DXGI_FORMAT_R16G16B16A16_FLOAT,
-                             D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ, L"Uplift change field");
+                             D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ, L"Nexus change field");
   if (!set.change) return false;
   set.bytes += bytes;
   return true;
@@ -488,18 +488,18 @@ bool NrPipeline::EnsureLook(const LookPlan& plan) {
     created.bytes += size.Pixels() * bytes_per_pixel;
     return CreateTexture(size, format, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ, name);
   };
-  created.basis = make(plan.shape, plan.image, DXGI_FORMAT_R16G16_FLOAT, 4u, L"Uplift look basis");
-  created.gauss = make(plan.shape, created.atlas.size, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Uplift look pyramid");
-  created.peaks = make(plan.shape, created.atlas.size, DXGI_FORMAT_R16_FLOAT, 2u, L"Uplift look peaks");
+  created.basis = make(plan.shape, plan.image, DXGI_FORMAT_R16G16_FLOAT, 4u, L"Nexus look basis");
+  created.gauss = make(plan.shape, created.atlas.size, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Nexus look pyramid");
+  created.peaks = make(plan.shape, created.atlas.size, DXGI_FORMAT_R16_FLOAT, 2u, L"Nexus look peaks");
   for (Texture& history : created.history) {
-    history = make(plan.stabilize, history_size, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Uplift look history");
+    history = make(plan.stabilize, history_size, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Nexus look history");
   }
   for (Texture& history : created.detail_history) {
-    history = make(plan.detail, plan.image, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Uplift look detail history");
+    history = make(plan.detail, plan.image, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Nexus look detail history");
   }
-  created.state = make(plan.stabilize, LOOK_STATE_SIZE, DXGI_FORMAT_R32G32B32A32_FLOAT, LOOK_STATE_BYTES_PER_PIXEL, L"Uplift look state");
+  created.state = make(plan.stabilize, LOOK_STATE_SIZE, DXGI_FORMAT_R32G32B32A32_FLOAT, LOOK_STATE_BYTES_PER_PIXEL, L"Nexus look state");
   for (Texture& history : created.change_history) {
-    history = make(plan.change, plan.image, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Uplift change history");
+    history = make(plan.change, plan.image, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Nexus change history");
   }
   const bool complete = (!plan.shape || (created.basis && created.gauss && created.peaks))
                         && (!plan.stabilize || (created.history[0] && created.history[1] && created.state))
@@ -538,7 +538,7 @@ NrPipeline::ExposureChoice NrPipeline::ChooseExposure(color::Encoding encoding, 
   }
   if (decision.WantsState() && !set_->exposure.state) {
     set_->exposure.state = CreateTexture(STATE_SIZE, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, PIXEL_AND_COMPUTE_READ,
-                                    L"Uplift exposure state");
+                                    L"Nexus exposure state");
     set_->exposure.snap = true;  // undefined until the meter's first snap
   }
   const ExposureOutcome outcome = PickExposure(decision, config_.fixes, game_exposure, static_cast<bool>(set_->exposure.state), set_->auto_exposure);
@@ -637,7 +637,7 @@ void NrPipeline::RecordMeter(ID3D12GraphicsCommandList* list, uint32_t slot, col
                                                 IID_PPV_ARGS(&set_->check.readback)))) {
       return;
     }
-    set_->check.readback->SetName(L"Uplift exposure check readback");
+    set_->check.readback->SetName(L"Nexus exposure check readback");
     const D3D12_RANGE read = {.Begin = 0u, .End = CHECK_SLOTS * CHECK_STRIDE};
     void* mapped = nullptr;
     if (FAILED(set_->check.readback->Map(0u, &read, &mapped))) {
@@ -681,7 +681,7 @@ ID3D12Resource* NrPipeline::PrepareMaskCopy(const D3D12_RESOURCE_DESC* mask) {
   const nr::Size size = {static_cast<uint32_t>(mask->Width), mask->Height};
   if (!mask_.texture || mask_.size != size || mask_.format != mask->Format) {
     RetireMask();
-    Texture texture = CreateTexture(size, mask->Format, D3D12_RESOURCE_FLAG_NONE, PIXEL_AND_COMPUTE_READ, L"Uplift mask copy");
+    Texture texture = CreateTexture(size, mask->Format, D3D12_RESOURCE_FLAG_NONE, PIXEL_AND_COMPUTE_READ, L"Nexus mask copy");
     if (!texture) return nullptr;
     mask_ = {.texture = std::move(texture), .size = size, .format = mask->Format, .view_format = format->view_format,
              .bytes = size.Pixels() * format->bytes_per_pixel};
@@ -879,7 +879,7 @@ bool NrPipeline::Encode(ID3D12GraphicsCommandList* list, uint32_t slot, color::E
   if (needs_zero_motion && !intermediates.zero_motion) {
     const nr::Size size = intermediates.plan.sizes.canvas;
     intermediates.zero_motion = CreateTexture(size, DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
-                                               COMPUTE_READ, L"Uplift zero motion");
+                                               COMPUTE_READ, L"Nexus zero motion");
     if (!intermediates.zero_motion) return false;
     intermediates.bytes += size.Pixels() * MOTION_BYTES_PER_PIXEL;
   }
@@ -1047,7 +1047,7 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
     inputs.motion = target.dlss_motion;
     motion_source = MotionSource::PRESENT_COPY;
   } else if (target.launchpad_motion.resource != nullptr) {
-    // LaunchPad's motion, written by Uplift.fx this frame, in back-buffer pixels. Never bound as it is. The
+    // LaunchPad's motion, written by Nexus.fx this frame, in back-buffer pixels. Never bound as it is. The
     // motion copy resamples it to the work image in its pixels, drops non-finite vectors and clamps the rest (motion_cs.hlsl), as the DLSS copy does,
     // and NR binds the result whole at a scale of (1, 1), right at every Resolution.
     if (const nr::BoundResource converted =
@@ -1455,7 +1455,7 @@ PipelineResult NrPipeline::RecordPreSr(ID3D12GraphicsCommandList* list, const Ua
   }
   const D3D12_RESOURCE_DESC description = color.resource->GetDesc();
   const std::optional<color::UavFormatInfo> format = color::DescribeUavFormat(description.Format);
-  // A 2D, single-sample texture Uplift reads through a typed, non-sRGB view.
+  // A 2D, single-sample texture Nexus reads through a typed, non-sRGB view.
   if (!format || description.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || description.DepthOrArraySize != 1u
       || description.SampleDesc.Count != 1u) {
     return {.reason = nr::SkipReason::UNSUPPORTED_FORMAT};
@@ -1786,7 +1786,7 @@ nr::BoundResource NrPipeline::ConvertDlssMotion(ID3D12GraphicsCommandList* list,
   if (dlss_present_motion_.size != size || !dlss_present_motion_.texture) {
     RetireDlssPresentMotion();
     dlss_present_motion_.texture = CreateTexture(size, DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ,
-                                                 L"Uplift DLSS motion for Present");
+                                                 L"Nexus DLSS motion for Present");
     if (!dlss_present_motion_.texture) {
       dlss_present_motion_ = {};
       WarnOnce(&dlss_present_motion_warned_, "Direct3D 12: no video memory for DLSS's motion copy for Present; NR runs on zero motion");
@@ -1830,7 +1830,7 @@ nr::BoundResource NrPipeline::ConvertLaunchpadMotion(ID3D12GraphicsCommandList* 
   if (launchpad_motion_.size != work.image || !launchpad_motion_.texture) {
     RetireLaunchpadMotion();
     launchpad_motion_.texture = CreateTexture(work.image, DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, COMPUTE_READ,
-                                              L"Uplift Launchpad motion");
+                                              L"Nexus Launchpad motion");
     if (!launchpad_motion_.texture) {
       launchpad_motion_ = {};
       WarnOnce(&launchpad_motion_warned_, "Direct3D 12: no video memory for Launchpad's motion conversion; NR runs on zero motion");
@@ -1840,7 +1840,7 @@ nr::BoundResource NrPipeline::ConvertLaunchpadMotion(ID3D12GraphicsCommandList* 
   }
   ID3D12Resource* const target = launchpad_motion_.texture.Get();
   Transition(list, target, COMPUTE_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-  // UPLIFT_MV holds back-buffer (region) pixels: times MotionScale, and times image / region into the work image's pixels (Resolution below Full).
+  // NEXUS_MV holds back-buffer (region) pixels: times MotionScale, and times image / region into the work image's pixels (Resolution below Full).
   const bool recorded = color_.RecordMotion(list, slot,
                                             {
                                                 .source = motion.resource,
@@ -1860,4 +1860,4 @@ nr::BoundResource NrPipeline::ConvertLaunchpadMotion(ID3D12GraphicsCommandList* 
   return {.resource = target};
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

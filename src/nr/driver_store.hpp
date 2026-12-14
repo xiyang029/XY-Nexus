@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <functional>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // The user-mode driver modules whose folder holds the running driver's NGX core.
 inline constexpr wchar_t D3D_DRIVER_MODULE[] = L"nvwgf2umx.dll";    // loaded by a Direct3D game
@@ -38,4 +38,4 @@ enum class StorePackages : uint8_t {
 // 3 and 5.
 [[nodiscard]] std::filesystem::path NewestStoreCore(const std::filesystem::path& repository, StorePackages packages);
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

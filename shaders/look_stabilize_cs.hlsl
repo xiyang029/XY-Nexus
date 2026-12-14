@@ -25,19 +25,19 @@ cbuffer StabilizeConstants : register(b0) {
   uint reserved1;
 };
 
-static const uint STABILIZE_CUT = UPLIFT_STABILIZE_CUT;
-static const uint STABILIZE_DETAIL = UPLIFT_STABILIZE_DETAIL;
-static const uint STABILIZE_FLAG_RESET = UPLIFT_STABILIZE_FLAG_RESET;    // this frame starts the history afresh
-static const uint STABILIZE_FLAG_MOTION = UPLIFT_STABILIZE_FLAG_MOTION;   // Motion: reproject, and drop history where the image changed
-static const uint STABILIZE_FLAG_VECTORS = UPLIFT_STABILIZE_FLAG_VECTORS;  // t2 holds motion vectors; without them Motion is change-gated static
-static const float SCENE_CUT_STOPS = UPLIFT_SCENE_CUT_MEAN_STOPS;
+static const uint STABILIZE_CUT = NEXUS_STABILIZE_CUT;
+static const uint STABILIZE_DETAIL = NEXUS_STABILIZE_DETAIL;
+static const uint STABILIZE_FLAG_RESET = NEXUS_STABILIZE_FLAG_RESET;    // this frame starts the history afresh
+static const uint STABILIZE_FLAG_MOTION = NEXUS_STABILIZE_FLAG_MOTION;   // Motion: reproject, and drop history where the image changed
+static const uint STABILIZE_FLAG_VECTORS = NEXUS_STABILIZE_FLAG_VECTORS;  // t2 holds motion vectors; without them Motion is change-gated static
+static const float SCENE_CUT_STOPS = NEXUS_SCENE_CUT_MEAN_STOPS;
 
 Texture2D<float4> gauss_atlas : register(t0);
 Texture2D<float4> previous_texture : register(t1);  // last frame's history: the level atlas, or the detail texture
 Texture2D<float4> motion_texture : register(t2);    // current -> previous
 Texture2D<float4> change_texture : register(t3);    // DETAIL: C
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> current_texture : register(u0);  // this frame's history
-UPLIFT_IMAGE_FORMAT("rgba32f") RWTexture2D<float4> state_texture : register(u1);    // 1x1: (the top level's mean ℓ_M, scene cut, set, 0)
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> current_texture : register(u0);  // this frame's history
+NEXUS_IMAGE_FORMAT("rgba32f") RWTexture2D<float4> state_texture : register(u1);    // 1x1: (the top level's mean ℓ_M, scene cut, set, 0)
 
 // u(p) in UV, current -> previous: the vectors times their scale over their rect (tools/nrspike's e9).
 // Zero without vectors.
@@ -97,7 +97,7 @@ void main(uint3 id : SV_DispatchThreadID) {
   const uint2 size = LevelSize(image, level);
   if (id.x >= size.x || id.y >= size.y) return;
   const int2 base = int2(LevelOffset(image, level), 0);
-  const int2 first_offset = (flags & UPLIFT_STABILIZE_FLAG_PACKED_HISTORY) != 0u ? base : int2(0, 0);
+  const int2 first_offset = (flags & NEXUS_STABILIZE_FLAG_PACKED_HISTORY) != 0u ? base : int2(0, 0);
   const int2 history_base = base - first_offset;
   current_texture[uint2(history_base) + id.xy] = Blend(gauss_atlas.Load(int3(base + int2(id.xy), 0)), id.xy, history_base, size);
   const uint second = min(level + 1u, levels);

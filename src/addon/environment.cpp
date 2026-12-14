@@ -19,7 +19,7 @@
 
 #include "nr/process_modules.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 bool FindNvidiaAdapterLuid(LUID* luid) {
   Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
@@ -46,7 +46,7 @@ std::optional<std::filesystem::path> LocateSnippet(const SnippetSearch& search) 
     if (std::filesystem::is_regular_file(configured, error)) return configured;
     return std::nullopt;
   }
-  // 1.1.4: the GITC-Uplift folder next to the add-on first (see RUNTIME_FOLDER), then the add-on's and the game's own folders, as before.
+  // 1.1.4: the XY-Nexus folder next to the add-on first (see RUNTIME_FOLDER), then the add-on's and the game's own folders, as before.
   const std::filesystem::path runtime_folder = (search.addon_directory.empty() ? std::filesystem::path() : search.addon_directory / RUNTIME_FOLDER);
   for (const std::filesystem::path& directory : {runtime_folder, search.addon_directory, search.game_directory}) {
     if (directory.empty()) continue;
@@ -149,4 +149,4 @@ bool IsEnvironmentMarkerSet(const wchar_t* name) {
   return length > 0u || GetLastError() != ERROR_ENVVAR_NOT_FOUND;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

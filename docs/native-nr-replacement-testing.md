@@ -9,7 +9,7 @@ parameter scope, inputs/output and failure behavior. The INI stores
 `NativeNrMode=0/1/2/3` in that order, defaulting to Off. The three former boolean
 keys are no longer read or written; there is no migration.
 The master switch gates all active modes. When native NR is disabled or absent,
-ordinary Uplift follows Source. The Streamline model adapter applies only to
+ordinary Nexus follows Source. The Streamline model adapter applies only to
 parameter mode, preserving the game's feature lifetime and handle.
 
 ## After / Replace
@@ -18,7 +18,7 @@ Both modes read Color, Depth and Motion from the native evaluate, together with
 DepthInverted to interpret the captured depth.
 After runs on the tracked D3D12 list after a successful original call, reading
 Color rather than choosing Output as its source. Replace records before the
-original and skips it only if Uplift successfully writes Output. Failed,
+original and skips it only if Nexus successfully writes Output. Failed,
 unsupported or untracked replacements retain the original game call.
 If Color aliases Output, it naturally contains whatever the original call
 wrote when After runs. Neither mode preserves a separate pre-call Color copy.
@@ -46,15 +46,15 @@ restore the input immediately, avoiding a redundant intermediate SRV state on
 aliased Output. Direct Color restores its entry state on success and every early
 return. Only mip 0 is transitioned; other mip states are preserved.
 
-All processing settings come from Uplift: model, controls, pass count, encoding,
+All processing settings come from Nexus: model, controls, pass count, encoding,
 exposure policy, diffuse white, transfer, motion scale, depth direction,
-resolution, FOV and history. AUTO encoding follows Uplift's output colour-space
+resolution, FOV and history. AUTO encoding follows Nexus's output colour-space
 policy. GAME depth direction follows the same native evaluate's
 `DLSSNR.DepthInverted` flag (signed or unsigned integer), defaulting to
-non-inverted when absent. An explicit Uplift depth-direction setting overrides
+non-inverted when absent. An explicit Nexus depth-direction setting overrides
 that flag. Native create flags, exposure texture/scales, jitter, reset, control mask, backbuffer, UI,
 alpha and UI-correction flags are neither read nor forwarded. History resets
-are owned by Uplift (mode/feature/layout changes and skipped work).
+are owned by Nexus (mode/feature/layout changes and skipped work).
 
 Foveated depth and motion follow the same work grid as Color, with a dedicated
 depth descriptor table. Missing or unsupported warped depth binds null.
@@ -65,15 +65,15 @@ route, so ordinary DLSS running first cannot starve native After/Replace. This
 prediction expires after an interval without fresh primary-native activity;
 disabled and auxiliary calls cannot renew it. A first native call arriving after
 ordinary NR ran takes over on the next interval, avoiding a second temporal chain.
-Successful game evaluations are observed while Uplift is off, so a hotkey enable
-can use the native stage immediately. At a Present-to-native handoff, Uplift
+Successful game evaluations are observed while Nexus is off, so a hotkey enable
+can use the native stage immediately. At a Present-to-native handoff, Nexus
 leaves the game in charge until the GPU finishes using shared NR buffers at Present.
 
 ## Parameter overrides
 
 Only Style, Intensity, Local Tone, Local Structure, Skin Structure and Auto Mask
 are temporarily written to existing native keys, with original types/values
-restored after success or failure. MaskBlendMode is used by Uplift's own passes;
+restored after success or failure. MaskBlendMode is used by Nexus's own passes;
 parameter mode leaves the game's mask mode unchanged.
 
 ## Validation
@@ -81,17 +81,17 @@ parameter mode leaves the game's mask mode unchanged.
 From a Visual Studio x64 developer shell at the repository root, after configuring release:
 
 ```bat
-cmake --build build/release --target uplift_native_nr_regression uplift_hud_present_regression uplift_nr_regression uplift_vk_nr_regression
-build\release\uplift_native_nr_regression.exe
-build\release\uplift_hud_present_regression.exe
-build\release\uplift_nr_regression.exe
-build\release\uplift_vk_nr_regression.exe
+cmake --build build/release --target nexus_native_nr_regression nexus_hud_present_regression nexus_nr_regression nexus_vk_nr_regression
+build\release\nexus_native_nr_regression.exe
+build\release\nexus_hud_present_regression.exe
+build\release\nexus_nr_regression.exe
+build\release\nexus_vk_nr_regression.exe
 ```
 
 Native tests cover:
 mode/config round-trips, invalid-value handling and resets, a strict native
 parameter-read allowlist, native depth-direction capture and explicit overrides
-through both After/Replace chains, Uplift-owned processing settings, real wrapper
+through both After/Replace chains, Nexus-owned processing settings, real wrapper
 six-key restoration, replacement dispatch,
 fallback and duplicate prevention, history, auxiliary views, separate/aliased
 Color/Output, atlas pixels, source states, RGBA32F and a depth/motion FOV pixel
@@ -124,7 +124,7 @@ zero-weight neighbours. The forward FOV map now returns only coordinates,
 removing its unused inverse-density result and duplicated density integral.
 No resolution floor, edge-density limit or motion endpoint mapping changes.
 
-Run uplift_nr_regression and uplift_vk_nr_regression for 116 impulse-footprint
+Run nexus_nr_regression and nexus_vk_nr_regression for 116 impulse-footprint
 cases per backend, covering both filters, compute/Present or sampled/in-place,
 native axes, FOV centre/ramp/edge, zero falloff, odd extents and a 5K-wide grid.
 Outside each interpolation footprint pixels must remain bit-exact originals;
@@ -181,7 +181,7 @@ next at `+0`, GUID at `+8`, size_t version at `+0x18`. The set-data function
 reads `+0x38` only for version >= 2, normalizes to version 4 and stores a
 per-viewport 0x50-byte copy. Version 2 ends at `+0x44` (size 0x48); version 3
 adds a uint32 at `+0x44` (size 0x48); version 4 adds a uint32 at `+0x48`
-(size 0x50). Only versions 2-4 are accepted by Uplift.
+(size 0x50). Only versions 2-4 are accepted by Nexus.
 
 The options `+0x38` word goes to the evaluation packet `+0x10c`: caller
 RVA `0x3ecfd` -> stack `rbp+0x13c`, packet starts at `rbp+0x30`;
@@ -192,7 +192,7 @@ on a change. RVA `0x3adbe` passes it directly to NGX key
 
 In the supplied `nvngx_dlssnr.dll`, the preset-key read at RVA `0x17cfd`
 is followed by `btr ecx, 0x1f` at `0x17d1a`. Bit 31 is stripped before
-network selection. Uplift preserves that bit from the game while selecting
+network selection. Nexus preserves that bit from the game while selecting
 its existing network IDs 1 (Legacy) or 2 (Small FP8). All other panel IDs
 restore the last unmodified game preset, including its flag.
 

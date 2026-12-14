@@ -10,7 +10,7 @@
 #include "nr/log.hpp"
 #include "nvfp4/NrFfnV2.h"
 
-namespace uplift::nr {
+namespace nexus::nr {
 namespace {
 
 constexpr uint32_t MAX_CONSECUTIVE_FAILURES = 3u;
@@ -960,4 +960,4 @@ SessionStatus Session::Status() const {
   return status;
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

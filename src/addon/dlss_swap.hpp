@@ -10,12 +10,12 @@
 #include "ngx_hooks/feature_registry.hpp"
 #include "ngx_hooks/ngx_api.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 class NgxRouting;
 
 // The live DLSS-SR preset switch (2026-10-25): the panel's DLSSPreset<Mode> choices applied by
-// evaluating Uplift's own SuperSampling feature instead of the game's. A DLSS feature reads its render
+// evaluating Nexus's own SuperSampling feature instead of the game's. A DLSS feature reads its render
 // preset (J-M) once, at creation, so a choice cannot reach the game's existing feature: the swap creates
 // one through the game's NGX core -- the game's device, the game's command list, the game's own runtime
 // DLL -- with the chosen preset keys and the game feature's create snapshot (dimensions, flags), and
@@ -56,7 +56,7 @@ class DlssSwap {
   void OnCoreShutdown(ngx_hooks::NgxApi api, const void* device);
 
  private:
-  // One game feature's swap: the feature Uplift created for it and the choices it was created with.
+  // One game feature's swap: the feature Nexus created for it and the choices it was created with.
   struct SwapState {
     ngx_hooks::NgxApi api = ngx_hooks::NgxApi::D3D12;
     const void* device = nullptr;
@@ -98,4 +98,4 @@ class DlssSwap {
   uint64_t frames_ = 0u;             // advanced by every BeforeEvaluate, for the retire and retry delays
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

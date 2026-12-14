@@ -9,7 +9,7 @@
 
 #include <string>
 
-namespace uplift::xmx::model {
+namespace nexus::xmx::model {
 
 // 5 generated frames per real frame: what the ported model serves (1.8's 3x-6x). The game's own
 // DLSS-G setting picks the count it actually asks for (DLSSG.MultiFrameCount, 1..5); this is only
@@ -20,4 +20,4 @@ inline constexpr uint32_t kGeneratedFrames = 5;
 // the process then keeps NVIDIA's generation for this frame, never a half-published model.
 bool Publish(HMODULE frame_generation, HMODULE latency, std::string& error);
 
-}  // namespace uplift::xmx::model
+}  // namespace nexus::xmx::model

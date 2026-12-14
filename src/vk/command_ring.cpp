@@ -4,7 +4,7 @@
 
 #include <format>
 
-namespace uplift::vk {
+namespace nexus::vk {
 namespace {
 
 CommandRing::Status StatusOf(VkResult result) {
@@ -38,7 +38,7 @@ std::unique_ptr<CommandRing> CommandRing::Create(const NrFunctions& functions, V
   }
   if (!made) {
     ring->Destroy();  // nothing was submitted yet
-    *error = std::format("Uplift's own command buffers could not be made on the effect queue's family {}", family);
+    *error = std::format("Nexus's own command buffers could not be made on the effect queue's family {}", family);
     return nullptr;
   }
   return ring;
@@ -162,4 +162,4 @@ void CommandRing::Destroy() {
   begun_ = false;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

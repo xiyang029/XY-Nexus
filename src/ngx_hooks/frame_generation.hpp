@@ -5,7 +5,7 @@
 #include <deque>
 #include <optional>
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 struct FrameGenState {
   bool active = false;
@@ -35,4 +35,4 @@ class FrameGenDetector {
   bool from_ngx_ = false;
 };
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

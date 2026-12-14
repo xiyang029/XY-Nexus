@@ -19,7 +19,7 @@
 #include "nr/log.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::helper {
+namespace nexus::helper {
 
 // Routes nr:: logging into the control block's log ring (the add-on re-logs each line as "helper: <message>"), up to
 // `max_level`. Each record is the level as an ASCII digit, then the message.
@@ -65,7 +65,7 @@ class Helper {
 
   // Serves requests until QUIT or IDLE_EXIT without a request (returns 0); returns 1 if the request event fails.
   int Loop();
-#ifdef UPLIFT_HELPER_IDENTITY_NR
+#ifdef NEXUS_HELPER_IDENTITY_NR
   // The test build only: every IdentityHost an ATTACH makes from here moves the picture up one row (testing::IdentityHost::SetShift).
   void SetIdentityShift(bool shift) { identity_shift_ = shift; }
 #endif
@@ -92,7 +92,7 @@ class Helper {
   bool settings_loaded_ = false;
   std::optional<nr::MemoryInfo> last_game_memory_;  // the add-on's figures, for RealHost::QueryMemory
   bool snippet_found_ = false;
-#ifdef UPLIFT_HELPER_IDENTITY_NR
+#ifdef NEXUS_HELPER_IDENTITY_NR
   bool identity_shift_ = false;  // SetIdentityShift
 #endif
   uint64_t busy_skips_ = 0u;
@@ -102,4 +102,4 @@ class Helper {
   Heartbeat heartbeat_;  // declared last: its thread stops first
 };
 
-}  // namespace uplift::helper
+}  // namespace nexus::helper

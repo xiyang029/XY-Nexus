@@ -12,7 +12,7 @@
 #include "sources/motion_source.hpp"
 #include "sources/work_size.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The Details line of a split chain: the stage groups and their canvases.
 inline constexpr char CHAIN_LINE[] = "Chain: {}";
@@ -83,4 +83,4 @@ class StageBook {
   std::array<StageEntry<Extra>, STAGE_COUNT> entries_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

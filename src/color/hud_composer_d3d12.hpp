@@ -13,7 +13,7 @@
 #include "color/color_pipeline.hpp"
 #include "color/hud_gpu_timing_d3d12.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
 // HUD-less (design §4): the Direct3D 12 composer. Begin reserves N. NR snapshots the game's H directly, then decodes into N.
 // End reuses that snapshot to put the HUD back: back buffer = F + (1 - A) * (N - H), F the frame NR left untouched; Close always
@@ -61,12 +61,12 @@ class HudComposerD3D12 {
   [[nodiscard]] std::shared_ptr<const void> Owner() const;
   // Frees retired rings whose presents have passed, whose work finished and whose N nobody holds.
   void Retire(uint64_t present_number);
-  // No longer wanted (UICorrection left On, or DLSS-G stopped reading Uplift's output): the ring retires as on a size change.
+  // No longer wanted (UICorrection left On, or DLSS-G stopped reading Nexus's output): the ring retires as on a size change.
   void Release(uint64_t present_number);
   void Destroy();
 
  private:
-  friend struct uplift::testing::HudGpuTimingProbe;
+  friend struct nexus::testing::HudGpuTimingProbe;
   struct Image {
     Microsoft::WRL::ComPtr<ID3D12Resource> resource;
   };
@@ -108,4 +108,4 @@ class HudComposerD3D12 {
   uint32_t next_slot_ = 0u;
 };
 
-}  // namespace uplift::color
+}  // namespace nexus::color

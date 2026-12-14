@@ -17,7 +17,7 @@
 #include "text/effect_names.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -34,7 +34,7 @@ constexpr FormatMap FORMATS[] = {
     {D3DFMT_A2R10G10B10, D3DFMT_A2B10G10R10, DXGI_FORMAT_R10G10B10A2_UNORM, 4u},
     {D3DFMT_A16B16G16R16F, D3DFMT_A16B16G16R16F, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u},
 };
-// UPLIFT_MASK. ReShade makes an R8 texture X8R8G8B8 on D3D9 (its own override), so the mask crosses as 4-byte BGRA and NR
+// NEXUS_MASK. ReShade makes an R8 texture X8R8G8B8 on D3D9 (its own override), so the mask crosses as 4-byte BGRA and NR
 // reads the red channel. Every DXGI format here is one color::DescribeMaskFormat accepts. BLOCK reads back in the source's own format.
 constexpr FormatMap MASK_FORMATS[] = {
     {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, DXGI_FORMAT_B8G8R8A8_UNORM, 4u},
@@ -43,7 +43,7 @@ constexpr FormatMap MASK_FORMATS[] = {
     {D3DFMT_R32F, D3DFMT_R32F, DXGI_FORMAT_R32_FLOAT, 4u},
     {D3DFMT_A16B16G16R16F, D3DFMT_A16B16G16R16F, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u},
 };
-// LaunchPad's UPLIFT_MV (RG16F on ReShade's D3D9 backend is G16R16F).
+// LaunchPad's NEXUS_MV (RG16F on ReShade's D3D9 backend is G16R16F).
 constexpr FormatMap MOTION_FORMAT = {D3DFMT_G16R16F, D3DFMT_G16R16F, DXGI_FORMAT_R16G16_FLOAT, 4u};
 
 const FormatMap* FindFormat(std::span<const FormatMap> table, D3DFORMAT format) {
@@ -97,7 +97,7 @@ std::unique_ptr<D3D9Client> D3D9Client::Create(IDirect3DDevice9* device, std::st
   }
   // WARP and other vendors are refused, as on D3D12 (addon::IsNvidiaDevice); cross-adapter sharing is out of scope.
   if (identifier.VendorId != addon::NVIDIA_VENDOR_ID) {
-    return fail(uplift::text::NVIDIA_GPU_REQUIRED_LINE);
+    return fail(nexus::text::NVIDIA_GPU_REQUIRED_LINE);
   }
   std::unique_ptr<D3D9Client> client(new D3D9Client());
   client->device_ = device;
@@ -202,7 +202,7 @@ ipc::Target D3D9Client::Describe(IDirect3DSurface9* source, bool running, bool a
     problem = std::format("Unsupported back-buffer format (D3DFMT {})", static_cast<int>(description.Format));
   } else if (at_present && description.MultiSampleType != D3DMULTISAMPLE_NONE) {
     // GetRenderTargetData refuses these, and ReShade resolves them only for the effects: at the marker NR reads that copy.
-    problem = "Multisampled back buffers need the Uplift technique on Direct3D 9: NR then runs on ReShade's resolved copy";
+    problem = "Multisampled back buffers need the Nexus technique on Direct3D 9: NR then runs on ReShade's resolved copy";
   }
   const bool usable = (running && problem.empty());
   if (!usable) {
@@ -247,7 +247,7 @@ ipc::Target D3D9Client::Describe(IDirect3DSurface9* source, bool running, bool a
       } else {
         const bool memory = (result == E_OUTOFMEMORY || result == D3DERR_OUTOFVIDEOMEMORY);
         problem = (memory ? NotEnoughMemory("Direct3D 9 error", static_cast<uint32_t>(result))
-                          : std::format("The back buffer cannot be copied for Uplift's helper (D3DFMT {}, HRESULT {:#010x})",
+                          : std::format("The back buffer cannot be copied for Nexus's helper (D3DFMT {}, HRESULT {:#010x})",
                                         static_cast<int>(description.Format), static_cast<uint32_t>(result)));
         failure_ = Failure{.width = description.Width, .height = description.Height, .format = description.Format, .text = problem};
         nr::Log(nr::LogLevel::WARN, problem);
@@ -323,7 +323,7 @@ D3D9Client::Ensure D3D9Client::EnsureImage(Image* image, ipc::RequestKind kind, 
   ReleaseImage(image);
   if (*failure && (*failure)->width == width && (*failure)->height == height && (*failure)->format == map.source) return Ensure::FAILED;
   const bool is_mask = (kind == ipc::RequestKind::SHARE_MASK);
-  const std::string_view name = (is_mask ? uplift::text::UPLIFT_MASK_TEXTURE : uplift::text::UPLIFT_MOTION_TEXTURE);
+  const std::string_view name = (is_mask ? nexus::text::NEXUS_MASK_TEXTURE : nexus::text::NEXUS_MOTION_TEXTURE);
   // KMT: the add-on's own shared render-target twin, which the helper opens by its handle. BLOCK: the SYSTEMMEM surface the readback
   // fills (the source's format); the helper makes the block.
   ipc::Share share = {.width = width, .height = height, .dxgi_format = static_cast<uint32_t>(map.dxgi)};
@@ -346,7 +346,7 @@ D3D9Client::Ensure D3D9Client::EnsureImage(Image* image, ipc::RequestKind kind, 
   if (FAILED(result)) {
     const bool memory = (result == E_OUTOFMEMORY || result == D3DERR_OUTOFVIDEOMEMORY);
     problem = (memory ? NotEnoughMemory("Direct3D 9 error", static_cast<uint32_t>(result))
-                      : std::format("{} cannot be copied for Uplift's helper (D3DFMT {}, HRESULT {:#010x})", name,
+                      : std::format("{} cannot be copied for Nexus's helper (D3DFMT {}, HRESULT {:#010x})", name,
                                     static_cast<int>(map.source), static_cast<uint32_t>(result)));
   } else {
     const std::optional<ipc::Reply> reply = link.Share(kind, share);
@@ -358,13 +358,13 @@ D3D9Client::Ensure D3D9Client::EnsureImage(Image* image, ipc::RequestKind kind, 
       return Ensure::LATE;
     }
     if (reply->ok == 0u) {
-      problem = std::format("{} could not be shared with Uplift's helper (D3DFMT {}: {})", name, static_cast<int>(map.source),
+      problem = std::format("{} could not be shared with Nexus's helper (D3DFMT {}: {})", name, static_cast<int>(map.source),
                             ipc::TextOf(reply->error));
     } else if (!ex_) {
       HANDLE mapping = nullptr;
       const uint64_t remote = (is_mask ? reply->handles.mask : reply->handles.motion);
       if (remote == 0u || !link.Pull(remote, &mapping)) {
-        problem = std::format("{} could not be shared with Uplift's helper (D3DFMT {}: no block came)", name, static_cast<int>(map.source));
+        problem = std::format("{} could not be shared with Nexus's helper (D3DFMT {}: no block came)", name, static_cast<int>(map.source));
       } else {
         image->pitch = (is_mask ? reply->handles.mask_row_pitch : reply->handles.motion_row_pitch);
         problem = MapBlock((is_mask ? "mask" : "motion"), mapping, (is_mask ? reply->handles.mask_bytes : reply->handles.motion_bytes),
@@ -537,11 +537,11 @@ bool D3D9Client::Run(IDirect3DSurface9* source, IDirect3DTexture9* motion, addon
 
 std::string D3D9Client::Line() const {
   if (ex_) {
-    return std::format("Direct3D 9 ({}): NR runs in Uplift's 64-bit helper (Direct3D 9Ex shared texture, {:.1f} MiB)", BITNESS,
+    return std::format("Direct3D 9 ({}): NR runs in Nexus's 64-bit helper (Direct3D 9Ex shared texture, {:.1f} MiB)", BITNESS,
                        static_cast<double>(vram_bytes_) / BYTES_PER_MIB);
   }
-  return std::format("Direct3D 9 ({}): NR runs in Uplift's 64-bit helper (frames cross through shared memory, {:.1f} MiB)", BITNESS,
+  return std::format("Direct3D 9 ({}): NR runs in Nexus's 64-bit helper (frames cross through shared memory, {:.1f} MiB)", BITNESS,
                      static_cast<double>(view_bytes_) / BYTES_PER_MIB);
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

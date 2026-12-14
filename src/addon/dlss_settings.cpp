@@ -1,6 +1,6 @@
 #include "addon/dlss_settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 ngx_hooks::SrOverrides ToPresetOverrides(const ui::Settings& settings) {
   ngx_hooks::SrOverrides overrides;
@@ -28,4 +28,4 @@ ngx_hooks::SrOverrides ToRrPresetOverrides(const ui::Settings& settings) {
   overrides.presets.fill(value);  // one choice for every mode: RR's default does not vary by mode
   return overrides;
 }
-}  // namespace uplift::addon
+}  // namespace nexus::addon

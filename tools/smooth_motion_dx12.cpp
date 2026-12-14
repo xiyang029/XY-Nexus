@@ -14,8 +14,8 @@
 #include <stdexcept>
 #include <string>
 using Microsoft::WRL::ComPtr;
-using uplift::smooth_motion::Mode;
-using uplift::smooth_motion::Api;
+using nexus::smooth_motion::Mode;
+using nexus::smooth_motion::Api;
 namespace {
 std::atomic<unsigned> outputs{0};
 std::atomic<unsigned> unique_outputs{0};
@@ -105,11 +105,11 @@ int wmain(int argc, wchar_t** argv) {
   auto report = [&](const std::string& s) { std::puts(s.c_str()); std::fflush(stdout); log<<s<<std::endl; };
   try {
     if (pipeline<1 || pipeline>8) throw std::runtime_error("pipeline must be 1 through 8");
-    uplift::smooth_motion::Runtime runtime;
+    nexus::smooth_motion::Runtime runtime;
     auto instance=GetModuleHandleW(nullptr);
-    WNDCLASSW wc{}; wc.lpfnWndProc=Proc; wc.hInstance=instance; wc.lpszClassName=L"UpliftSmoothMotionDX12";
+    WNDCLASSW wc{}; wc.lpfnWndProc=Proc; wc.hInstance=instance; wc.lpszClassName=L"NexusSmoothMotionDX12";
     RegisterClassW(&wc);
-    HWND hwnd=CreateWindowW(wc.lpszClassName,L"Uplift DX12 Smooth Motion: Off/On/Off/On",WS_OVERLAPPEDWINDOW,
+    HWND hwnd=CreateWindowW(wc.lpszClassName,L"Nexus DX12 Smooth Motion: Off/On/Off/On",WS_OVERLAPPEDWINDOW,
                             80,80,1000,740,nullptr,nullptr,instance,nullptr);
     if (!hwnd) return 3;
     ShowWindow(hwnd,SW_SHOW);
@@ -196,7 +196,7 @@ int wmain(int argc, wchar_t** argv) {
         if(readback) report("READBACK unique="+std::to_string(unique)+" outputs="+std::to_string(count));
         report("app_fps="+std::to_string(presents/std::chrono::duration<double>(now-last).count())+" present_ms="+std::to_string(present_ms/presents)+" fence_ms="+std::to_string(fence_ms/presents)+" resource_ms="+std::to_string(resource_ms/presents)+" baseline="+std::to_string(baseline));
         csv<<seconds<<','<<stage<<','<<presents<<','<<count<<','<<runtime.Status()<<std::endl;
-        if (uplift::testing::SmoothMotionSample(seconds,stage,presents,count,!baseline && stage%2) &&
+        if (nexus::testing::SmoothMotionSample(seconds,stage,presents,count,!baseline && stage%2) &&
             (!readback || unique>=count*.8)) passed[stage]=true;
         presents=0; present_ms=0; fence_ms=0; resource_ms=0; last=now;
       }

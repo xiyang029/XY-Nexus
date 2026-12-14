@@ -16,7 +16,7 @@
 #include "nr/log.hpp"
 #include "nr/vk_handles.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 std::string DescribeD3D12(ID3D12Resource* resource) {
@@ -112,4 +112,4 @@ DlssSummary SummarizeEvaluate(ngx_hooks::NgxApi api, const ngx_hooks::DlssFrame&
   return summary;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

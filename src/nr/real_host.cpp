@@ -11,7 +11,7 @@
 #include "nr/log.hpp"
 #include "nvfp4/NrNvfp4.h"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 RealHost::RealHost(ID3D12Device* device, SnippetConfig config, std::function<std::optional<MemoryInfo>()> game_memory)
     : device_(device), config_(std::move(config)), game_memory_(std::move(game_memory)) {
@@ -43,13 +43,13 @@ NVSDK_NGX_Result RealHost::LoadRuntime() {
   // Session only reloads after its failed work has drained. Retry now, before new features evaluate,
   // so a transient NVFP4 failure does not survive Retry now or the automatic retry backoff.
   DlssNr::Nvfp4::Retry();
-  SetEnvironmentVariableW(UPLIFT_NR_RUNTIME_MARKER, L"1");
+  SetEnvironmentVariableW(NEXUS_NR_RUNTIME_MARKER, L"1");
   return bind_result;
 }
 
 void RealHost::UnloadRuntime() {
   snippet_.Unload();
-  SetEnvironmentVariableW(UPLIFT_NR_RUNTIME_MARKER, nullptr);
+  SetEnvironmentVariableW(NEXUS_NR_RUNTIME_MARKER, nullptr);
 }
 
 void RealHost::AbandonRuntime() {
@@ -100,4 +100,4 @@ void RealHost::Transition(ID3D12GraphicsCommandList* list, ID3D12Resource* resou
   list->ResourceBarrier(1u, &barrier);
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

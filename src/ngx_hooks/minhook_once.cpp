@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace uplift::hooks {
+namespace nexus::hooks {
 namespace {
 
 #if defined(_WIN64)
@@ -102,4 +102,4 @@ ToolPatch BehindPatch(const void* entry) {
 }
 #endif
 
-}  // namespace uplift::hooks
+}  // namespace nexus::hooks

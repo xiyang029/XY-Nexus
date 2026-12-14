@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Native Vulkan NR never runs on two queues at once; completion checks enforce this without a GPU wait, as in Direct3D 12's Timeline
 // stage checks. It keeps a split's DLSS-stage recordings (their tokens) with the queue each one's command
@@ -69,4 +69,4 @@ class VkStageWork {
   std::vector<const void*> queues_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

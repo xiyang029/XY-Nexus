@@ -1,6 +1,6 @@
 #include "ipc/settings_text.hpp"
 
-namespace uplift::ipc {
+namespace nexus::ipc {
 
 std::optional<std::string> TextConfigStore::Get(std::string_view key) const {
   const auto found = values_.find(key);
@@ -39,4 +39,4 @@ TextConfigStore TextConfigStore::Parse(std::string_view text) {
   return store;
 }
 
-}  // namespace uplift::ipc
+}  // namespace nexus::ipc

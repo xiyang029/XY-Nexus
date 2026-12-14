@@ -6,7 +6,7 @@
 
 #include "ngx_hooks/ngx_parameters.hpp"
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 namespace {
 
 constexpr double ASPECT_TOLERANCE = 0.01;
@@ -244,4 +244,4 @@ const NVSDK_NGX_Handle* FeatureRegistry::MainHandle(const void* device, nr::Size
   return chosen->first;
 }
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

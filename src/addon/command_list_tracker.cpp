@@ -8,9 +8,9 @@
 #include <unordered_map>
 #include <utility>
 
-#include "addon/uplift_catch.hpp"
+#include "addon/nexus_catch.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 namespace api = reshade::api;
@@ -48,7 +48,7 @@ void OnBindPipeline(api::command_list* cmd_list, api::pipeline_stage stages, api
       state->shadow.OnBindPipeline(static_cast<uint32_t>(stages), pipeline.handle);
     }
   }
-  UPLIFT_CATCH("bind_pipeline", )
+  NEXUS_CATCH("bind_pipeline", )
 }
 
 void OnBindDescriptorTables(api::command_list* cmd_list, api::shader_stage stages, api::pipeline_layout layout,
@@ -62,7 +62,7 @@ void OnBindDescriptorTables(api::command_list* cmd_list, api::shader_stage stage
                                            reinterpret_cast<const uint64_t*>(tables));
     }
   }
-  UPLIFT_CATCH("bind_descriptor_tables", )
+  NEXUS_CATCH("bind_descriptor_tables", )
 }
 
 void OnPushConstants(api::command_list* cmd_list, api::shader_stage stages, api::pipeline_layout /*layout*/,
@@ -75,7 +75,7 @@ void OnPushConstants(api::command_list* cmd_list, api::shader_stage stages, api:
                                     static_cast<const uint32_t*>(values));
     }
   }
-  UPLIFT_CATCH("push_constants", )
+  NEXUS_CATCH("push_constants", )
 }
 
 void OnPushDescriptors(api::command_list* cmd_list, api::shader_stage stages, api::pipeline_layout /*layout*/,
@@ -98,7 +98,7 @@ void OnPushDescriptors(api::command_list* cmd_list, api::shader_stage stages, ap
     }
     state->shadow.OnPushRootView(static_cast<uint32_t>(stages), layout_param, *type, address);
   }
-  UPLIFT_CATCH("push_descriptors", )
+  NEXUS_CATCH("push_descriptors", )
 }
 
 void OnExecuteSecondaryCommandList(api::command_list* cmd_list, api::command_list* /*secondary*/) {
@@ -108,7 +108,7 @@ void OnExecuteSecondaryCommandList(api::command_list* cmd_list, api::command_lis
       state->shadow.OnExecuteBundle();
     }
   }
-  UPLIFT_CATCH("execute_secondary_command_list", )
+  NEXUS_CATCH("execute_secondary_command_list", )
 }
 
 // Replay heaps, root signature, pipeline, tables and constants through ReShade; restore root descriptors natively.
@@ -258,4 +258,4 @@ void ReshadeDlssFrameHost::AttachToken(uint64_t token) {
   state_->recording_tokens.push_back(token);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

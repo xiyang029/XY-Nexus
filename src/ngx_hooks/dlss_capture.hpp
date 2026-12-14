@@ -8,7 +8,7 @@
 #include "nr/types.hpp"
 #include "nr/vk_handles.hpp"
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 // Native calls supply Color/Depth/Motion, depth direction and output geometry. No native processing controls.
 struct NativeNrInputs {
@@ -110,4 +110,4 @@ class ResetMerger {
   std::optional<std::chrono::steady_clock::time_point> last_passed_;
 };
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

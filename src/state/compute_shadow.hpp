@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <optional>
 
-namespace uplift::state {
+namespace nexus::state {
 
-// ReShade's enum values, compared as numbers: Uplift's pinned v6.0.0 headers predate some names.
+// ReShade's enum values, compared as numbers: Nexus's pinned v6.0.0 headers predate some names.
 // Checked in d3d12_command_list.cpp of ReShade 6.1.0 to 6.8.0.
 inline constexpr uint32_t SHADER_STAGE_COMPUTE = 0x20u;                 // api::shader_stage::compute
 inline constexpr uint32_t PIPELINE_STAGE_COMPUTE = 0x800u;              // api::pipeline_stage::compute_shader
@@ -72,7 +72,7 @@ class ComputeShadow {
 
   // True when every compute-state change since a Reset in `epoch` was seen and held.
   [[nodiscard]] bool Known(uint64_t epoch) const;
-  // Re-binds the recorded state after Uplift's own recording: heaps and root signature, pipeline, tables, constants,
+  // Re-binds the recorded state after Nexus's own recording: heaps and root signature, pipeline, tables, constants,
   // then native root views.
   void Replay(ReplayTarget& target, RestoreMode mode) const;
 
@@ -99,4 +99,4 @@ class ComputeShadow {
   uint8_t pool_used_ = 0u;
 };
 
-}  // namespace uplift::state
+}  // namespace nexus::state

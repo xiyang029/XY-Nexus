@@ -2,10 +2,10 @@
 
 #include <utility>
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
-// Direct3D 12 tags carry no description that Uplift trusts: the resource itself is asked (design §2).
+// Direct3D 12 tags carry no description that Nexus trusts: the resource itself is asked (design §2).
 void Describe(TaggedImage& image) {
   if (image.native == 0u) return;
   auto* const resource = reinterpret_cast<ID3D12Resource*>(static_cast<uintptr_t>(image.native));
@@ -63,4 +63,4 @@ HudBegun BeginHudD3D12(const HudPresentD3D12& present, ID3D12GraphicsCommandList
   return begun;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

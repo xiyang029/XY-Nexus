@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uplift::color {
+namespace nexus::color {
 namespace {
 
 constexpr float Y_RED = 0.2126390059f;
@@ -364,4 +364,4 @@ ExposureState GovernExposure(ExposureState previous, float anchor, float frame_s
   return {.exposure = exposure, .anchor = anchor, .set = true};
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

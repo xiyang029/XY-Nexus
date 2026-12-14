@@ -9,11 +9,11 @@
 #include "addon/environment.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
-std::filesystem::path UpliftStateDirectory() {
+std::filesystem::path NexusStateDirectory() {
   wchar_t* state_dir_override = nullptr;
-  if (_wdupenv_s(&state_dir_override, nullptr, L"UPLIFT_STATE_DIR") == 0 && state_dir_override != nullptr) {
+  if (_wdupenv_s(&state_dir_override, nullptr, L"NEXUS_STATE_DIR") == 0 && state_dir_override != nullptr) {
     const std::filesystem::path directory(state_dir_override);
     std::free(state_dir_override);
     return directory;
@@ -24,7 +24,7 @@ std::filesystem::path UpliftStateDirectory() {
   const std::filesystem::path root = ((_wdupenv_s(&local_app_data, nullptr, L"LOCALAPPDATA") == 0 && local_app_data != nullptr)
                                           ? std::filesystem::path(local_app_data)
                                           : std::filesystem::temp_directory_path(error))
-                                     / L"Uplift";
+                                     / L"Nexus";
   std::free(local_app_data);
   return root;
 }
@@ -99,4 +99,4 @@ void DeleteLatchMarker(const std::filesystem::path& marker_path) {
   std::filesystem::remove(marker_path, error);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

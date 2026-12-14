@@ -25,14 +25,14 @@ cbuffer MeterConstants : register(b0) {
 };
 
 // On Vulkan's After DLSS the source is DLSS's output, read in place from its storage view (u2), as the encode reads it.
-#if UPLIFT_VK_SOURCE_STORAGE
-UPLIFT_IMAGE_FORMAT(UPLIFT_VK_TARGET_FORMAT) RWTexture2D<float4> source_texture : register(u2);
-#define UPLIFT_LOAD_SOURCE(pixel) source_texture[uint2(pixel)]
+#if NEXUS_VK_SOURCE_STORAGE
+NEXUS_IMAGE_FORMAT(NEXUS_VK_TARGET_FORMAT) RWTexture2D<float4> source_texture : register(u2);
+#define NEXUS_LOAD_SOURCE(pixel) source_texture[uint2(pixel)]
 #else
 Texture2D<float4> source_texture : register(t0);
-#define UPLIFT_LOAD_SOURCE(pixel) source_texture.Load(int3((pixel), 0))
+#define NEXUS_LOAD_SOURCE(pixel) source_texture.Load(int3((pixel), 0))
 #endif
-UPLIFT_IMAGE_FORMAT("rgba32f") RWTexture2D<float4> state_texture : register(u0);  // (final multiplier, independent meter EV, last anchor, set)
+NEXUS_IMAGE_FORMAT("rgba32f") RWTexture2D<float4> state_texture : register(u0);  // (final multiplier, independent meter EV, last anchor, set)
 Texture2D<float> exposure_texture : register(t2);  // the game's exposure, as the encode binds it
 
 static const uint BINS = 96u;
@@ -66,7 +66,7 @@ void main(uint3 group_thread : SV_GroupThreadID) {
   for (uint cell = group_thread.x; cell < GRID_WIDTH * GRID_HEIGHT; cell += THREADS) {
     const float2 grid = (float2(cell % GRID_WIDTH, cell / GRID_WIDTH) + 0.5f) / float2(GRID_WIDTH, GRID_HEIGHT);
     const uint2 texel = uint2(source_x, source_y) + min(uint2(grid * float2(region)), region - 1u);
-    const float3 light = LinearLight(encoding, primaries, UPLIFT_LOAD_SOURCE(texel).rgb, input_scale);
+    const float3 light = LinearLight(encoding, primaries, NEXUS_LOAD_SOURCE(texel).rgb, input_scale);
     const float stops = log2(max(Luminance(light), 0.f) + exp2(LOW_STOPS));
     const uint bin = min(uint(max((stops - LOW_STOPS) / BIN_STOPS, 0.f)), BINS - 1u);
     InterlockedAdd(g_bins[bin], 1u);

@@ -27,9 +27,9 @@ python tools/prepare_xemfg_inputs.py --fetch-only
 离线构建已获取的版本：
 
 ```powershell
-$env:UPLIFT_XEMFG_OFFLINE = '1'
+$env:NEXUS_XEMFG_OFFLINE = '1'
 & .\build.cmd release
-Remove-Item Env:UPLIFT_XEMFG_OFFLINE
+Remove-Item Env:NEXUS_XEMFG_OFFLINE
 ```
 
 显式传入 --asi 路径时，在相邻 release-info.json 和 source/ 的见证下提取，不联网。普通构建使用此方式读取刚经过 fetch_deps.cmd 检查的缓存，避免一次构建重复下载。

@@ -9,7 +9,7 @@
 #include "ui/overlay.hpp"
 #include "ui/panel_font.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 namespace {
 
 class ContextScope {
@@ -156,4 +156,4 @@ void PanelContext::Suspend() {
   suspended_ = true;
 }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

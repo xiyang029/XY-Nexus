@@ -4,7 +4,7 @@
 
 #include "nr/types.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // An isolated DLSS viewport cannot supply motion for the whole Present image. A
 // full-size intermediate is allowed, since games often tone map it into the swapchain.
@@ -84,4 +84,4 @@ class PresentDlssProducer {
   Window window_;
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

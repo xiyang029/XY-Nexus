@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace uplift::sources {
+namespace nexus::sources {
 namespace {
 
 constexpr auto SETTLE_TIME = std::chrono::milliseconds(500);
@@ -103,4 +103,4 @@ void WorkSizeSettle::Reset() {
   custom_scale_.reset();
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

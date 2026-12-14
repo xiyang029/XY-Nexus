@@ -8,7 +8,7 @@
 #include <charconv>
 #include <optional>
 
-namespace uplift::smooth_motion {
+namespace nexus::smooth_motion {
 namespace {
 constexpr NvU32 kEnabled = 0xB0D384C0u;
 constexpr NvU32 kApiMask = 0xB0CC0875u;
@@ -106,7 +106,7 @@ int SyncProfile(const std::filesystem::path& executable, Mode mode, std::string&
     info.version = NVDRS_PROFILE_VER;
     app = {};
     app.version = NVDRS_APPLICATION_VER;
-    if (!CopyName(info.profileName, L"Uplift - " + name) || !CopyName(app.appName, name))
+    if (!CopyName(info.profileName, L"Nexus - " + name) || !CopyName(app.appName, name))
       return NVAPI_INVALID_ARGUMENT;
     status = NvAPI_DRS_CreateProfile(s, &info, &profile);
     if (status != NVAPI_OK) return status;
@@ -145,4 +145,4 @@ int SyncProfile(const std::filesystem::path& executable, Mode mode, std::string&
   else if (backup.empty()) backup = Encode(original[0]) + ":" + Encode(original[1]);
   return NVAPI_OK;
 }
-}  // namespace uplift::smooth_motion
+}  // namespace nexus::smooth_motion

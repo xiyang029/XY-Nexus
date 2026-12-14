@@ -8,7 +8,7 @@
 #include "xmx/generator.hpp"
 #include "xmx/vendor/cuda/cuda_route.h"
 
-namespace uplift::xmx {
+namespace nexus::xmx {
 namespace {
 
 // Report soon enough to diagnose a short game test, without logging every evaluate.
@@ -93,4 +93,4 @@ Status Snapshot() {
           route.fallbacks};
 }
 
-}  // namespace uplift::xmx
+}  // namespace nexus::xmx

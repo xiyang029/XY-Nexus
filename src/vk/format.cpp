@@ -1,6 +1,6 @@
 #include "vk/format.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 VkFormat VkFormatOf(DXGI_FORMAT format) {
   switch (format) {
@@ -31,4 +31,4 @@ DXGI_FORMAT SharedFormatOf(DXGI_FORMAT format) {
   }
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

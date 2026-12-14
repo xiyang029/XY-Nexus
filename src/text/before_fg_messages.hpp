@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace uplift::text {
+namespace nexus::text {
 
 enum class BeforeFgNote {
   NONE,
@@ -110,4 +110,4 @@ struct BeforeFgMessage {
   }
 };
 
-}  // namespace uplift::text
+}  // namespace nexus::text

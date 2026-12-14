@@ -4,7 +4,7 @@
 #include "vk/loader.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 DXGI_FORMAT PresentFormat(VkFormat format) {
   switch (format) {
@@ -99,26 +99,26 @@ BeforeFgVk::Frame BeforeFgVk::PrepareFrame(VkQueue queue, const VkPresentInfoKHR
   // This Present's tags are taken first, whatever happens below, so none outlive it.
   TakeResult taken;
   if (hud_.wanted && hud->tags != nullptr) taken = hud->tags->Take();
-  if (app.swapchainCount != 1u || !app.pSwapchains || !app.pImageIndices) return {.reason = uplift::text::PRIMARY_VK_SWAPCHAIN_LINE};
-  if (!app.waitSemaphoreCount || !app.pWaitSemaphores) return {.reason = uplift::text::GAME_COMPLETION_SIGNAL_LINE};
+  if (app.swapchainCount != 1u || !app.pSwapchains || !app.pImageIndices) return {.reason = nexus::text::PRIMARY_VK_SWAPCHAIN_LINE};
+  if (!app.waitSemaphoreCount || !app.pWaitSemaphores) return {.reason = nexus::text::GAME_COMPLETION_SIGNAL_LINE};
   const auto it = chains_.find(app.pSwapchains[0]);
-  if (it == chains_.end()) return {.reason = uplift::text::VERIFIED_VK_SWAPCHAIN_LINE};
+  if (it == chains_.end()) return {.reason = nexus::text::VERIFIED_VK_SWAPCHAIN_LINE};
   auto& chain = it->second;
   if (!chain.simple || (chain.space == color::ColorSpace::UNKNOWN && encoding == color::Encoding::AUTO) || chain.format == DXGI_FORMAT_UNKNOWN)
-    return {.reason = uplift::text::OUTER_VK_IMAGE_LINE};
+    return {.reason = nexus::text::OUTER_VK_IMAGE_LINE};
   constexpr VkImageUsageFlags required = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-  if ((chain.usage & required) != required) return {.reason = uplift::text::OUTER_VK_IMAGE_USAGE_LINE};
+  if ((chain.usage & required) != required) return {.reason = nexus::text::OUTER_VK_IMAGE_USAGE_LINE};
   const uint32_t index = app.pImageIndices[0];
-  if (index >= chain.images.size() || !chain.images[index].acquired) return {.reason = uplift::text::REAL_FRAME_ACQUISITION_LINE};
+  if (index >= chain.images.size() || !chain.images[index].acquired) return {.reason = nexus::text::REAL_FRAME_ACQUISITION_LINE};
   for (auto* ext = static_cast<const VkBaseInStructure*>(app.pNext); ext; ext = ext->pNext) {
     if (ext->sType != VK_STRUCTURE_TYPE_DEVICE_GROUP_PRESENT_INFO_KHR) continue;
     const auto* group = reinterpret_cast<const VkDeviceGroupPresentInfoKHR*>(ext);
     if (group->mode != VK_DEVICE_GROUP_PRESENT_MODE_LOCAL_BIT_KHR || !group->pDeviceMasks || group->pDeviceMasks[0] != 1u)
-      return {.reason = uplift::text::DEVICE_GROUP_PRESENT_LINE};
+      return {.reason = nexus::text::DEVICE_GROUP_PRESENT_LINE};
   }
   if (chain.verified_queue != queue) {
     const auto record = vk::DeviceHook::Find(chain.binding.device);
-    if (!record) return {.reason = uplift::text::VK_DEVICE_UNOBSERVED_LINE};
+    if (!record) return {.reason = nexus::text::VK_DEVICE_UNOBSERVED_LINE};
     const auto get_queue = Function<PFN_vkGetDeviceQueue>(chain.binding.device, "vkGetDeviceQueue");
     bool compatible = false;
     if (get_queue) {
@@ -131,7 +131,7 @@ BeforeFgVk::Frame BeforeFgVk::PrepareFrame(VkQueue queue, const VkPresentInfoKHR
         }
       }
     }
-    if (!compatible) return {.reason = uplift::text::OUTER_VK_QUEUE_FAMILY_LINE};
+    if (!compatible) return {.reason = nexus::text::OUTER_VK_QUEUE_FAMILY_LINE};
     chain.verified_queue = queue;
     chain.family = record->graphics_family;
   }
@@ -274,4 +274,4 @@ BeforeFgVk::Result BeforeFgVk::Record(VkQueue queue, void* queue_identity, const
   return {.passes = result.nr_applied ? result.passes_run : 0u, .reason = nr::SkipReasonText(result.reason),
           .image = reinterpret_cast<uint64_t>(frame.image.image)};
 }
-}  // namespace uplift::addon
+}  // namespace nexus::addon

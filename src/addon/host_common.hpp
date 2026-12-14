@@ -17,22 +17,22 @@
 #include "addon/motion_link_host.hpp"
 #include "addon/reshade_api.hpp"
 #include "addon/reshade_vk_host.hpp"
-#include "addon/uplift_catch.hpp"
+#include "addon/nexus_catch.hpp"
 #include "nr/log.hpp"
 #include "ui/overlay.hpp"
 #include "ui/settings.hpp"
 #include "vk/device_hook.hpp"
 
-// The ReShade-host code gitc-uplift.addon64 (addon.cpp) and gitc-uplift.addon32 (addon32.cpp) share.
+// The ReShade-host code XY-Nexus.addon64 (addon.cpp) and XY-Nexus.addon32 (addon32.cpp) share.
 //
 // The two add-ons keep two state types (AddonState with DeviceEntry, AddonState32 with DeviceEntry32) whose shared members carry the same
 // names. They have no common base: one would reorder both states' members, and so their destruction order. The shared code is therefore
 // written once as templates over the state or entry type. A handler whose whole body is shared takes the add-on's own `g_state` as a reference
-// template parameter (`OnInitEffectRuntime<g_state>`), so its `try` and UPLIFT_CATCH exist once too; each instantiation keeps its own
-// UPLIFT_CATCH log-once flag, one per handler per module.
+// template parameter (`OnInitEffectRuntime<g_state>`), so its `try` and NEXUS_CATCH exist once too; each instantiation keeps its own
+// NEXUS_CATCH log-once flag, one per handler per module.
 //
 // Every handler here takes the add-on's lock (`mutex`) itself and holds it for its whole body, except OnCreateDevice's Vulkan branch.
-namespace uplift::addon::host {
+namespace nexus::addon::host {
 
 namespace api = reshade::api;
 
@@ -48,11 +48,11 @@ void TogglePanel(State& state, api::effect_runtime* runtime, std::unique_lock<Mu
     if (state.input_runtime.Primary() != runtime) return;
     ui::OpenPanel(&state.overlay);
   }
-  nr::Logf(nr::LogLevel::INFO, "Hotkey: Uplift panel {}", state.overlay.panel_open ? "open" : "closed");
+  nr::Logf(nr::LogLevel::INFO, "Hotkey: Nexus panel {}", state.overlay.panel_open ? "open" : "closed");
 }
 
 // The name ReShade shows in its Add-ons list (the NAME export of both add-ons).
-inline constexpr char ADDON_NAME[] = "GITC Uplift";
+inline constexpr char ADDON_NAME[] = "XY Nexus";
 // The description ReShade shows beside it (the DESCRIPTION export of both add-ons).
 inline constexpr char ADDON_DESCRIPTION[] =
     "A virtual photography focused version of the DLSS 5 mod: NVIDIA DLSS Neural Rendering (DLSS-NR) with greater "
@@ -64,8 +64,8 @@ inline constexpr char VK_DEVICE_HOOK_FAILED_LINE[] = "Vulkan: the vkCreateDevice
 inline constexpr std::string_view VK_ADJUSTMENT_OFF_WARNING =
     "Vulkan device adjustment turned off (AdjustVulkanDevices = 0): the last start with it did not reach its first frame";
 
-// The technique a preset enables to place NR among its effects (fx/Uplift.fx).
-inline constexpr char MARKER_TECHNIQUE[] = "Uplift";
+// The technique a preset enables to place NR among its effects (fx/Nexus.fx).
+inline constexpr char MARKER_TECHNIQUE[] = "Nexus";
 // ReShade's handle of no technique.
 inline constexpr api::effect_technique NO_TECHNIQUE{};
 // ReShade.ini's Enabled changed under the add-on; the argument is the ini's spelling of the new value.
@@ -82,10 +82,10 @@ inline constexpr char START_DISABLED_LINE[] = "NR starts disabled: Enabled was 1
 // Receives create_device(vulkan)'s instance API version (as ReShade codes it), or nothing: nullptr.
 using InstanceApiVersionSink = void (*)(uint32_t api_version);
 
-// Pins ReShade's module, once per add-on module, whenever Uplift is pinned (the NGX hooks, the vkCreateDevice detour, the Streamline hooks).
+// Pins ReShade's module, once per add-on module, whenever Nexus is pinned (the NGX hooks, the vkCreateDevice detour, the Streamline hooks).
 // Best effort: false, logged, when it could not be pinned.
 bool PinReshade(HMODULE reshade_module);
-// ReShade's module was pinned (a second AddonInit then finds Uplift still registered).
+// ReShade's module was pinned (a second AddonInit then finds Nexus still registered).
 [[nodiscard]] bool ReshadePinned();
 // The full path of `handle`'s module; the game's executable for nullptr.
 [[nodiscard]] std::filesystem::path ModulePath(HMODULE handle);
@@ -145,7 +145,7 @@ bool InstallDeviceHookWithoutVulkanEvents(State& state, bool reshade_vulkan_even
 // Direct3D 9: the helper front answers for the 9Ex toggle (a device with UseD3D9Ex on).
 // It must not take the add-on's lock for any other API: ReShade raises create_device inside D3D11CreateDevice (which OnPresent calls for a
 // Direct3D 10 game's relay) and D3D12CreateDevice (the 64-bit bridges' private devices, on the fallback without a device factory) too, while
-// OnPresent holds the lock exclusively, and the lock is not recursive. Nothing Uplift does creates a Direct3D 9 device under it (D3D9Client
+// OnPresent holds the lock exclusively, and the lock is not recursive. Nothing Nexus does creates a Direct3D 9 device under it (D3D9Client
 // only calls Direct3DCreate9Ex, which raises no event).
 template <auto& STATE, InstanceApiVersionSink NOTE_INSTANCE_API_VERSION>
 bool OnCreateDevice(api::device_api device_api, uint32_t& api_version) {
@@ -160,10 +160,10 @@ bool OnCreateDevice(api::device_api device_api, uint32_t& api_version) {
           nr::Logf(nr::LogLevel::WARN, VK_DEVICE_HOOK_FAILED_LINE, *error);
         }
       } else {
-        PinReshade(reshade::internal::get_reshade_module_handle());  // the detour pinned Uplift, so ReShade stays loaded next to it
+        PinReshade(reshade::internal::get_reshade_module_handle());  // the detour pinned Nexus, so ReShade stays loaded next to it
       }
     }
-    UPLIFT_CATCH("create_device", false)
+    NEXUS_CATCH("create_device", false)
     return false;
   }
   if (device_api != api::device_api::d3d9) return false;
@@ -171,7 +171,7 @@ bool OnCreateDevice(api::device_api device_api, uint32_t& api_version) {
     const std::unique_lock lock(STATE->mutex);
     return STATE->front->CreateDevice(device_api, api_version, STATE->settings.use_d3d9ex);
   }
-  UPLIFT_CATCH("create_device", false)
+  NEXUS_CATCH("create_device", false)
 }
 
 // Both add-ons' start, after the settings are loaded and the log bridge is up: Enabled off unless StartEnabled says otherwise, and the poller
@@ -188,7 +188,7 @@ void ApplyStartEnabled(State& state) {
   state.poller.Seen(state.settings.enabled);
 }
 
-// ReShade.ini's Enabled, re-read at most once per poll period, so a tool that writes [Uplift] Enabled through ReShade's config API toggles NR.
+// ReShade.ini's Enabled, re-read at most once per poll period, so a tool that writes [Nexus] Enabled through ReShade's config API toggles NR.
 // Reads only that key: a missing or unparsable value leaves `settings.enabled` alone. A change goes to the helper, whose copy reads it too;
 // it is not one of the add-on's own setting changes (the 64-bit settings generation stays).
 template <class State>
@@ -227,7 +227,7 @@ void BindPresentRuntime(Entry& entry, const std::vector<api::effect_runtime*>& r
   }
 }
 
-// `effect_queue` (Vulkan and OpenGL): Uplift runs on the effect runtime's queue, whose immediate command list the technique and finish-effects
+// `effect_queue` (Vulkan and OpenGL): Nexus runs on the effect runtime's queue, whose immediate command list the technique and finish-effects
 // events hand out, whatever queue presents; `present_queue` keeps the present event's. Without a runtime (effects not up yet) there is none,
 // and nothing runs this frame. On OpenGL that queue is the runtime's context: the present is handled only when it is the one that presents,
 // with that context current. Then the frame's back buffer.
@@ -240,7 +240,7 @@ void BindPresentQueues(Entry& entry, api::command_queue* queue, api::swapchain* 
   entry.back_buffer = swapchain->get_current_back_buffer();
 }
 
-// This frame's Uplift technique, and the automatic motion links. Uplift links itself to LaunchPad (Direct3D 10 and newer; Direct3D 9 too, while
+// This frame's Nexus technique, and the automatic motion links. Nexus links itself to LaunchPad (Direct3D 10 and newer; Direct3D 9 too, while
 // LAUNCHPAD_ON_D3D9 holds) and to Lumenite's Kernel (Direct3D 10 and newer, LUMENITE_ON_D3D9 for Direct3D 9), so the user never edits a
 // preprocessor definition by hand; LaunchPadLink decides when, UpdateMotionLinks runs both. A runtime the links did not see before starts them
 // afresh. The step for Setup's readiness and the compiled source; nullopt when the links did not run (no runtime, effects off or loading, or
@@ -266,14 +266,14 @@ std::optional<MotionLinkStep> LinkMotion(Entry& entry, ui::MotionVectorSource mo
                            lumenite_here, now);
 }
 
-// Setup's Launchpad and Lumenite readiness and Uplift.fx's compiled source from one present's link step, into a device record (the 64-bit
+// Setup's Launchpad and Lumenite readiness and Nexus.fx's compiled source from one present's link step, into a device record (the 64-bit
 // entry, a HelperDevice).
 template <class Target>
 void NoteMotionLinkStep(const MotionLinkStep& step, Target* target) {
   target->launchpad_ready = step.launchpad_ready;
   target->lumenite_ready = step.lumenite_ready;
-  target->uplift_mv_lumenite = step.uplift_mv_lumenite;
-  target->uplift_mv_source = step.compiled;
+  target->nexus_mv_lumenite = step.nexus_mv_lumenite;
+  target->nexus_mv_source = step.compiled;
 }
 
 template <auto& STATE>
@@ -282,7 +282,7 @@ void OnInitEffectRuntime(api::effect_runtime* runtime) {
     const std::unique_lock lock(STATE->mutex);
     STATE->runtimes.push_back(runtime);
   }
-  UPLIFT_CATCH("init_effect_runtime", )
+  NEXUS_CATCH("init_effect_runtime", )
 }
 
 template <auto& STATE>
@@ -295,7 +295,7 @@ void OnEffectsReloaded(api::effect_runtime* runtime) {
       found->second.marker = {};
     }
   }
-  UPLIFT_CATCH("reloaded_effects", )
+  NEXUS_CATCH("reloaded_effects", )
 }
 
 template <auto& STATE>
@@ -321,7 +321,7 @@ void OnDestroyEffectRuntime(api::effect_runtime* runtime) {
       }
     }
   }
-  UPLIFT_CATCH("destroy_effect_runtime", )
+  NEXUS_CATCH("destroy_effect_runtime", )
 }
 
 // A new preset is linked afresh once. ReShade raises this after every reload too (the link's own
@@ -337,7 +337,7 @@ void OnSetCurrentPresetPath(api::effect_runtime* runtime, const char* path) {
       }
     }
   }
-  UPLIFT_CATCH("set_current_preset_path", )
+  NEXUS_CATCH("set_current_preset_path", )
 }
 
 template<class State>
@@ -370,7 +370,7 @@ bool OnOpenOverlay(api::effect_runtime* runtime, bool open, api::input_source /*
       if (ui::ClosePanel(&STATE->settings, &STATE->overlay)) SaveChanges(STATE);
       STATE->overlay.reshade_overlay_open = true;
       if (!reshade_overlay_was_open) {
-        nr::Logf(nr::LogLevel::INFO, "ReShade overlay opened: the Uplift panel yields");
+        nr::Logf(nr::LogLevel::INFO, "ReShade overlay opened: the Nexus panel yields");
       }
     } else {
       // Keep the position and tab across a reset. Opening ReShade's panel already committed any edit.
@@ -386,12 +386,12 @@ bool OnOpenOverlay(api::effect_runtime* runtime, bool open, api::input_source /*
       STATE->overlay.panel_y = panel_y;
       STATE->overlay.panel_focus = panel_focus;
       if (reshade_overlay_was_open) {
-        nr::Logf(nr::LogLevel::INFO, "ReShade overlay closed: the Uplift panel stays closed");
+        nr::Logf(nr::LogLevel::INFO, "ReShade overlay closed: the Nexus panel stays closed");
       }
     }
     return false;
   }
-  UPLIFT_CATCH("open_overlay", false)
+  NEXUS_CATCH("open_overlay", false)
 }
 
-}  // namespace uplift::addon::host
+}  // namespace nexus::addon::host

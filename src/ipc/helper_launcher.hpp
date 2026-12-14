@@ -13,9 +13,9 @@
 
 #include "ipc/protocol.hpp"
 
-namespace uplift::ipc {
+namespace nexus::ipc {
 
-// Starts gitc-uplift-helper64.exe in a kill-on-close job and owns the channel to it. The game thread
+// Starts XY-Nexus-helper64.exe in a kill-on-close job and owns the channel to it. The game thread
 // never blocks here beyond the caps its callers pass. Not thread-safe: the add-on's lock.
 class HelperLauncher {
  public:
@@ -26,8 +26,8 @@ class HelperLauncher {
   };
 
   // nullptr + `error` when a step fails; a started helper is terminated then. The helper's own start-up (D3D12 device,
-  // READY) is not waited for: State() says when it is up. `build_id` goes into the header the helper checks; `addon_file` ("gitc-uplift.addon32"
-  // or "gitc-uplift.addon64") only names the add-on in the "was not found next to" text.
+  // READY) is not waited for: State() says when it is up. `build_id` goes into the header the helper checks; `addon_file` ("XY-Nexus.addon32"
+  // or "XY-Nexus.addon64") only names the add-on in the "was not found next to" text.
   static std::unique_ptr<HelperLauncher> Start(const std::filesystem::path& exe, std::string_view addon_file, std::string_view build_id,
                                                LUID luid, std::string* error);
   ~HelperLauncher();  // closes the job last: kill-on-close ends a helper that still runs
@@ -79,4 +79,4 @@ class HelperLauncher {
   mutable std::chrono::steady_clock::time_point heartbeat_time_;
 };
 
-}  // namespace uplift::ipc
+}  // namespace nexus::ipc

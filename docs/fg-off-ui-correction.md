@@ -101,11 +101,11 @@ The observed 2-3 ms Reflex increase has not been attributed by these summaries.
 
 ## Validation
 
-`uplift_hud_present_regression` checks the actual Present path using a
+`nexus_hud_present_regression` checks the actual Present path using a
 substitute NR evaluator: full/custom/foveated layouts, automatic FP16 fusion,
 UNORM fallback, incompatible/sRGB rejection, pixels/alpha, multi-mip states,
 mutated H, failed/skipped work, FG ownership and timestamp validity.
-`uplift_fg_hud_inputs_regression` checks real Streamline wrapper Off requests,
+`nexus_fg_hud_inputs_regression` checks real Streamline wrapper Off requests,
 restoration, refusal/retry, unknown ABI and persistence. NR regressions check
 ordinary timing, throttling and report-window/ring reuse. Timer tests supply real
 owner completion or a controlled Timeline; no test-only submission mode exists.

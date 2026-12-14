@@ -8,7 +8,7 @@
 #include "text/before_fg_messages.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Before FG policy is decided at the primary route's preparation site, after its earlier return paths and guarded
 // mask probe. The decision describes early execution, an outer handoff, a refusal or ordinary preparation. It does
@@ -87,4 +87,4 @@ struct BeforeFgDecision {
 // The motion fields Before FG's outer present overrides in a frame's settings, and the game stage's choice it keeps in its facts.
 void ApplyOuterInputs(FrameSettings& settings, FrameFacts& facts, OuterInputAction action);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

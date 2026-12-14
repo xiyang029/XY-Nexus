@@ -3,7 +3,7 @@
 #include <atomic>
 #include <cstdint>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The epoch before any submission; a list that was never reset, or a thread that never submitted, holds it.
 constexpr uint64_t NO_SUBMIT_EPOCH = 0u;
@@ -31,4 +31,4 @@ class SubmitEpochs {
   return has_unstamped_submissions && SubmitEpochs::LaterCall(list_reset_epoch, thread_submit_epoch);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

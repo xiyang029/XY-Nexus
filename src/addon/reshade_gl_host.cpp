@@ -7,7 +7,7 @@
 #include "gl/state_guard.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 namespace api = reshade::api;
@@ -28,7 +28,7 @@ gl::ImageInfo GlImageInfo(api::device* device, api::resource resource) {
 bool GlAdapterLuid(const gl::Functions& gl, LUID* luid, std::string* error) {
   const auto* const vendor = reinterpret_cast<const char*>(gl.GetString(GL_VENDOR));
   if (vendor == nullptr || std::string_view(vendor).find("NVIDIA") == std::string_view::npos) {
-    *error = uplift::text::NVIDIA_GPU_REQUIRED_LINE;
+    *error = nexus::text::NVIDIA_GPU_REQUIRED_LINE;
     return false;
   }
   bool found = false;
@@ -80,4 +80,4 @@ void ReshadeGlHost::TextureDeleted(GLuint name) {
   queue_->get_device()->destroy_resource_view(api::resource_view{(uint64_t{GL_TEXTURE_2D} << 40u) | name});
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

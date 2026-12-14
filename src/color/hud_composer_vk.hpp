@@ -14,7 +14,7 @@
 #include "vk/command_ring.hpp"
 #include "vk/nr_functions.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
 // HUD-less (design §4), Vulkan: Begin copies the game's HUD-less image H into N, left in the present layout for NR's recording; EndAndClose
 // puts the HUD back (back buffer = F + (1 - A) * (N - H)) when NR applied, and leaves N where DLSS-G reads it (N_REST_LAYOUT, the probe's).
@@ -120,4 +120,4 @@ class HudComposerVk {
   bool begun_ = false;
 };
 
-}  // namespace uplift::color
+}  // namespace nexus::color

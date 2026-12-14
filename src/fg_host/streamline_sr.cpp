@@ -22,7 +22,7 @@
 #include "ngx_hooks/dlss_capture.hpp"
 #include "nvsdk_ngx_defs_dlssd.h"
 
-namespace uplift::fg_host {
+namespace nexus::fg_host {
 namespace {
 using Microsoft::WRL::ComPtr;
 std::recursive_mutex mutex;
@@ -555,7 +555,7 @@ sl::Result Init(PFun_slInit* real, HMODULE interposer, const sl::Preferences& pr
     if (!Same(version, FileVersion(source))) {
       Report("no matching sl.dlss_g.dll in the Streamline folder beside the addon"); return real(preferences, sdk_version);
     }
-    const auto isolated = addon_directory / L"GITC-Uplift" / (L"Streamline-FG-" + std::to_wstring(version->major) + L"." + std::to_wstring(version->minor));
+    const auto isolated = addon_directory / L"XY-Nexus" / (L"Streamline-FG-" + std::to_wstring(version->major) + L"." + std::to_wstring(version->minor));
     ec.clear();
     std::filesystem::create_directories(isolated, ec);
     if (!ec) std::filesystem::copy_file(source, isolated / L"sl.dlss_g.dll", std::filesystem::copy_options::overwrite_existing, ec);
@@ -1194,4 +1194,4 @@ bool AddedFrameGeneration() {
   const std::lock_guard guard(mutex);
   return CanDrive();
 }
-}  // namespace uplift::fg_host
+}  // namespace nexus::fg_host

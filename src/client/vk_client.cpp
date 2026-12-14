@@ -16,14 +16,14 @@
 #include "text/timeout_messages.hpp"
 #include "vk/format.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 namespace {
 
 // Bytes per texel of the motion share: DXGI_FORMAT_R16G16_FLOAT, two 16-bit channels.
 constexpr uint32_t MOTION_BYTES_PER_TEXEL = 4u;
 
 std::string ShareFailureText(const char* what, DXGI_FORMAT format, std::string_view failure) {
-  return std::format("{} could not be shared with Uplift's helper (DXGI_FORMAT {}, {})", what, static_cast<int>(format), failure);
+  return std::format("{} could not be shared with Nexus's helper (DXGI_FORMAT {}, {})", what, static_cast<int>(format), failure);
 }
 
 }  // namespace
@@ -103,7 +103,7 @@ void VkClient::Stop(std::string_view reason, NrLink& link, vk::GameHost& host) {
 
 void VkClient::NoteTimeout(uint32_t* consecutive, std::string_view what, NrLink& link, vk::GameHost& host) {
   if (++*consecutive >= bridge::MAX_CONSECUTIVE_TIMEOUTS) {
-    Stop(uplift::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
+    Stop(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
   }
 }
 
@@ -227,13 +227,13 @@ bool VkClient::Apply(const ipc::Reply& reply, NrLink& link, vk::GameHost& host) 
         mask_failure_.reset();
       } else {
         mask_failure_ = ShareFailure{.size = mask_ask_.size, .format = mask_ask_.format, .cause = failure};
-        nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MASK_TEXTURE, mask_ask_.format, failure));
+        nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MASK_TEXTURE, mask_ask_.format, failure));
       }
     }
     if (motion != nullptr && latch_.empty()) {
       if (!Import(host, motion, motion_ask_size_, DXGI_FORMAT_R16G16_FLOAT, MOTION_BYTES_PER_TEXEL, &motion_, &failure)) {
         motion_failure_ = ShareFailure{.size = motion_ask_size_, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = failure};
-        nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, failure));
+        nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, failure));
       }
     }
   }
@@ -277,9 +277,9 @@ bool VkClient::SyncPresentQueue(vk::GameHost* present_host, vk::GameHost& host, 
 }
 
 vk::ImageInfo VkClient::PrepareMotion(vk::GameHost& host, const vk::ImageInfo& motion, NrLink& link) {
-  // LaunchPad's UPLIFT_MV, shared like the mask (RG16F). Retired when a recording comes without one.
+  // LaunchPad's NEXUS_MV, shared like the mask (RG16F). Retired when a recording comes without one.
   if (motion.image == VK_NULL_HANDLE || motion.format != DXGI_FORMAT_R16G16_FLOAT || motion.samples != 1u) {
-    // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Uplift technique skipped a frame) keeps the share; it goes
+    // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Nexus technique skipped a frame) keeps the share; it goes
     // with NR (Release), at a new size, or when the helper says so. Releasing and re-sharing it around one such frame coincided with a GPU fault.
     return {};
   }
@@ -305,7 +305,7 @@ vk::ImageInfo VkClient::PrepareMotion(vk::GameHost& host, const vk::ImageInfo& m
       } else {
         // Logged once: not retried for this size.
         motion_failure_ = ShareFailure{.size = motion.size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = failure};
-        nr::Logf(nr::LogLevel::WARN, "UPLIFT_MV could not be shared with Uplift's helper ({}); NR runs without LaunchPad's motion", failure);
+        nr::Logf(nr::LogLevel::WARN, "NEXUS_MV could not be shared with Nexus's helper ({}); NR runs without LaunchPad's motion", failure);
       }
     }
   }
@@ -499,7 +499,7 @@ void VkClient::CopyMask(vk::GameHost& host, const vk::ImageInfo& mask, NrLink& l
     if (!opened) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = mask.size, .format = format->view_format, .cause = failure};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with Uplift's helper (DXGI_FORMAT {}, {})", static_cast<int>(format->view_format),
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with Nexus's helper (DXGI_FORMAT {}, {})", static_cast<int>(format->view_format),
                failure);
       return;
     }
@@ -518,9 +518,9 @@ bool VkClient::FreeRetired(vk::GameHost& host) {
 
 std::string VkClient::Line(std::string_view route_reason) const {
   const double mib = static_cast<double>(ImportedBytes()) / BYTES_PER_MIB;
-  // gitc-uplift.addon64 names the route of a Vulkan device whose NR runs in the helper, and why the chain got there.
-  const std::string lead = (route_reason.empty() ? std::format("Vulkan ({}): NR runs in Uplift's 64-bit helper", BITNESS)
-                                                 : std::format("Vulkan: NR runs in Uplift's helper process: {}", route_reason));
+  // XY-Nexus.addon64 names the route of a Vulkan device whose NR runs in the helper, and why the chain got there.
+  const std::string lead = (route_reason.empty() ? std::format("Vulkan ({}): NR runs in Nexus's 64-bit helper", BITNESS)
+                                                 : std::format("Vulkan: NR runs in Nexus's helper process: {}", route_reason));
   std::string line = (fenced_ ? std::format("{} (shared textures and fences, {:.1f} MiB)", lead, mib)
                               : std::format("{} (shared textures, CPU-ordered, {:.1f} MiB): {}", lead, mib, cpu_reason_));
   if (second_queue_) {
@@ -529,4 +529,4 @@ std::string VkClient::Line(std::string_view route_reason) const {
   return line;
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

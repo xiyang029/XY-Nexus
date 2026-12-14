@@ -5,7 +5,7 @@
 
 #include "nr/log.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
 bool HudGpuTimingD3D12::Initialize(ID3D12Device* device, ID3D12Fence* completion_fence) {
   const D3D12_QUERY_HEAP_DESC query = {.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP, .Count = RING * QUERIES};
@@ -177,4 +177,4 @@ void HudGpuTimingD3D12::Report(const HudGpuSample& sample, uint64_t sequence) {
       mean[1], mean[2], mean[3], mean[4], mean[5], mean[6], mean[7], mean[8], tail, tails[p50], tails[p95], mean[0], totals[p50], totals[p95], dropped_);
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

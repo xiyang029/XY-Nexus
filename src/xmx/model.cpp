@@ -11,7 +11,7 @@
 #include "xmx/vendor/port/shader_port.h"
 #include "xmx/vendor/runtime_layout.h"
 
-namespace uplift::xmx::model {
+namespace nexus::xmx::model {
 namespace {
 
 std::mutex g_lock;
@@ -52,4 +52,4 @@ bool Publish(HMODULE frame_generation, HMODULE latency, std::string& error) {
   }
 }
 
-}  // namespace uplift::xmx::model
+}  // namespace nexus::xmx::model

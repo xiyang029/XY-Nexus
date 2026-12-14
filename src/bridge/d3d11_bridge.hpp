@@ -24,9 +24,9 @@
 #include "nr/types.hpp"
 #include "sources/present_motion_ring.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
-// Both shader-read states: how NrPipeline keeps its mask copy, and how UPLIFT_MV is read.
+// Both shader-read states: how NrPipeline keeps its mask copy, and how NEXUS_MV is read.
 inline constexpr D3D12_RESOURCE_STATES SHADER_READ =
     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 
@@ -55,8 +55,8 @@ class ListFrameHost final : public addon::FrameHost {
 // What one bridged recording gets on the private device.
 struct BridgeTargets {
   ID3D12Resource* color = nullptr;   // the back buffer's shared copy: COMMON on entry, and COMMON again on return
-  ID3D12Resource* mask = nullptr;    // A fresh UPLIFT_MASK copy, COPY_SOURCE; null when none arrived since the last run
-  ID3D12Resource* motion = nullptr;  // this frame's UPLIFT_MV, SHADER_READ; null without one
+  ID3D12Resource* mask = nullptr;    // A fresh NEXUS_MASK copy, COPY_SOURCE; null when none arrived since the last run
+  ID3D12Resource* motion = nullptr;  // this frame's NEXUS_MV, SHADER_READ; null without one
   bool motion_is_dlss = false;       // `motion` is DLSS's vectors copied in the game's frame (Vulkan), not Launchpad's; the helper's transports never set it
   // DLSS's vectors' scale with `motion_is_dlss` (Direct3D 11's ring keeps the raw vectors); 1 for Vulkan's scaled copies and Launchpad's.
   float motion_scale_x = 1.f;
@@ -107,7 +107,7 @@ struct DlssHandoffTargets {
   ID3D12Resource* motion = nullptr;    // the motion region's copy at (0, 0); null without one, or when it cannot be shared
   nr::Rect motion_region;              // the region inside `motion` (at (0, 0), the evaluate's size; the share is the vectors' whole size)
   ID3D12Resource* exposure = nullptr;  // the exposure texture's copy; null without one
-  ID3D12Resource* mask = nullptr;      // A fresh UPLIFT_MASK copy (CopyMask), or null
+  ID3D12Resource* mask = nullptr;      // A fresh NEXUS_MASK copy (CopyMask), or null
   ID3D12Resource* swap = nullptr;      // Before upscaling: RGBA16F at the colour's size, for NR's result (the pipeline's private colour)
 };
 using DlssRecorder = std::function<bool(ID3D12GraphicsCommandList* list, const DlssHandoffTargets& targets)>;
@@ -154,7 +154,7 @@ class D3D11Bridge final : public PrivateDeviceBridge {
   D3D11Bridge(const D3D11Bridge&) = delete;
   D3D11Bridge& operator=(const D3D11Bridge&) = delete;
 
-  [[nodiscard]] ID3D12Device* Device() const override { return side_->Device(); }  // native: NGX and every Uplift object use it
+  [[nodiscard]] ID3D12Device* Device() const override { return side_->Device(); }  // native: NGX and every Nexus object use it
   [[nodiscard]] ID3D12CommandQueue* Queue() const override { return side_->Queue(); }
   [[nodiscard]] bool Independent() const override { return side_->Independent(); }  // D3D12Side::Independent: whether Retry now can replace it
   // First thing at every present. It runs the watchdog, frees retired surfaces the queue has passed, and describes
@@ -168,12 +168,12 @@ class D3D11Bridge final : public PrivateDeviceBridge {
                          std::chrono::steady_clock::time_point now, bool present_copy = true);
   // One bridged recording, through RunBridgedFrame. True when NR's result reached `back_buffer`.
   // Nothing runs after the latch, while the ring is busy, or without a shared copy.
-  // `motion`: this frame's UPLIFT_MV (RG16F), copied with the back buffer; null without LaunchPad.
+  // `motion`: this frame's NEXUS_MV (RG16F), copied with the back buffer; null without LaunchPad.
   // `dlss_motion` (NR at Present on a DLSS game): this frame's ring slot, when an evaluate copied one (CopyPresentMotion), is bound as
   // DLSS's vectors with its scale, ahead of Launchpad's (`motion` is then not copied).
   bool Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, const Recorder& record, bool dlss_motion = false,
            uint64_t max_motion_age = sources::PRESENT_MOTION_MAX_AGE);
-  // At the end of the effects: UPLIFT_MASK into the shared mask, for the next Run's targets.mask.
+  // At the end of the effects: NEXUS_MASK into the shared mask, for the next Run's targets.mask.
   MaskCopy CopyMask(ID3D11Resource* mask);
   void ReleaseMask();
   // One DLSS stage's mid-frame hand-off, inside the game's hooked evaluate on its immediate context, through RunBridgedFrame: the
@@ -276,8 +276,8 @@ class D3D11Bridge final : public PrivateDeviceBridge {
   Microsoft::WRL::ComPtr<ID3D11Fence> to11_11_;
   ShareSlot color_;
   ShareSlot mask_;
-  ShareSlot motion_;         // LaunchPad's UPLIFT_MV, shared like the mask
-  MotionShareKeep motion_keep_;  // the run of recordings without UPLIFT_MV while motion_ is held
+  ShareSlot motion_;         // LaunchPad's NEXUS_MV, shared like the mask
+  MotionShareKeep motion_keep_;  // the run of recordings without NEXUS_MV while motion_ is held
   bool mask_fresh_ = false;  // CopyMask wrote mask_ since the last recording
   ShareSlot dlss_image_;      // After DLSS's output region
   ShareSlot dlss_pre_image_;  // split chain: Before upscaling's whole colour, its own share so a Before + After split re-makes neither per evaluate
@@ -326,4 +326,4 @@ class D3D11Bridge final : public PrivateDeviceBridge {
   std::string label_{D3D11_BRIDGE_LABEL};  // Create's label
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

@@ -13,10 +13,10 @@
 #include "gl/game_host.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::gl {
+namespace nexus::gl {
 
 // A Direct3D 12 texture imported into the context's share group: a memory object on the D3D12 allocation and a texture made on it. Nothing is mapped into
-// the process, and Uplift makes no FBO of its own (FBOs are per context; ReShade's copy makes its own).
+// the process, and Nexus makes no FBO of its own (FBOs are per context; ReShade's copy makes its own).
 struct SharedTexture {
   GLuint texture = 0u;
   GLuint memory = 0u;
@@ -99,4 +99,4 @@ class Interop {
   GLsync sync_ = nullptr;
 };
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

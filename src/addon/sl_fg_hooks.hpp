@@ -15,7 +15,7 @@
 #include <string_view>
 namespace sl { struct ViewportHandle; }
 
-namespace uplift::addon::slfg {
+namespace nexus::addon::slfg {
 
 // 0 = leave the game's request alone; 2..6 = force that exact multiplier. Applied on the
 // game's next enabled slDLSSGSetOptions call (no restart, no config reload).
@@ -96,4 +96,4 @@ struct LiveState {
 };
 [[nodiscard]] LiveState ReadLiveState();
 
-}  // namespace uplift::addon::slfg
+}  // namespace nexus::addon::slfg

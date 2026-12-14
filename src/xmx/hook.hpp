@@ -4,9 +4,9 @@
 //
 // The source project hooked nvngx_dlssg.dll's own EvaluateFeature, which works for a game that
 // loads DLSS-G as a separate provider module. A Streamline game never maps that module: its
-// DLSS-G arrives as Feature_FrameGeneration(11) through the NGX core, which Uplift already hooks
+// DLSS-G arrives as Feature_FrameGeneration(11) through the NGX core, which Nexus already hooks
 // (ngx_hooks/hook_installer.cpp). Field evidence (Phantom Blade Zero, 2026-11-02): the process
-// mapped nvngx_dlssnr.dll and nvngx_deepdvc.dll only, while Uplift's own observer logged the
+// mapped nvngx_dlssnr.dll and nvngx_deepdvc.dll only, while Nexus's own observer logged the
 // game's DLSS-FG feature being created. So XMX rides that observer instead of a second MinHook:
 // no provider module to find, no patch to take back out, and no way for the core's own generation
 // to run behind XeFG's back.
@@ -15,7 +15,7 @@
 
 #include "nr/ngx.hpp"
 
-namespace uplift::xmx {
+namespace nexus::xmx {
 
 // Generates this evaluate's frame with XeFG. False when XMX is off, when the mode could not start,
 // or when this frame's generation failed: the caller then lets the core run its own generation.
@@ -44,4 +44,4 @@ struct Status {
 };
 Status Snapshot();
 
-}  // namespace uplift::xmx
+}  // namespace nexus::xmx

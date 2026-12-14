@@ -5,7 +5,7 @@
 
 #include "nr/types.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 // A share a bridge could not make, cached by what it was made for: size, format and creation flags. The bridge tries again only when that key
 // changes or NR is re-enabled. `Cause` is why, in the form the bridge reports it.
@@ -21,4 +21,4 @@ struct ShareFailureOf {
   }
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

@@ -10,7 +10,7 @@
 
 #include "ui/settings.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 
 enum class SettingKind : uint8_t {
   BOOL,
@@ -35,13 +35,13 @@ enum class SettingSection : uint8_t {
   DLSS_REFLEX,  // the live DLSS, FG and Reflex overrides, in their own card
   ADVANCED,
   HOTKEYS,
-  HIDDEN,  // written by Uplift, never drawn as a control
+  HIDDEN,  // written by Nexus, never drawn as a control
 };
 
 namespace setting_flags {
 inline constexpr uint32_t NEXT_START = 1u << 1u;        // applies from the next game start
 inline constexpr uint32_t PASS_SWITCH = 1u << 4u;       // a pass's look-sharing, stage or network selection: always written, shown while it follows pass 1
-inline constexpr uint32_t BOOKKEEPING = 1u << 5u;       // hidden state Uplift writes itself: Restore all keeps it
+inline constexpr uint32_t BOOKKEEPING = 1u << 5u;       // hidden state Nexus writes itself: Restore all keeps it
 inline constexpr uint32_t APPLY_ON_RELEASE = 1u << 6u;  // numeric preview only until release or focus loss
 // Split chain: a pass's "Runs at": moving a pass to another stage rebuilds NR's features.
 inline constexpr uint32_t PASS_STAGE = 1u << 7u;
@@ -139,4 +139,4 @@ void RestoreAllDefaults(Settings* settings);
 // `settings` says Manual, and in the Colour group otherwise.
 [[nodiscard]] bool DiffuseWhiteInExposureGroup(const Settings& settings);
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

@@ -13,7 +13,7 @@
 #include "addon/vk_dlss_context.hpp"
 #include "vk/present_relay_host.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Accessed under the add-on state lock. The recording ring owns and retires the internal relay semaphore.
 class BeforeFgVk {
@@ -109,4 +109,4 @@ class BeforeFgVk {
   HudFrame hud_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

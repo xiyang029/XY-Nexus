@@ -29,7 +29,7 @@
 #include "nr/snippet.hpp"
 #endif
 
-namespace uplift::vk {
+namespace nexus::vk {
 namespace {
 
 struct Entry {
@@ -100,7 +100,7 @@ std::string NgxLacks(std::span<const char* const> names, bool push_from_reshade,
   return lacks;
 }
 
-// A crash inside vkCreateDevice can precede its result: a request with Uplift's additions is logged before it goes to the
+// A crash inside vkCreateDevice can precede its result: a request with Nexus's additions is logged before it goes to the
 // driver and again when the driver returns. Log lines are flushed one by one, so a crash in the driver leaves the first without the second. The
 // feature chain is the final pNext chain's sTypes, by number; `api_version` is the instance's, as ReShade codes it (0: none seen). Never throw.
 void LogBeforeCreate(const VkDeviceCreateInfo& request, std::string_view additions, uint32_t api_version) noexcept {
@@ -110,7 +110,7 @@ void LogBeforeCreate(const VkDeviceCreateInfo& request, std::string_view additio
       chain += std::format("{}{}", (chain.empty() ? "" : ", "), static_cast<uint32_t>(link->sType));
     }
     const std::string api = (api_version == 0u ? std::string("unknown") : std::format("{}.{}", api_version >> 12u, (api_version >> 8u) & 0xFu));
-    nr::Logf(nr::LogLevel::INFO, "Vulkan: creating the game's device with Uplift's additions: {}; feature chain: {}; apiVersion {}", additions,
+    nr::Logf(nr::LogLevel::INFO, "Vulkan: creating the game's device with Nexus's additions: {}; feature chain: {}; apiVersion {}", additions,
              (chain.empty() ? std::string("none") : chain), api);
   } catch (...) {
     // No-op: the game's device is created whether or not the line was written.
@@ -179,7 +179,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
 #if defined(_WIN64)
   VkPhysicalDeviceFeatures features = {};  // A copy of the game's features with shaderStorageImageExtendedFormats on, when added
   // Native NR at Present uses an added bufferDeviceAddress struct. A refused request first retries without NGX additions, using the reduced device facts.
-  // ngx_added records whether Uplift added anything for NGX. Result lines are logged after the original call returns.
+  // ngx_added records whether Nexus added anything for NGX. Result lines are logged after the original call returns.
   VkPhysicalDeviceBufferDeviceAddressFeatures address = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES,
       .bufferDeviceAddress = VK_TRUE,
@@ -202,7 +202,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
   std::string added_text;
   MarkerLedger::Reservation reservation;  // this creation's share of the pending marker, taken before the original runs
   bool failed = false;                    // the adjustment threw: the game's own request goes through
-  // Uplift turned shaderStorageImageExtendedFormats on. It changes the request, so a refusal retries without it, but
+  // Nexus turned shaderStorageImageExtendedFormats on. It changes the request, so a refusal retries without it, but
   // it is not `record.adjusted`: a feature bit the device already supports never counts toward the pending marker or its presents.
   bool features_added = false;
   try {
@@ -262,7 +262,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
     }
     // Native NR in the 64-bit add-on: NGX's additions whenever the device is adjusted, unless AdjustVulkanDevicesForNgx is 0 (the marker's
     // first tier sets it) or VulkanNr was not Native at AddonInit (the other routes never need them, and a PS5 emulator crashed inside vkCreateDevice
-    // with them). Whether the device supports bufferDeviceAddress, asked only when Uplift may chain the feature, and whether ReShade appends
+    // with them). Whether the device supports bufferDeviceAddress, asked only when Nexus may chain the feature, and whether ReShade appends
     // VK_KHR_push_descriptor itself (an instance below 1.4; it does so without looking at the list).
 #if defined(_WIN64)
     const bool add_ngx = (config.adjust && config.adjust_ngx && config.native_nr_chosen && !config.native_nr_latched);
@@ -344,30 +344,30 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
       const char* const missing = (!plan.semaphore_win32 ? VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME : "timeline semaphores");
       const char* cause = "this driver does not offer it";
       if (!config.adjust) {
-        cause = (config.turned_off_by_marker ? "Uplift turned its adjustment off: the last start with it did not reach its first frame (set AdjustVulkanDevices=1 under [Uplift] to try again)"
+        cause = (config.turned_off_by_marker ? "Nexus turned its adjustment off: the last start with it did not reach its first frame (set AdjustVulkanDevices=1 under [Nexus] to try again)"
                                              : "AdjustVulkanDevices is 0 in ReShade.ini");
       }
       record.not_adjusted = std::format("the game's device was created without {} because {}", missing, cause);
     }
 #if defined(_WIN64)
-    // NGX readiness follows the request sent to the driver: extension names, buffer addresses and timeline semaphores, including Uplift/ReShade additions.
+    // NGX readiness follows the request sent to the driver: extension names, buffer addresses and timeline semaphores, including Nexus/ReShade additions.
     const std::span<const char* const> game_names(info->ppEnabledExtensionNames, info->enabledExtensionCount);
     const bool address_enabled = (buffer_device_address || plan.chain_buffer_device_address || plan.chain_ext_buffer_device_address);
     std::string ngx_missing = NgxLacks(names, reshade_push, address_enabled, record.timeline);
     record.ngx_ready = ngx_missing.empty();
     record.ext_buffer_device_address = (game_ext_address && address_enabled);
     if (!record.ngx_ready && config.adjust && !config.adjust_ngx) {
-      // Why Uplift added none of it (the native route's reason names it).
-      ngx_missing += (config.ngx_turned_off_by_marker ? "; Uplift turned NGX's device additions off: the last start with them did not reach its first frame "
-                                                        "(set AdjustVulkanDevicesForNgx=1 under [Uplift] to try again)"
+      // Why Nexus added none of it (the native route's reason names it).
+      ngx_missing += (config.ngx_turned_off_by_marker ? "; Nexus turned NGX's device additions off: the last start with them did not reach its first frame "
+                                                        "(set AdjustVulkanDevicesForNgx=1 under [Nexus] to try again)"
                                                       : "; AdjustVulkanDevicesForNgx is 0 in ReShade.ini");
     } else if (!record.ngx_ready && config.adjust && !config.native_nr_chosen) {
       // The panel greys Native with this, and the choice returns after a restart with Native.
-      ngx_missing += "; Vulkan NR at Present was not Native when the game started, so Uplift added none of them: Native needs a game restart";
+      ngx_missing += "; Vulkan NR at Present was not Native when the game started, so Nexus added none of them: Native needs a game restart";
     } else if (!record.ngx_ready && config.adjust && config.native_nr_latched) {
-      // Uplift's own latch, which a restart alone does not lift.
-      ngx_missing += "; native Vulkan NR was off when the game started (VulkanNativeNr = 0), so Uplift added none of them: press Clear latch, or set "
-                     "VulkanNativeNr=1 under [Uplift], and restart the game";
+      // Nexus's own latch, which a restart alone does not lift.
+      ngx_missing += "; native Vulkan NR was off when the game started (VulkanNativeNr = 0), so Nexus added none of them: press Clear latch, or set "
+                     "VulkanNativeNr=1 under [Nexus], and restart the game";
     }
     record.ngx_missing = std::move(ngx_missing);
     // What NGX needs that the game's own request lacks, and which of those extensions the driver offers (one line for every device).
@@ -391,7 +391,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
       record.instance = (found == Shared().instances.end() ? VK_NULL_HANDLE : found->second);
     }
     // Every native encode shader writes an RG16F storage image, an extended storage format. On a device that can run
-    // native NR the feature is turned on here, as the timeline feature is, unless the game passes VkPhysicalDeviceFeatures2 (whose node Uplift
+    // native NR the feature is turned on here, as the timeline feature is, unless the game passes VkPhysicalDeviceFeatures2 (whose node Nexus
     // cannot copy without rebuilding the game's chain): Vulkan's own SPIR-V rules make StorageImageExtendedFormats a 1.0 capability, so a
     // device whose physical device supports the formats still runs the shaders then.
     VkPhysicalDeviceFeatures supported = {};
@@ -429,7 +429,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
         }
       }
     }
-    // Uplift's NGX additions join the "added" line (after what the request without them has), and the notes say why one was not made.
+    // Nexus's NGX additions join the "added" line (after what the request without them has), and the notes say why one was not made.
     for (const char* name : plan.ngx_added) {
       added_text += std::format("{}{}", (added_text.empty() ? "" : ", "), name);
     }
@@ -442,13 +442,13 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
     };
     const auto note = [&ngx_notes](std::string_view why) { ngx_notes += std::format("{}{}", (ngx_notes.empty() ? "" : "; "), why); };
     if (!config.adjust) {
-      note(config.turned_off_by_marker ? "Uplift turned the device adjustment off (the last start with it did not reach its first frame)"
+      note(config.turned_off_by_marker ? "Nexus turned the device adjustment off (the last start with it did not reach its first frame)"
                                        : "AdjustVulkanDevices is 0 in ReShade.ini");
     } else if (config.adjust_ngx && config.native_nr_chosen && !config.native_nr_latched) {  // otherwise `ngx_missing` names why nothing of NGX's was added
       if (game_lists(VK_EXT_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME)) {
         note("the game uses VK_EXT_buffer_device_address instead of KHR");
       } else if ((vulkan12_features || buffer_device_address_features) && !buffer_device_address) {
-        note("the game's own feature struct has bufferDeviceAddress off, and Uplift never writes the game's memory");
+        note("the game's own feature struct has bufferDeviceAddress off, and Nexus never writes the game's memory");
       } else if (!vulkan12_features && !buffer_device_address_features && !address_supported) {
         note("the driver does not report bufferDeviceAddress");
       }
@@ -478,7 +478,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
     }
   } catch (...) {
     // Plain flags only: nothing in a handler, or before the bookkeeping below, may allocate, so nothing escapes into the game's vkCreateDevice.
-    adjusted = *info;  // never fail the game's device because of Uplift
+    adjusted = *info;  // never fail the game's device because of Nexus
     failed = true;
     features_added = false;
     record.adjusted = false;
@@ -499,7 +499,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
   bool adjusted_device = record.adjusted;
   bool refused = false;
 #if defined(_WIN64)
-  // A request with Uplift's additions goes to the driver between LogBeforeCreate's line and LogAfterCreate's (the game's own goes without).
+  // A request with Nexus's additions goes to the driver between LogBeforeCreate's line and LogAfterCreate's (the game's own goes without).
   const auto create = [&](const VkDeviceCreateInfo& request, const std::string& additions) {
     if (additions.empty()) return original(physical, &request, allocator, device);
     LogBeforeCreate(request, additions, api_version);
@@ -533,7 +533,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
     record.timeline = false;
     record.ext_buffer_device_address = false;
     record.ngx_ready = false;  // without the timeline feature it may have added, native NR is not known to work here
-    record.ngx_missing = "Uplift's device adjustment (the driver refused it)";
+    record.ngx_missing = "Nexus's device adjustment (the driver refused it)";
     record.storage_extended_enabled = false;
   }
   if (reservation.counted) {
@@ -541,9 +541,9 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
   }
   try {
     if (failed) {
-      record.not_adjusted = "Uplift's adjustment failed";
+      record.not_adjusted = "Nexus's adjustment failed";
     } else if (refused) {
-      record.not_adjusted = "the driver refused Uplift's additions";
+      record.not_adjusted = "the driver refused Nexus's additions";
       added_text.clear();
     }
     const bool exists = (result >= VK_SUCCESS && device != nullptr);
@@ -552,7 +552,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
         const auto& queue_info = info->pQueueCreateInfos[i];
         record.queue_families.push_back({queue_info.queueFamilyIndex, queue_info.queueCount, queue_info.flags});
       }
-      record.graphics_family = GraphicsFamily(physical, *info);  // the game's queues, which no request of Uplift's changes
+      record.graphics_family = GraphicsFamily(physical, *info);  // the game's queues, which no request of Nexus's changes
     }
     {
       const std::unique_lock lock(Shared().mutex);
@@ -572,7 +572,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
       } else if (record.semaphore_win32 && record.timeline) {
         nr::Log(nr::LogLevel::INFO, "Vulkan: the game's device already has the sharing extensions");
       } else {
-        nr::Logf(nr::LogLevel::INFO, "Vulkan: device created without Uplift's adjustment ({})", record.not_adjusted);
+        nr::Logf(nr::LogLevel::INFO, "Vulkan: device created without Nexus's adjustment ({})", record.not_adjusted);
       }
     }
 #if defined(_WIN64)
@@ -585,7 +585,7 @@ VkResult VKAPI_CALL CreateDeviceDetour(VkPhysicalDevice physical, const VkDevice
                  (refused ? "it refused it without them too, so the device was created as the game asked" : "it was created without them"));
       }
       // What the device has for NGX, unless the game's own request already had everything and the device kept it; the notes say why one of
-      // Uplift's additions was not made, when the request went through as planned.
+      // Nexus's additions was not made, when the request went through as planned.
       if (!game_ngx_ready || !record.ngx_ready) {
         const std::string why = ((ngx_notes.empty() || refused || ngx_refusal != VK_SUCCESS) ? std::string() : std::format(" ({})", ngx_notes));
         if (record.ngx_ready) {
@@ -612,7 +612,7 @@ void RecordInstance(VkInstance instance, std::span<const VkPhysicalDevice> physi
       Shared().instances.insert_or_assign(physical, instance);
     }
   } catch (...) {
-    // No-op: a device made from a physical device missing here reads "Uplift did not see this game's Vulkan instance".
+    // No-op: a device made from a physical device missing here reads "Nexus did not see this game's Vulkan instance".
   }
 }
 
@@ -650,7 +650,7 @@ void VKAPI_CALL DestroyDeviceDetour(VkDevice device, const VkAllocationCallbacks
       }
       nr::Snippet::ForgetVulkanDevice(device);  // a new VkDevice at this address is a new device for the NGX core
     } catch (...) {
-      // No-op: the game's device goes whatever Uplift's teardown did; ReShade's destroy_device abandons what is left.
+      // No-op: the game's device goes whatever Nexus's teardown did; ReShade's destroy_device abandons what is left.
     }
   }
   if (original != nullptr) {
@@ -682,7 +682,7 @@ std::optional<std::string> DeviceHook::Install() {
   HMODULE self = nullptr;
   if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&CreateDeviceDetour), &self)
       == FALSE) {
-    return std::format("could not pin Uplift's module (error {})", GetLastError());
+    return std::format("could not pin Nexus's module (error {})", GetLastError());
   }
   if (const MH_STATUS status = hooks::EnsureMinHook(); status != MH_OK) return std::format("MinHook failed to start: {}", MH_StatusToString(status));
   void* const target = reinterpret_cast<void*>(loader->create_device);
@@ -850,4 +850,4 @@ DeviceHook::MarkerVerdict DeviceHook::CheckMarker(const std::filesystem::path& p
   return MarkerVerdict::ADJUST_OFF;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

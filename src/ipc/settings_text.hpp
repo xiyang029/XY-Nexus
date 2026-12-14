@@ -11,7 +11,7 @@
 
 #include "ui/settings.hpp"
 
-namespace uplift::ipc {
+namespace nexus::ipc {
 
 // An in-memory ui::ConfigStore: "key=value" lines, keys sorted. Values hold no newline.
 class TextConfigStore final : public ui::ConfigStore {
@@ -27,4 +27,4 @@ class TextConfigStore final : public ui::ConfigStore {
   std::map<std::string, std::string, std::less<>> values_;
 };
 
-}  // namespace uplift::ipc
+}  // namespace nexus::ipc

@@ -11,8 +11,8 @@ cbuffer PyramidConstants : register(b0) {
 };
 
 Texture2D<float4> change_texture : register(t0);
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> gauss_atlas : register(u0);
-UPLIFT_IMAGE_FORMAT("r16f") RWTexture2D<float> peak_atlas : register(u1);
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> gauss_atlas : register(u0);
+NEXUS_IMAGE_FORMAT("r16f") RWTexture2D<float> peak_atlas : register(u1);
 
 // A texel of level - 1, clamped to it: the change field, zeroed where not finite, or the atlas.
 float4 SourceTexel(int2 texel, int2 size, int base) {

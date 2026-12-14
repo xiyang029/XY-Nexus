@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace uplift::addon {
+namespace nexus::addon {
 void ReportPresentPasses(ui::OverlayView::Activity& activity, FgInput& input, uint64_t back_buffer, uint32_t passes,
                          std::chrono::steady_clock::time_point now, Replacement replacement, HudInputs inputs) {
   if (passes == 0u) return;
@@ -18,4 +18,4 @@ void DropPresented(FgInput& input, uint64_t back_buffer, bool counts) noexcept {
   }
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

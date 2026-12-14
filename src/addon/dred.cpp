@@ -12,7 +12,7 @@
 
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -91,7 +91,7 @@ std::string_view OpName(D3D12_AUTO_BREADCRUMB_OP op) {
   }
 }
 
-// "Uplift model A (texture), Uplift look pyramid (texture), and 3 more", or "none".
+// "Nexus model A (texture), Nexus look pyramid (texture), and 3 more", or "none".
 std::string AllocationNames(const D3D12_DRED_ALLOCATION_NODE1* node) {
   std::string names;
   size_t count = 0u;
@@ -113,10 +113,10 @@ void DecideDred(DredMode mode) {
   int undecided = UNDECIDED;
   if (!g_mode.compare_exchange_strong(undecided, static_cast<int>(mode))) return;  // decided already
   if (mode == DredMode::OFF) {
-    nr::Log(nr::LogLevel::INFO, "DRED off for Uplift's private Direct3D 12 devices");
+    nr::Log(nr::LogLevel::INFO, "DRED off for Nexus's private Direct3D 12 devices");
     return;
   }
-  nr::Logf(nr::LogLevel::INFO, "DRED on for Uplift's private Direct3D 12 devices ({}page faults)",
+  nr::Logf(nr::LogLevel::INFO, "DRED on for Nexus's private Direct3D 12 devices ({}page faults)",
            (mode == DredMode::BREADCRUMBS_AND_PAGE_FAULTS ? "breadcrumbs and " : ""));
 }
 
@@ -168,4 +168,4 @@ void LogDred(ID3D12Device* device) {
   }
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

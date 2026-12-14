@@ -15,7 +15,7 @@
 #include "nr/types.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 
 // One option of a Setup row. Empty `why`: selectable. Otherwise greyed, unclickable, and `why` is the tooltip after
 // "Unavailable here: ".
@@ -42,7 +42,7 @@ inline constexpr std::string_view VULKAN_NGX_SHUT_DOWN_REASON =
 inline constexpr std::string_view VULKAN_NGX_SHUT_DOWN_PRESENT_REASON =
     "The game shut NVIDIA's NGX down on this device (or the device was lost) while NR ran inside its frame: NR stays off until the game restarts";
 // On Direct3D 12 the game shut NVIDIA's NGX down on its device (some games do when a DLSS setting changes, every Streamline game when it quits):
-// Uplift released NR first and holds it off there, every stage alike, until the game creates its DLSS again (a temporary cause: SetupFacts::held, CardFacts::held).
+// Nexus released NR first and holds it off there, every stage alike, until the game creates its DLSS again (a temporary cause: SetupFacts::held, CardFacts::held).
 inline constexpr std::string_view D3D12_NGX_SHUT_DOWN_REASON = "The game shut NVIDIA's NGX down; NR resumes when the game's DLSS starts again";
 // The same shutdown came while NR's last frames had not finished within D3D12_CORE_SHUTDOWN_WAIT, so NR was abandoned without an NGX call: nothing runs
 // again on the device this session (SetupFacts::stopped greys every option with it, and the card is "NR stopped" with it).
@@ -54,30 +54,30 @@ inline constexpr std::string_view PRIVATE_DEVICE_STOPPED_TWICE_REASON = "NR stop
 // A bridge's private device that is the adapter's shared one (no device factory in this game's D3D12 runtime) stopped. No new device
 // can be made while the game runs, so the first stop is final: Setup's fixed cause, and the log's line.
 inline constexpr std::string_view PRIVATE_DEVICE_STOPPED_FINAL_REASON =
-    "NR stopped, and this game's Direct3D 12 runtime cannot give Uplift a new device: it stays off on this device until the game restarts";
+    "NR stopped, and this game's Direct3D 12 runtime cannot give Nexus a new device: it stays off on this device until the game restarts";
 // On Vulkan at Present Match game cannot read the game's DLSS render size, but a DLSS stage can (a temporary cause).
 inline constexpr std::string_view VULKAN_MATCH_GAME_REASON = "On Vulkan, Match game applies at After DLSS and Before upscaling";
-// In a Direct3D 11 game whose DLSS runs on a separate Direct3D 12 device (a mod's own), which Uplift cannot reach: a fixed cause for the
+// In a Direct3D 11 game whose DLSS runs on a separate Direct3D 12 device (a mod's own), which Nexus cannot reach: a fixed cause for the
 // DLSS stages and DLSS's vectors (SetupFacts::dlss_unavailable). NR at Present runs as before.
 inline constexpr std::string_view FOREIGN_D3D12_DLSS_REASON =
-    "This game's DLSS runs on a separate Direct3D 12 device (a mod), which Uplift cannot reach. NR runs at Present";
+    "This game's DLSS runs on a separate Direct3D 12 device (a mod), which Nexus cannot reach. NR runs at Present";
 
 // Split chain: every "Runs at" choice is greyed with it on a route that runs every pass at one stage.
 inline constexpr std::string_view ONE_STAGE_REASON = "All passes run at one stage here";
 
-// The RUNTIME card for a nvngx_dlssnr.dll that NVIDIA's DLSS mapped from the same file Uplift would load (CardFacts::runtime_in_game_folder). The file may
+// The RUNTIME card for a nvngx_dlssnr.dll that NVIDIA's DLSS mapped from the same file Nexus would load (CardFacts::runtime_in_game_folder). The file may
 // be the game's own, so the card says to copy it, not to move it.
-inline constexpr std::string_view RUNTIME_COPY_TITLE = "Copy nvngx_dlssnr.dll into GITC-Uplift";
+inline constexpr std::string_view RUNTIME_COPY_TITLE = "Copy nvngx_dlssnr.dll into XY-Nexus";
 inline constexpr std::string_view RUNTIME_COPY_BODY =
     "NR cannot run on the copy of nvngx_dlssnr.dll in the game's folder: NVIDIA's DLSS loaded it first (RTX 50 cards and DLSS 5 games do this)";
-inline constexpr std::string_view RUNTIME_COPY_ACTION = "Copy it into the GITC-Uplift folder next to {}, then restart the game.";
+inline constexpr std::string_view RUNTIME_COPY_ACTION = "Copy it into the XY-Nexus folder next to {}, then restart the game.";
 
 // A selectable motion source that delivered nothing on the latest recording.
 enum class MotionGap : uint8_t {
   NONE,
   GAME_PASSED_NONE,  // the game's evaluate carried no readable motion vectors
   NO_COPY,           // DLSS's vectors exist, but no copy of them reached the Present path's recording (a busy slot: the GPU runs behind)
-  NO_UPLIFT_MV,      // Launchpad's UPLIFT_MV did not arrive at the recording (Uplift.fx's Uplift technique is not below Launchpad)
+  NO_NEXUS_MV,      // Launchpad's NEXUS_MV did not arrive at the recording (Nexus.fx's Nexus technique is not below Launchpad)
   DLSS_PAUSED,       // no copy because the game's DLSS has not run for a while (a menu, a loading screen)
 };
 
@@ -113,11 +113,11 @@ struct SetupFacts {
   bool before_framegen = false;  // UI name for the shared Present group.
   bool game_passes_motion = true;      // false while the latest main evaluate carried no readable motion vectors
   std::string_view dlss_motion_fixed;  // Vulkan at Present on a CPU-ordered bridge: DLSS's motion vectors cannot reach NR there (VULKAN_CPU_ORDERED_MOTION)
-  bool launchpad_ready = false;        // Launchpad's technique and Uplift.fx's Uplift technique are enabled
+  bool launchpad_ready = false;        // Launchpad's technique and Nexus.fx's Nexus technique are enabled
   std::string_view launchpad_fixed;    // Launchpad's vectors cannot reach NR on this device: a 32-bit Direct3D 10 or 11 device without fences shares no images
-  bool lumenite_ready = false;         // Lumenite's Kernel and Uplift.fx's Uplift technique are enabled
+  bool lumenite_ready = false;         // Lumenite's Kernel and Nexus.fx's Nexus technique are enabled
   std::string_view lumenite_fixed;     // Lumenite's vectors cannot reach NR on this device (Direct3D 9, or no images shared, as Launchpad's)
-  bool uplift_mv_lumenite = false;     // UPLIFT_MV holds Lumenite's vectors now (the running provider reads as Lumenite, not Launchpad)
+  bool nexus_mv_lumenite = false;     // NEXUS_MV holds Lumenite's vectors now (the running provider reads as Lumenite, not Launchpad)
   bool match_game_readable = true;     // false on the bridges, OpenGL, the helper and Vulkan at Present
   bool match_game_at_dlss_stages = false;  // unreadable here, but a DLSS stage on this device reads it (Vulkan at Present)
   // What runs.
@@ -139,7 +139,7 @@ struct SetupFacts {
   double gpu_nr_ms = 0.0;
   double gpu_total_ms = 0.0;
   uint32_t gpu_timing_stage = 2u;
-  uint64_t vram_bytes = 0u;      // NR's runtime plus Uplift's intermediates
+  uint64_t vram_bytes = 0u;      // NR's runtime plus Nexus's intermediates
   std::string_view latch_note;  // the note line when there is no Why: the first non-empty, in this order
   std::string_view passes_note;
   std::string_view chain_note;  // split chain: "Pass 3 runs at After DLSS: frame generation is on" (ChainPlan::note)
@@ -317,9 +317,9 @@ struct DynamicMfgFacts {
 
 // Keep faces: what decides whether Keep faces can run on the shown device. NR's Character mask (DLSSNR.UseAutoMask), which the extra run
 // needs, is forced off by NR whenever a DLSSNR.ControlMask is bound. The extra character-mask run always clears that binding.
-// UPLIFT_MASK is applied after NR, in the compose.
+// NEXUS_MASK is applied after NR, in the compose.
 struct KeepFacesFacts {
-  bool nr_runs = true;       // Uplift runs NR on this kind of device
+  bool nr_runs = true;       // Nexus runs NR on this kind of device
   bool gpu_ready = true;  // the GPU loads and stores the formats the recombination needs (as the look stage's), and its pipeline was built
 };
 // Why Keep faces cannot run on the shown device, or empty.
@@ -405,9 +405,9 @@ struct CardFacts {
   std::string_view working_line;  // FormatStatusLine, for a working card
   std::string_view before_fg_note;
   nr::VramCheck vram_check = nr::VramCheck::CAREFUL;  // the video memory cards offer the looser checks there are
-  // The add-on's own file name, for the RUNTIME card's fix ("next to gitc-uplift.addon64 or the game").
-  std::string_view addon_file = "gitc-uplift.addon64";
+  // The add-on's own file name, for the RUNTIME card's fix ("next to XY-Nexus.addon64 or the game").
+  std::string_view addon_file = "XY-Nexus.addon64";
 };
 [[nodiscard]] StatusCard BuildStatusCard(const CardFacts& facts);
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

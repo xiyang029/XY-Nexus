@@ -12,7 +12,7 @@
 #include "vk/frame.hpp"
 #include "vk/game_host.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // ReShade's handles are 64 bits wide in every build. A Vulkan handle is a pointer, except a non-dispatchable one in a 32-bit build, where it is
 // already a uint64_t (and a same-type reinterpret_cast does not compile there).
@@ -70,4 +70,4 @@ class ReshadeVkHost final : public vk::GameHost {
   reshade::api::command_list* list_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

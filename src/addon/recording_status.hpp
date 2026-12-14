@@ -6,7 +6,7 @@
 #include "sources/motion_source.hpp"
 #include "sources/nr_pipeline.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The motion scale of no vectors, and of vectors already in the work image's pixels.
 inline constexpr float UNIT_MOTION_SCALE = 1.f;
@@ -69,4 +69,4 @@ struct RecordingStatus {
   }
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

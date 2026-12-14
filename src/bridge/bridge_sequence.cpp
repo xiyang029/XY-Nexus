@@ -6,12 +6,12 @@
 
 #include "text/nr_messages.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
 std::string_view WatchdogTimeoutText() {
   // Check returns a view that must outlive the call and any watchdog reset.
-  static const std::string text = std::format(uplift::text::BRIDGE_STALLED_LINE, std::chrono::duration<double>(BridgeWatchdog::LIMIT).count());
+  static const std::string text = std::format(nexus::text::BRIDGE_STALLED_LINE, std::chrono::duration<double>(BridgeWatchdog::LIMIT).count());
   return text;
 }
 
@@ -57,4 +57,4 @@ std::optional<std::string_view> BridgeWatchdog::Check(uint64_t completed, uint64
   return std::nullopt;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

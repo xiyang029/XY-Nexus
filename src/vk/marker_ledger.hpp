@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <unordered_set>
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // Who the pending marker is waiting on. The marker is one file for the whole process, so the
 // hook counts the adjusted devices that are unproven (neither presented twice nor destroyed): the file is written when the count leaves 0 and
@@ -37,4 +37,4 @@ class MarkerLedger {
   bool written_ngx_ = false;  // and it says NGX's additions
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

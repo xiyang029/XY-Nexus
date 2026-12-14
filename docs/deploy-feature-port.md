@@ -22,8 +22,8 @@ Classic 和 Edge-aware 当前使用紧凑 2×2 插值范围；Edge-aware 保留�
 
 - UICorrection 和 FG Off 的持久化值、默认值及旧键处理统一见 [FG Off 与 UI 校正](fg-off-ui-correction.md)。
 - ConfigVersion、AutoExposureMode、DLSSQualityMode、DLSSAutoExposure 和 StabilizeChangeMs 已退役，不再读取或写入。曝光和混合值直接读取当前键。
-- NR 自动使用已启用效果提供的 UPLIFT_MASK。面板和帧配置均无 Mask 开关，旧 Mask 键被忽略。
-- 实验性 MaskBlendMode 0–3（默认 1）传入 Uplift 的 D3D12/Vulkan NR 层，独立后续层使用同一值；面板不绘制此项。它与外部 UPLIFT_MASK 不是同一功能。
+- NR 自动使用已启用效果提供的 NEXUS_MASK。面板和帧配置均无 Mask 开关，旧 Mask 键被忽略。
+- 实验性 MaskBlendMode 0–3（默认 1）传入 Nexus 的 D3D12/Vulkan NR 层，独立后续层使用同一值；面板不绘制此项。它与外部 NEXUS_MASK 不是同一功能。
 - 隐藏的 Performance 1–6（默认 3）以 Performance - 1 写入 NGX PerfQualityValue。自建 NR 指定 ScalingRatio = 1；不能仅凭缩放查询反汇编推断该项能改变推理速度。
 - 面板模型为 Default (0)、Legacy (1)、Small FP8 (2)、NVFP4 Original (4)、NVFP4 2x (21)、NVFP4 3x (22)、FP8 2x (23)、FP8 3x (24)。旧 FP8 17/19 与 18/20 分别映射至 23 与 24；15/16 被拒绝，不迁移。
 - 第 2–10 层可使用独立亮度/颜色强度，在人脸保护之前执行；跟随第 1 层时不应用独立强度。
@@ -35,15 +35,15 @@ Classic 和 Edge-aware 当前使用紧凑 2×2 插值范围；Edge-aware 保留�
 
 | 目标 | 覆盖范围 |
 | --- | --- |
-| uplift_deploy_features_regression | 配置加载/保存、退役键忽略、尺寸、模型映射、逐层强度和曝光判定 |
-| uplift_panel_smoke | 中英文六个 Tab、鼠标交互、字体纹理生命周期和绘制数据 |
-| uplift_dlss_ratio_regression、uplift_dlss_swap_regression | SR/RR 比例、预设切换、冷却和恢复 |
-| uplift_fg_hud_inputs_regression、uplift_hud_present_regression | FG/HUD 生命周期、路由和像素合成 |
-| uplift_reflex_limiter_regression | Reflex 模式、限制和恢复 |
-| uplift_native_nr_regression | 模式互斥、严格输入读取、六参数恢复、替换回退、区域/FOV/像素检查 |
-| uplift_nvfp4_scratch_regression、uplift_nvfp4_failure_regression | 模型隔离、临时资源、内核失败和设备移除 |
-| uplift_nr_regression、uplift_vk_nr_regression | D3D12/Vulkan 图像处理、逐层强度、曝光和稳定 |
-| uplift_xmx_cuda_regression、uplift_xmx_pipeline_benchmark | CUDA 接管/回退；完整 XeFG 离线测量 |
+| nexus_deploy_features_regression | 配置加载/保存、退役键忽略、尺寸、模型映射、逐层强度和曝光判定 |
+| nexus_panel_smoke | 中英文六个 Tab、鼠标交互、字体纹理生命周期和绘制数据 |
+| nexus_dlss_ratio_regression、nexus_dlss_swap_regression | SR/RR 比例、预设切换、冷却和恢复 |
+| nexus_fg_hud_inputs_regression、nexus_hud_present_regression | FG/HUD 生命周期、路由和像素合成 |
+| nexus_reflex_limiter_regression | Reflex 模式、限制和恢复 |
+| nexus_native_nr_regression | 模式互斥、严格输入读取、六参数恢复、替换回退、区域/FOV/像素检查 |
+| nexus_nvfp4_scratch_regression、nexus_nvfp4_failure_regression | 模型隔离、临时资源、内核失败和设备移除 |
+| nexus_nr_regression、nexus_vk_nr_regression | D3D12/Vulkan 图像处理、逐层强度、曝光和稳定 |
+| nexus_xmx_cuda_regression、nexus_xmx_pipeline_benchmark | CUDA 接管/回退；完整 XeFG 离线测量 |
 
 从 Visual Studio x64 开发者命令行显式构建相应目标，再运行 build/release 下的同名 EXE。基本面板/配置命令见贡献指南。
 
@@ -89,10 +89,10 @@ Original, 2x and 3x use `ffn_v2_trained.bin`, `ffn_v2_set10.bin` and `ffn_v2_set
 在已配置 release 的 Visual Studio x64 开发者命令行运行：
 
 ~~~bat
-cmake --build build/release --target uplift_nvfp4_failure_regression uplift_nvfp4_scratch_regression uplift_nr_regression
-build\release\uplift_nvfp4_failure_regression.exe
-build\release\uplift_nvfp4_scratch_regression.exe
-build\release\uplift_nr_regression.exe
+cmake --build build/release --target nexus_nvfp4_failure_regression nexus_nvfp4_scratch_regression nexus_nr_regression
+build\release\nexus_nvfp4_failure_regression.exe
+build\release\nexus_nvfp4_scratch_regression.exe
+build\release\nexus_nr_regression.exe
 ~~~
 
 检查覆盖模型选择、缺失/损坏权重、WARP 上传、命令列表隔离、临时资源寿命、内核失败与历史恢复。受控或模拟内核检查不代替用户提供 NVIDIA NR 运行时后的游戏实测。

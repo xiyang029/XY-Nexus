@@ -1,6 +1,6 @@
 # Contributing
 
-Uplift's English and Simplified Chinese interface is maintained in one source catalogue: [src/ui/localization.cpp](src/ui/localization.cpp), in the `CHINESE` table. Translations are compiled into the addons, so there are no language packs or extra runtime files.
+Nexus's English and Simplified Chinese interface is maintained in one source catalogue: [src/ui/localization.cpp](src/ui/localization.cpp), in the `CHINESE` table. Translations are compiled into the addons, so there are no language packs or extra runtime files.
 
 ## Find translations to update
 
@@ -37,9 +37,9 @@ Existing translations can also be corrected directly in the right-hand string. N
 
 ## Check and submit
 
-Follow the [build instructions](#building-from-source), select Chinese in Uplift and inspect the affected controls, tooltips, warnings and readouts. Check for clipped text and confirm that numbers and model names are still correct. Uplift uses a private ImGui context and loads Microsoft YaHei (`msyh.ttc` and `msyhbd.ttc`) from the Windows Fonts directory. ReShade's Global font does not configure this panel; if Chinese glyphs are missing, check those fonts and `src/ui/panel_font.cpp`.
+Follow the [build instructions](#building-from-source), select Chinese in Nexus and inspect the affected controls, tooltips, warnings and readouts. Check for clipped text and confirm that numbers and model names are still correct. Nexus uses a private ImGui context and loads Microsoft YaHei (`msyh.ttc` and `msyhbd.ttc`) from the Windows Fonts directory. ReShade's Global font does not configure this panel; if Chinese glyphs are missing, check those fonts and `src/ui/panel_font.cpp`.
 
-Open a pull request against `main` with the translation changes. For wording that is unclear without context, mention the control or attach a screenshot in the pull request. The catalogue has a compile-time key-order check. Run `uplift_panel_smoke` to exercise all six tabs in English and Chinese; inspect translated wording and layout separately.
+Open a pull request against `main` with the translation changes. For wording that is unclear without context, mention the control or attach a screenshot in the pull request. The catalogue has a compile-time key-order check. Run `nexus_panel_smoke` to exercise all six tabs in English and Chinese; inspect translated wording and layout separately.
 
 ## Process for UI changes
 
@@ -63,23 +63,23 @@ You need:
 Then, from a command prompt (in PowerShell, type `.\build.cmd`):
 
 ```bat
-git clone https://github.com/ghostinthecamera/GITC-Uplift.git
-cd GITC-Uplift
+git clone https://github.com/xiyang029/XY-Nexus.git
+cd XY-Nexus
 build.cmd release
 build.cmd release-x86
 ```
 
 - `build.cmd` runs `tools\fetch_deps.cmd` before configuring. The dependency script fetches the pinned NGX, Streamline, ReShade, Dear ImGui, MinHook and XeSS dependencies into `third_party\_deps`, and checks the XeMFG release inputs. It does not supply the NVIDIA NR runtime or custom model weights. See [XeMFG input acquisition](docs/xmx-build-inputs.md) for verification, cache and offline behavior.
-- `build.cmd release` makes `build\release\gitc-uplift.addon64` and `build\release\gitc-uplift-helper64.exe`.
-- `build.cmd release-x86` makes `build\release-x86\gitc-uplift.addon32`.
+- `build.cmd release` makes `build\release\XY-Nexus.addon64` and `build\release\XY-Nexus-helper64.exe`.
+- `build.cmd release-x86` makes `build\release-x86\XY-Nexus.addon32`.
 - The add-ons and the helper check each other's build id, so always use the ones from the same build.
 
 From a Visual Studio x64 developer shell, build and run the basic panel/configuration checks:
 
 ```bat
-cmake --build build/release --target uplift_panel_smoke uplift_deploy_features_regression
-build\release\uplift_panel_smoke.exe
-build\release\uplift_deploy_features_regression.exe
+cmake --build build/release --target nexus_panel_smoke nexus_deploy_features_regression
+build\release\nexus_panel_smoke.exe
+build\release\nexus_deploy_features_regression.exe
 ```
 
 On systems where localized MSVC include output prevents Ninja from tracking header dependencies, use `cmake --build build/release --clean-first` after changing shared structures. An incremental link alone does not verify that every consumer was rebuilt.

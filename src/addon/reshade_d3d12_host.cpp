@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 namespace api = reshade::api;
@@ -47,4 +47,4 @@ bool ReshadeD3D12Host::Wait(ID3D12Fence* fence, uint64_t value) {
   return queue_ != nullptr && queue_->wait(FenceOf(fence), value);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

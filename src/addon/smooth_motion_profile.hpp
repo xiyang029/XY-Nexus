@@ -8,7 +8,7 @@
 #include "smooth_motion/drs.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // One game profile per add-on. The owner serializes requests and config access.
 // Only the copied path, mode and backup go to the DRS worker.
@@ -76,4 +76,4 @@ class SmoothMotionProfile {
   int error_ = 0;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace uplift::state {
+namespace nexus::state {
 
 std::optional<RootViewType> RootViewTypeOf(uint32_t descriptor_type) {
   switch (descriptor_type) {
@@ -137,4 +137,4 @@ void ComputeShadow::ClearArguments() {
   pool_used_ = 0u;
 }
 
-}  // namespace uplift::state
+}  // namespace nexus::state

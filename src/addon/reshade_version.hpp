@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 struct ModuleVersion {
   uint32_t major = 0u;
@@ -32,4 +32,4 @@ inline constexpr ModuleVersion MIN_RESHADE_VULKAN_EVENTS = {6u, 8u, 0u, 0u};
 // "6.1.0.1718"
 [[nodiscard]] std::string FormatModuleVersion(const ModuleVersion& version);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

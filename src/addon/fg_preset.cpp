@@ -21,7 +21,7 @@
 #include "nr/log.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 // ---- The driver setting is NVIDIA's own structure (nvapi.h): NVDRS_SETTING_V1, pack(4), 12320 bytes ----
@@ -690,4 +690,4 @@ void NotifyFgQuiescent() {
   }
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

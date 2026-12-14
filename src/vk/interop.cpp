@@ -7,7 +7,7 @@
 
 #include "vk/format.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 ImportResult Interop::ImportImage(HANDLE nt_handle, DXGI_FORMAT format, nr::Size size) {
   ImportResult out;
@@ -345,4 +345,4 @@ uint64_t Interop::Counter(VkSemaphore semaphore) {
   return value;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

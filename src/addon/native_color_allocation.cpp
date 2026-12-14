@@ -10,7 +10,7 @@
 #include "ngx_hooks/minhook_once.hpp"
 #include "sources/native_color_allocation.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 using Microsoft::WRL::ComPtr;
 using sources::native_color::Allocation;
@@ -124,4 +124,4 @@ void ObserveNativeColorAllocations(ID3D12Device* device) {
   static bool held = false;
   if (installed && !held) { hooks::HoldMinHook(); held = true; }
 }
-}  // namespace uplift::addon
+}  // namespace nexus::addon

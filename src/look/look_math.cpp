@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uplift::look {
+namespace nexus::look {
 namespace {
 
 constexpr float SDR_EPSILON = 1.f / 4096.f;      // shaders/change_common.hlsli's
@@ -207,4 +207,4 @@ float PeakAround(const std::vector<float>& peaks, const Atlas& atlas, uint32_t l
   return std::max({at(first_x, first_y), at(last_x, first_y), at(first_x, last_y), at(last_x, last_y)});
 }
 
-}  // namespace uplift::look
+}  // namespace nexus::look

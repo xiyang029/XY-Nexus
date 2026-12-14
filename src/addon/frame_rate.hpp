@@ -3,7 +3,7 @@
 #include <chrono>
 #include <cstdint>
 
-namespace uplift::addon::framerate {
+namespace nexus::addon::framerate {
 
 // What the panel shows for a frame-rate row, in milli-FPS; 0 means "not measured".
 //
@@ -34,4 +34,4 @@ void SetMultiplier(uint32_t multiplier);
 // The last closed window. Cheap: a lock, four reads.
 [[nodiscard]] Snapshot Read();
 
-}  // namespace uplift::addon::framerate
+}  // namespace nexus::addon::framerate

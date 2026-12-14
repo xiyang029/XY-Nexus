@@ -7,7 +7,7 @@
 #include "memory_units.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -142,7 +142,7 @@ BridgeFrame D3D10Bridge::BeginFrame(ID3D10Resource* back_buffer, bool enabled, b
 
 bool D3D10Bridge::Run(ID3D10Resource* back_buffer, ID3D10Resource* motion, const Recorder& record) {
   if (!shared_ready_ || Stopped() || !color_.relay || back_buffer == nullptr) return false;
-  // LaunchPad's UPLIFT_MV crosses like the colour. Kept through a run of up to MOTION_KEEP_PRESENTS recordings without one, and retired past it
+  // LaunchPad's NEXUS_MV crosses like the colour. Kept through a run of up to MOTION_KEEP_PRESENTS recordings without one, and retired past it
   // (LaunchPad off, or NR at the present or after the effects); a kept keyed texture is not handed over or taken, so it holds only its last use.
   Keyed* motion_keyed = nullptr;
   const std::optional<D3D10_TEXTURE2D_DESC> motion_description = TextureDesc(motion);
@@ -160,7 +160,7 @@ bool D3D10Bridge::Run(ID3D10Resource* back_buffer, ID3D10Resource* motion, const
         // Logged once: not retried for this size.
         motion_failure_ = ShareFailure{.size = size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = {.result = result}};
         nr::Logf(nr::LogLevel::WARN,
-                 "UPLIFT_MV could not be shared with the Direct3D 11 relay (HRESULT {:#010x}); NR runs without LaunchPad's motion",
+                 "NEXUS_MV could not be shared with the Direct3D 11 relay (HRESULT {:#010x}); NR runs without LaunchPad's motion",
                  static_cast<uint32_t>(result));
       }
     }
@@ -215,7 +215,7 @@ void D3D10Bridge::CopyMask(ID3D10Resource* mask) {
     if (!relay_->CreateKeyed(size, format->view_format, format->bytes_per_pixel, &mask_, &result)) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = size, .format = format->view_format, .cause = {.result = result}};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with the Direct3D 11 relay (DXGI_FORMAT {}, HRESULT {:#010x})",
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with the Direct3D 11 relay (DXGI_FORMAT {}, HRESULT {:#010x})",
                static_cast<int>(format->view_format), static_cast<uint32_t>(result));
       return;
     }
@@ -267,4 +267,4 @@ std::string D3D10Bridge::StatusLine() const {
   return line;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

@@ -24,7 +24,7 @@
 #include "sources/nr_pipeline.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // What the add-on supplies to the NGX observer; unit tests supply a fake. Every method is called on a
 // game thread, after the original NGX call, never across it.
@@ -37,16 +37,16 @@ class NgxRouting {
   [[nodiscard]] virtual ngx_hooks::SrOverrides DlssPresetOverrides() = 0;
   // The panel's RayReconstructionPreset<Mode> choices, same shape as the SR ones above.
   [[nodiscard]] virtual ngx_hooks::SrOverrides RrPresetOverrides() = 0;
-  // Native DLSS-NR parameter-only mode is gated by Enabled and excludes extra Uplift NR.
+  // Native DLSS-NR parameter-only mode is gated by Enabled and excludes extra Nexus NR.
   [[nodiscard]] virtual std::optional<nr::Controls> NativeNrParameterOverrides() = 0;
   // An enabled game NR call on a non-null list; true when replacement completed.
   [[nodiscard]] virtual bool BeforeNativeNrEvaluate(ID3D12GraphicsCommandList* list, const ngx_hooks::DlssFrame& frame) = 0;
   virtual void OnNativeNrEvaluate(const void* device, ID3D12GraphicsCommandList* list, const ngx_hooks::DlssFrame& frame) = 0;
-  // The ReShade device a game list was created on (Uplift's identity data), or null when untracked.
+  // The ReShade device a game list was created on (Nexus's identity data), or null when untracked.
   [[nodiscard]] virtual const void* DeviceOf(ID3D12GraphicsCommandList* list) = 0;
   // The primary swap chain's size on `device`, for the main-handle choice; empty before its first present.
   [[nodiscard]] virtual nr::Size SwapchainSize(const void* device) = 0;
-  // Whether `address` (a create's caller) lies in Uplift's module or in the NR runtime Uplift loaded.
+  // Whether `address` (a create's caller) lies in Nexus's module or in the NR runtime Nexus loaded.
   [[nodiscard]] virtual bool IsOwnCode(const void* address) = 0;
   // An evaluate of `device`'s main handle, after the original returned.
   virtual void OnMainEvaluate(const void* device, ID3D12GraphicsCommandList* list, const ngx_hooks::DlssFrame& frame) = 0;
@@ -68,7 +68,7 @@ class NgxRouting {
   // An evaluate of `device`'s main handle on a Vulkan command buffer, after the original returned; `frame` points at `copies`.
   virtual void OnMainEvaluateVk(const void* /*device*/, ID3D12GraphicsCommandList* /*list*/, const ngx_hooks::DlssFrame& /*frame*/,
                                 const ngx_hooks::VkDlssResources& /*copies*/) {}
-  // Before the original evaluate of `device`'s SuperSampling main handle on Vulkan: what DLSS must read as Color (an Uplift-owned
+  // Before the original evaluate of `device`'s SuperSampling main handle on Vulkan: what DLSS must read as Color (a Nexus-owned
   // NVSDK_NGX_Resource_VK*, punned as nr::AsResource), or null. The add-on's lock is released before it returns.
   virtual ID3D12Resource* BeforeMainEvaluateVk(const void* /*device*/, ID3D12GraphicsCommandList* /*list*/, const ngx_hooks::DlssFrame& /*frame*/,
                                                const ngx_hooks::VkDlssResources& /*copies*/) {
@@ -76,18 +76,18 @@ class NgxRouting {
   }
   virtual void ColorSwapRejectedVk(const void* /*device*/, ID3D12GraphicsCommandList* /*list*/) {}
   // The end of every hooked Vulkan evaluate of a feature the game created, on every path (a failed DLSS result and an
-  // exception in Uplift's recording included): the event of the token this call opened on `list`, if one is still open, is set now.
+  // exception in Nexus's recording included): the event of the token this call opened on `list`, if one is still open, is set now.
   // Lock-free when no token is open.
   virtual void EndVulkanEvaluate(ID3D12GraphicsCommandList* /*list*/) {}
-  // The game is about to shut the NGX core down for `device` (NVSDK_NGX_VULKAN_Shutdown1, not Uplift's own call). Native NR on that
+  // The game is about to shut the NGX core down for `device` (NVSDK_NGX_VULKAN_Shutdown1, not Nexus's own call). Native NR on that
   // device makes its last NGX calls here; the add-on's lock is released before this returns, and so before the core's Shutdown1 runs.
   virtual void BeforeCoreShutdownVk(VkDevice /*device*/) {}
-  // The Direct3D 12 twin (NVSDK_NGX_D3D12_Shutdown1, not Uplift's own call): `device` is the pointer the game passed, ReShade's proxy or the
+  // The Direct3D 12 twin (NVSDK_NGX_D3D12_Shutdown1, not Nexus's own call): `device` is the pointer the game passed, ReShade's proxy or the
   // device itself. NR on the game's device makes its last NGX calls here, and is held off until the game's DLSS is created there again.
   virtual void BeforeCoreShutdownD3D12(ID3D12Device* /*device*/) {}
 
   // The Direct3D 11 twins. `list` is an ID3D11DeviceContext (nr/d3d11_handles.hpp) and never reaches a Direct3D 12 call.
-  // The ReShade device Uplift marked on the device of the evaluate's context, or null: unmarked, or a deferred context (logged once). Lock-free.
+  // The ReShade device Nexus marked on the device of the evaluate's context, or null: unmarked, or a deferred context (logged once). Lock-free.
   [[nodiscard]] virtual const void* DeviceOfD3D11(ID3D12GraphicsCommandList* /*list*/) { return nullptr; }
   // The ReShade device marked on `device` (Shutdown1's), or null. Lock-free.
   [[nodiscard]] virtual const void* DeviceOfD3D11Device(ID3D11Device* /*device*/) { return nullptr; }
@@ -160,7 +160,7 @@ class NgxBridge final : public ngx_hooks::NgxObserver {
     counted = watching;
     d3d11_watching_.fetch_add((watching ? 1 : -1), std::memory_order_relaxed);
   }
-  // A game DLSS evaluate came on a Direct3D 12 device Uplift does not run (a list ReShade does not track, or a device without a
+  // A game DLSS evaluate came on a Direct3D 12 device Nexus does not run (a list ReShade does not track, or a device without a
   // context): in a Direct3D 11 game, a mod's own device. Sticky.
   void NoteForeignD3D12Dlss() { foreign_d3d12_.store(true, std::memory_order_relaxed); }
   [[nodiscard]] bool ForeignD3D12Dlss() const { return foreign_d3d12_.load(std::memory_order_relaxed); }
@@ -231,4 +231,4 @@ inline constexpr std::string_view LATCH_UNAVAILABLE_REASON =
 [[nodiscard]] std::string DlssUnavailableReason(const ui::Settings& settings, const std::optional<ModuleVersion>& reshade,
                                                 bool hooks_started, std::string_view hook_error);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

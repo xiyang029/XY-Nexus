@@ -20,9 +20,9 @@
 #include "ipc/protocol.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
-// An OpenGL context's frames to and from NR in gitc-uplift-helper64.exe through an NrLink. VkClient's logic on the GL game side (src/gl/):
+// An OpenGL context's frames to and from NR in XY-Nexus-helper64.exe through an NrLink. VkClient's logic on the GL game side (src/gl/):
 // FENCED when the context offers GL_EXT_semaphore_win32 (the helper's two D3D12 fences imported as GL semaphores, RunBridgedFrame running unchanged on this
 // side), SHARED_CPU otherwise or when the import is refused (the same NT textures with no fences: the copy in, a capped GLsync wait, RUN, whose reply comes at
 // completion, then the copy out). Every copy goes through the GameHost (ReShade's copy_texture_region in the add-on, a native copy in the smokes); the
@@ -63,11 +63,11 @@ class GlClient {
   // The FRAME Describe described was put on the wire (the caller read NrLink's FrameSent after the present): a colour handle that reply, or a late one stashed
   // from an earlier FRAME, brings is imported with the size and format of that FRAME's target.
   void NoteFrameSent();
-  // One RUN: `frame` (FB0 at PRESENT, the event's rtv resource at the technique and after the effects) and `motion` (this frame's UPLIFT_MV: an empty info for
+  // One RUN: `frame` (FB0 at PRESENT, the event's rtv resource at the technique and after the effects) and `motion` (this frame's NEXUS_MV: an empty info for
   // none) out, NR, back. True when NR's result reached `frame`.
   bool Run(gl::GameHost& host, const gl::ImageInfo& frame, const gl::ImageInfo& motion, addon::TriggerPoint point, NrLink& link);
   [[nodiscard]] bool LastRunSent() const { return run_sent_; }  // the last Run put a RUN on the wire
-  // At the end of the effects: UPLIFT_MASK into the shared mask, for the next Run.
+  // At the end of the effects: NEXUS_MASK into the shared mask, for the next Run.
   void CopyMask(gl::GameHost& host, const gl::ImageInfo& mask, NrLink& link);
   void ReleaseMask(gl::GameHost& host);
   // The helper is gone (or this transport is): every shared surface and imported fence goes (deleted now, or at the next valid frame). True when it held any.
@@ -115,7 +115,7 @@ class GlClient {
   void NoteTimeout(uint32_t* consecutive, std::string_view what, NrLink& link, gl::GameHost& host);
   bool RunFenced(gl::GameHost& host, const gl::ImageInfo& frame, const gl::ImageInfo& motion, ipc::Run run, NrLink& link);
   bool RunCpuOrdered(gl::GameHost& host, const gl::ImageInfo& frame, const gl::ImageInfo& motion, ipc::Run run, NrLink& link);
-  // The UPLIFT_MV to copy in this frame: shares the motion texture for `motion` when it needs one (retired when a recording comes without one). The source to
+  // The NEXUS_MV to copy in this frame: shares the motion texture for `motion` when it needs one (retired when a recording comes without one). The source to
   // copy, or an empty info (no motion, or a share that failed). A share whose reply is late sets `in_flight_`: the frame must not go on.
   gl::ImageInfo PrepareMotion(gl::GameHost& host, const gl::ImageInfo& motion, NrLink& link);
 
@@ -159,4 +159,4 @@ class GlClient {
   uint64_t busy_skips_ = 0u;
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

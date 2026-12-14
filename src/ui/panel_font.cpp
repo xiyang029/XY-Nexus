@@ -4,7 +4,7 @@
 
 #include <filesystem>
 
-namespace uplift::ui {
+namespace nexus::ui {
 
 bool LoadPanelTypeface() {
   auto& io = ImGui::GetIO();
@@ -20,4 +20,4 @@ bool LoadPanelTypeface() {
 
 ImFont* PanelBoldFont() { return static_cast<ImFont*>(ImGui::GetIO().Fonts->UserData); }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

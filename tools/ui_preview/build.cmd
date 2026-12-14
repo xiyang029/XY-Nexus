@@ -18,5 +18,5 @@ cl /nologo /std:c++20 /EHsc /utf-8 /MT /MP /O2 /DNOMINMAX /DWIN32_LEAN_AND_MEAN 
   "%UI%\status_text.cpp" "%UI%\controls_coalescer.cpp" ..\..\src\sources\work_size.cpp ..\..\src\color\encoding.cpp ^
   "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" ^
   "%IMGUI%\backends\imgui_impl_dx11.cpp" "%IMGUI%\backends\imgui_impl_win32.cpp" ^
-  /Fe:uplift-ui-preview.exe /link /SUBSYSTEM:WINDOWS d3d11.lib dxgi.lib user32.lib gdi32.lib dwmapi.lib windowscodecs.lib ole32.lib || exit /b 1
-start "" "%CD%\uplift-ui-preview.exe"
+  /Fe:nexus-ui-preview.exe /link /SUBSYSTEM:WINDOWS d3d11.lib dxgi.lib user32.lib gdi32.lib dwmapi.lib windowscodecs.lib ole32.lib || exit /b 1
+start "" "%CD%\nexus-ui-preview.exe"

@@ -24,7 +24,7 @@
 #include "ui/settings.hpp"
 
 // The stage and chain decisions both native contexts (DeviceContext, VkDlssContext) make alike. Pure: each takes the context's facts as arguments.
-namespace uplift::addon {
+namespace nexus::addon {
 
 // FrameSettings' per-later-stage arrays (stage_resolution, stage_keep_faces): After DLSS's slot, and Present's.
 inline constexpr size_t LATER_AFTER_DLSS_SLOT = 0u;
@@ -312,4 +312,4 @@ inline void UpdateBlockedReason(std::string& current, std::string reason) {
   current = std::move(reason);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

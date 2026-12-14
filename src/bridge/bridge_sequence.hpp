@@ -5,7 +5,7 @@
 #include <optional>
 #include <string_view>
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 // Vulkan/OpenGL bridge and helper transports skip a frame on timeout and stop at this limit; each caller owns its counter and reset point.
 inline constexpr uint32_t MAX_CONSECUTIVE_TIMEOUTS = 3u;
@@ -55,4 +55,4 @@ class BridgeWatchdog {
   std::chrono::steady_clock::time_point since_;  // the last progress seen, or the submission that ended an idle spell
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

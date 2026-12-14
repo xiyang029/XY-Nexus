@@ -1,7 +1,7 @@
 #pragma once
 // SPDX-License-Identifier: MIT
 // The host adapter the ported XeFG model expects (xess_mod::WriteLog in the source project's
-// headers). The ported code only ever asks for a log line; the mode itself is a Uplift setting,
+// headers). The ported code only ever asks for a log line; the mode itself is a Nexus setting,
 // pushed here by the add-on (addon.cpp's ApplyProcessSettings), never read from a file.
 #include <Windows.h>
 
@@ -17,7 +17,7 @@ void WriteLog(const char* stage, const std::string& fields) noexcept;
 
 }  // namespace xess_mod
 
-namespace uplift::xmx {
+namespace nexus::xmx {
 
 struct ModeSnapshot {
   bool enabled{};
@@ -33,11 +33,11 @@ ModeSnapshot ReadMode() noexcept;
 
 // Upstream 1.8.6 (e4d4aad): the ported multi-frame model refuses the jittered-motion flag, so it
 // is started without that flag (the game's jitter survives in the motion vectors, about a render
-// pixel at most). Default on; XmxJitter=0 under [Uplift] in ReShade.ini restores the 2x fallback.
+// pixel at most). Default on; XmxJitter=0 under [Nexus] in ReShade.ini restores the 2x fallback.
 void SetJitterStrip(bool strip) noexcept;
 bool JitterStrip() noexcept;
 
 // The folder the Intel runtime is looked for in: the add-on's own directory (the game folder).
 std::filesystem::path AddonDirectory();
 
-}  // namespace uplift::xmx
+}  // namespace nexus::xmx

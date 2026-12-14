@@ -7,7 +7,7 @@
 #include "nr/vk_feature.hpp"
 #include "nr/vk_handles.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 VkHost::VkHost(SnippetConfig config, VulkanBinding binding, Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter, const vk::NrFunctions& functions)
     : config_(std::move(config)), binding_(binding), adapter_(std::move(adapter)), functions_(functions) {}
@@ -24,13 +24,13 @@ NVSDK_NGX_Result VkHost::LoadRuntime() {
     snippet_.Unload();
     return bind_result;
   }
-  SetEnvironmentVariableW(UPLIFT_NR_RUNTIME_MARKER, L"1");
+  SetEnvironmentVariableW(NEXUS_NR_RUNTIME_MARKER, L"1");
   return bind_result;
 }
 
 void VkHost::UnloadRuntime() {
   snippet_.Unload();
-  SetEnvironmentVariableW(UPLIFT_NR_RUNTIME_MARKER, nullptr);
+  SetEnvironmentVariableW(NEXUS_NR_RUNTIME_MARKER, nullptr);
 }
 
 void VkHost::AbandonRuntime() {
@@ -62,7 +62,7 @@ std::optional<uint64_t> VkHost::QueryRuntimeBytes() {
 
 void VkHost::Transition(ID3D12GraphicsCommandList* list, ID3D12Resource* /*resource*/, D3D12_RESOURCE_STATES /*before*/,
                         D3D12_RESOURCE_STATES /*after*/) {
-  // Every Uplift image rests in GENERAL, so only the memory dependency matters: everything written before is visible to everything after.
+  // Every Nexus image rests in GENERAL, so only the memory dependency matters: everything written before is visible to everything after.
   const VkMemoryBarrier barrier = {
       .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
       .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT,
@@ -72,4 +72,4 @@ void VkHost::Transition(ID3D12GraphicsCommandList* list, ID3D12Resource* /*resou
                                   0u, nullptr, 0u, nullptr);
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

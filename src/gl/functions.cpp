@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace uplift::gl {
+namespace nexus::gl {
 namespace {
 
 // The system opengl32.dll, found with GetModuleHandleW and never loaded; null, with `missing` set, when it is not there.
@@ -104,7 +104,7 @@ std::optional<Functions> Functions::Load(std::string* missing) {
   }
   const auto offered = [&extensions](std::string_view name) { return std::ranges::find(extensions, name) != extensions.end(); };
   if (!offered("GL_EXT_memory_object") || !offered("GL_EXT_memory_object_win32")) {
-    *missing = "GL_EXT_memory_object_win32 is not offered, so the context cannot import Uplift's textures";
+    *missing = "GL_EXT_memory_object_win32 is not offered, so the context cannot import Nexus's textures";
     return std::nullopt;
   }
   absent_functions.clear();
@@ -138,4 +138,4 @@ std::optional<Functions> Functions::Load(std::string* missing) {
   return gl;
 }
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

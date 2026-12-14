@@ -13,12 +13,12 @@
 // (RunDlss) and the shares it keeps, and DLSS's vectors copied for the Present path (CopyPresentMotion: copies only, no fence). The hand-off's order is
 // RunBridgedFrame's, the one that cannot leave the game's GPU waiting on a value nobody signals.
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
 // A typed share format for DLSS's vectors (RG16F, RG32F, and RGBA16F, as Direct3D 12's MotionViewFormat reads them) and
 // exposure (R32F, R16F), their typeless families included. RGBA32F vectors are not shared: Direct3D 11 opens no shared Direct3D 12 RGBA32F texture
-// (bridge_gpu_test.cpp's UPLIFT_MASK finding); NR then runs without them.
+// (bridge_gpu_test.cpp's NEXUS_MASK finding); NR then runs without them.
 struct ShareFormat {
   DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
   uint32_t bytes_per_pixel = 0u;
@@ -75,7 +75,7 @@ bool D3D11Bridge::EnsureShared(Shared* shared, std::optional<ShareFailure>* fail
   Retire(shared);
   if (*failure && (*failure)->Matches(size, format, flags)) return false;
   HRESULT result = S_OK;
-  if (!CreateShared(size, format, flags, bytes_per_pixel, L"Uplift shared DLSS texture", shared, &result)) {
+  if (!CreateShared(size, format, flags, bytes_per_pixel, L"Nexus shared DLSS texture", shared, &result)) {
     *failure = ShareFailure{.size = size, .format = format, .cause = result, .flags = flags};
     nr::Logf(nr::LogLevel::WARN, "{} could not be shared with the private Direct3D 12 device (DXGI_FORMAT {}, HRESULT {:#010x})", what,
              static_cast<int>(format), static_cast<uint32_t>(result));
@@ -103,7 +103,7 @@ DlssHandoff D3D11Bridge::RunDlss(const DlssHandoffInput& input, const DlssRecord
   const auto unsupported = [&image](HRESULT result) {
     return DlssHandoff{
         .skipped = DlssSkip::UNSUPPORTED_FORMAT,
-        .problem = std::format("Direct3D 11 cannot share DLSS's image (DXGI_FORMAT {}{}) with Uplift's Direct3D 12 device", (image ? static_cast<int>(image->Format) : 0),
+        .problem = std::format("Direct3D 11 cannot share DLSS's image (DXGI_FORMAT {}{}) with Nexus's Direct3D 12 device", (image ? static_cast<int>(image->Format) : 0),
                                (FAILED(result) ? std::format(", HRESULT {:#010x}", static_cast<uint32_t>(result)) : std::string()))};
   };
   if (!image || !format || image->SampleDesc.Count != 1u || image->ArraySize != 1u) return unsupported(S_OK);
@@ -327,4 +327,4 @@ void D3D11Bridge::ReleasePresentMotion() {
   ring_slots_ = sources::PRESENT_MOTION_MIN_SLOTS;  // the next copies start small again
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

@@ -25,9 +25,9 @@ cbuffer ChangeStabilizeConstants : register(b0) {
   float motion_scale_y;
 };
 
-static const uint FLAG_RESET = UPLIFT_CHANGE_STABILIZE_FLAG_RESET;      // this frame starts the history afresh
-static const uint FLAG_VECTORS = UPLIFT_CHANGE_STABILIZE_FLAG_VECTORS;  // t2 holds them; without them Motion is change-gated static
-static const uint FLAG_FLAT_DENOISE = UPLIFT_CHANGE_STABILIZE_FLAG_FLAT_DENOISE;
+static const uint FLAG_RESET = NEXUS_CHANGE_STABILIZE_FLAG_RESET;      // this frame starts the history afresh
+static const uint FLAG_VECTORS = NEXUS_CHANGE_STABILIZE_FLAG_VECTORS;  // t2 holds them; without them Motion is change-gated static
+static const uint FLAG_FLAT_DENOISE = NEXUS_CHANGE_STABILIZE_FLAG_FLAT_DENOISE;
 static const float GUIDE_GATE_LOW = 0.25f;   // stops of l_M: below this the history is trusted fully
 static const float GUIDE_GATE_HIGH = 1.0f;   // and above it, not at all (a real change is taken at once)
 static const float MIN_MOTION_PIXELS = 0.25f;  // a shorter vector is the frame's own jitter: reprojecting along it would only soften the history
@@ -50,7 +50,7 @@ static const float FLAT_BLEND = 0.25f;
 Texture2D<float4> change_texture : register(t0);    // this frame's C (shape's output)
 Texture2D<float4> previous_texture : register(t1);  // last frame's stabilised C
 Texture2D<float4> motion_texture : register(t2);    // current -> previous
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> current_texture : register(u0);  // this frame's stabilised C, next frame's history
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> current_texture : register(u0);  // this frame's stabilised C, next frame's history
 
 // current -> previous in work pixels. Avoid a UV round trip: integer vectors must land on exact texels.
 // The host binds vectors already remapped for foveation. Keep invalid vectors invalid so they reject history.

@@ -8,10 +8,10 @@
 #include "nr/d3d11_handles.hpp"
 #include "sources/after_dlss_source.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
-// The private list as a DLSS stage's recording sees it: Uplift's own recording only (state known, nothing of the game's to replay), its
+// The private list as a DLSS stage's recording sees it: Nexus's own recording only (state known, nothing of the game's to replay), its
 // tokens kept for the context until the list is submitted.
 class BridgeDlssHost final : public sources::DlssFrameHost {
  public:
@@ -23,7 +23,7 @@ class BridgeDlssHost final : public sources::DlssFrameHost {
   std::vector<uint64_t> tokens;
 };
 
-// One DLSS stage's recording on the private list: a fresh UPLIFT_MASK into NR's own copy (RecordNr's step), the frame NR reads moved onto the shared copies,
+// One DLSS stage's recording on the private list: a fresh NEXUS_MASK into NR's own copy (RecordNr's step), the frame NR reads moved onto the shared copies,
 // DeviceContext::RecordBridgedStage, and Before upscaling NR's result (the pipeline's private colour) copied into targets.swap. Every target COMMON in and out.
 sources::PipelineResult RecordDlssStage(addon::DeviceContext& context, addon::BridgedDlssWork work, const ngx_hooks::DlssFrame& game_frame,
                                         ID3D12GraphicsCommandList* list, const DlssHandoffTargets& targets, BridgeDlssHost& host,
@@ -78,7 +78,7 @@ sources::PipelineResult RecordDlssStage(addon::DeviceContext& context, addon::Br
 bool RecordNr(addon::DeviceContext& context, addon::TriggerPoint point, ID3D12GraphicsCommandList* list,
               const BridgeTargets& targets) {
   if (targets.mask != nullptr) {
-    // A fresh UPLIFT_MASK into NR's own copy, which it binds from this recording on.
+    // A fresh NEXUS_MASK into NR's own copy, which it binds from this recording on.
     const D3D12_RESOURCE_DESC description = targets.mask->GetDesc();
     if (ID3D12Resource* const copy = context.PrepareMaskCopy(&description)) {
       Transition(list, copy, SHADER_READ, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -162,4 +162,4 @@ nr::SkipReason HandoffSkipReason(const DlssHandoff& handoff, bool nr_applied) {
   return nr::SkipReason::NONE;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

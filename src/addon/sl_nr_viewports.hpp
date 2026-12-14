@@ -7,7 +7,7 @@
 #include <optional>
 #include <unordered_map>
 
-namespace uplift::addon::slnr {
+namespace nexus::addon::slnr {
 
 [[nodiscard]] inline bool IsViewport(const sl::BaseStructure& input) {
   return input.structType == sl::ViewportHandle::s_structType && input.structVersion == sl::kStructVersion1;
@@ -78,4 +78,4 @@ class ViewportOptions {
   std::unordered_map<uint32_t, std::shared_ptr<Options>> values_;
 };
 
-}  // namespace uplift::addon::slnr
+}  // namespace nexus::addon::slnr

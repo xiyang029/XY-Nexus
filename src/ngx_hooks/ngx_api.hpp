@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 // Which of the core's APIs a hooked call came through (here so the registry can name it). On Vulkan the command list
 // is a VkCommandBuffer and every resource pointer an NVSDK_NGX_Resource_VK* (nr/vk_handles.hpp); on Direct3D 11 the command list is the
@@ -14,4 +14,4 @@ enum class NgxApi : uint8_t {
   D3D11,
 };
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

@@ -19,7 +19,7 @@ HMODULE Self() noexcept {
 
 void WriteLog(const char* stage, const std::string& fields) noexcept {
   try {
-    uplift::nr::Logf(uplift::nr::LogLevel::INFO, "xmx {}{}", stage != nullptr ? stage : "",
+    nexus::nr::Logf(nexus::nr::LogLevel::INFO, "xmx {}{}", stage != nullptr ? stage : "",
                      fields.empty() ? std::string() : (" " + fields));
   } catch (...) {
     // A log line never costs the ported code its frame.
@@ -28,7 +28,7 @@ void WriteLog(const char* stage, const std::string& fields) noexcept {
 
 }  // namespace xess_mod
 
-namespace uplift::xmx {
+namespace nexus::xmx {
 namespace {
 // Bit 0 is the panel's switch; the upper bits count actual changes so the game-thread evaluator can
 // notice an off/on round trip even if no frame-generation call arrived while it was off.
@@ -69,4 +69,4 @@ std::filesystem::path AddonDirectory() {
   return cached;
 }
 
-}  // namespace uplift::xmx
+}  // namespace nexus::xmx

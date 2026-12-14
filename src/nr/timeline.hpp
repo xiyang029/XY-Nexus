@@ -18,7 +18,7 @@
 #include <string_view>
 #include <vector>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // A point in GPU progress: a present-queue frame, plus every completion token
 // issued before the mark was taken. It is complete once both are.
@@ -51,8 +51,8 @@ class QueueFences {
 // signals n on the queue, so IsComplete(n) means everything submitted for
 // frame n, including work flushed at its present, has finished.
 //
-// Completion tokens cover Uplift's recordings on command lists the game submits, on any queue.
-// A token is issued when Uplift records, submitted
+// Completion tokens cover Nexus's recordings on command lists the game submits, on any queue.
+// A token is issued when Nexus records, submitted
 // with its list, stamped by a Signal on that queue's own fence from the thread that submitted it
 // (or after AGED_SUBMISSION_TIME and AGED_SUBMISSION_FRAMES, from any present), and complete once that fence passes the
 // stamp. The token methods are thread-safe; the frame methods run on one thread at a time.
@@ -142,7 +142,7 @@ class Timeline {
   // For a current-frame read, turn a signalled producer fence into queue-to-queue GPU ordering without a CPU stall.
   [[nodiscard]] SubmissionStatus PrepareSubmissionRead(const SubmissionProof* proof, ID3D12CommandQueue* consumer);
 
-  // A new token, for a recording Uplift is about to make on a game command list. `now` defaults to
+  // A new token, for a recording Nexus is about to make on a game command list. `now` defaults to
   // the real clock; a test wanting a deterministic issue time for the stuck-token check (StampAged)
   // passes its own.
   [[nodiscard]] uint64_t IssueToken(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
@@ -150,7 +150,7 @@ class Timeline {
   // execute_command_list before the native ExecuteCommandLists, so nothing is signalled yet.
   void Submit(std::span<const uint64_t> tokens, ID3D12CommandQueue* queue, uint32_t thread_id,
               std::chrono::steady_clock::time_point now);
-  // A closed list whose Uplift work was first recorded with token `first_token` was submitted to
+  // A closed list whose Nexus work was first recorded with token `first_token` was submitted to
   // `queue` again without a Reset. A fresh token covers this execution, and every mark taken since
   // `first_token` was issued also waits for it: the resources those marks guard may be read again.
   // Returns the fresh token's id (a Vulkan caller maps it to the list's event).
@@ -161,7 +161,7 @@ class Timeline {
   // A completed executable command list can still run again. Reset/destroy releases its recording references,
   // independently of the fence/event proving its last execution complete.
   void ReleaseRecordings(std::span<const uint64_t> tokens);
-  // At every Uplift event on thread `thread_id` EXCEPT execute_command_list (reset, evaluate, present):
+  // At every Nexus event on thread `thread_id` EXCEPT execute_command_list (reset, evaluate, present):
   // that thread's earlier ExecuteCommandLists calls have returned, so one Signal per queue now follows
   // them. Never from execute_command_list: ReShade raises it for every list of one ExecuteCommandLists
   // call before the single native call, so a Signal there could precede the batch's own submission.
@@ -244,7 +244,7 @@ class Timeline {
   uint64_t switch_frame_ = 0u;
   uint64_t switch_barrier_ = 0u;
   struct Reexecution {
-    uint64_t first_token = 0u;  // the list's first Uplift token
+    uint64_t first_token = 0u;  // the list's first Nexus token
     uint64_t fresh_token = 0u;  // this execution's own
   };
   std::vector<Reexecution> reexecutions_;      // guarded by tokens_mutex_; pruned by Poll once each fresh token completes
@@ -256,4 +256,4 @@ class Timeline {
   std::vector<uint64_t> stage_lists_;
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

@@ -1,8 +1,8 @@
 #pragma once
 
-// The add-on side of NR in Uplift's 64-bit helper: the D3D9, D3D10 and D3D11 clients, the helper's lifetime (RemoteNr),
-// the 9Ex toggle, the overlay's lines and the status card. Moved out of addon32.cpp unchanged: gitc-uplift.addon32 hosts it for every device,
-// gitc-uplift.addon64 for its Direct3D 9 devices (and its Vulkan devices whose NR at Present takes the helper route). Each host keeps the ReShade registration, the settings and the panel state, the NrClaim, the
+// The add-on side of NR in Nexus's 64-bit helper: the D3D9, D3D10 and D3D11 clients, the helper's lifetime (RemoteNr),
+// the 9Ex toggle, the overlay's lines and the status card. Moved out of addon32.cpp unchanged: XY-Nexus.addon32 hosts it for every device,
+// XY-Nexus.addon64 for its Direct3D 9 devices (and its Vulkan devices whose NR at Present takes the helper route). Each host keeps the ReShade registration, the settings and the panel state, the NrClaim, the
 // swap-chain selector, the runtime, back-buffer and marker lookup, the LaunchPad link and the API check, and calls the front from its
 // handlers. Not thread-safe: the host's lock.
 
@@ -36,10 +36,10 @@
 #include "ui/settings.hpp"
 #include "vk/game_host.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // ReShade keeps an effect's resources once one of its techniques has created them, even after every technique using them
-// is disabled, so a found UPLIFT_MASK variable does not mean an effect still writes it. True only while at least one technique of the
+// is disabled, so a found NEXUS_MASK variable does not mean an effect still writes it. True only while at least one technique of the
 // effect that declares `variable` is enabled.
 inline bool MaskEffectRunning(reshade::api::effect_runtime* runtime, reshade::api::effect_texture_variable variable) {
   char effect_name[MAX_PATH] = {};
@@ -91,13 +91,13 @@ struct HelperDevice {
   bool ex_checked = false;
   uint32_t ex_presents = 0u;  // present events of a 9Ex device, counted up to 2: the second proves the first real Present returned
   bool d3d9_ex = false;       // a Direct3D 9Ex device (KMT)
-  // Launchpad's technique and the Uplift technique are both enabled (Setup's Launchpad option); the host sets it at each present.
+  // Launchpad's technique and the Nexus technique are both enabled (Setup's Launchpad option); the host sets it at each present.
   bool launchpad_ready = false;
   bool lumenite_ready = false;      // the same for Lumenite's Kernel (Setup's Lumenite option)
-  bool uplift_mv_lumenite = false;  // Uplift.fx writes Lumenite's vectors into UPLIFT_MV; the FRAME tells the helper, for its readouts
-  UpliftMvSource uplift_mv_source = UpliftMvSource::NONE;  // 1.2.1: the source Uplift.fx is compiled with; Technique takes UPLIFT_MV only while it is on
-  // Why a 64-bit Vulkan device's NR at Present runs in the helper (addon::VkRouteChoice's reason; gitc-uplift.addon64 sets it at each present). The
-  // Details line and the footer name the route with it. Empty in gitc-uplift.addon32 and for every other API.
+  bool nexus_mv_lumenite = false;  // Nexus.fx writes Lumenite's vectors into NEXUS_MV; the FRAME tells the helper, for its readouts
+  NexusMvSource nexus_mv_source = NexusMvSource::NONE;  // 1.2.1: the source Nexus.fx is compiled with; Technique takes NEXUS_MV only while it is on
+  // Why a 64-bit Vulkan device's NR at Present runs in the helper (addon::VkRouteChoice's reason; XY-Nexus.addon64 sets it at each present). The
+  // Details line and the footer name the route with it. Empty in XY-Nexus.addon32 and for every other API.
   std::string route_reason;
   // The game's DXGI local budget and usage, sampled at MEMORY_PERIOD intervals and sent with the next FRAME.
   Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter;
@@ -125,7 +125,7 @@ struct HelperDevice {
     return d3d11->Kind();
   }
   [[nodiscard]] bool Fenced() const { return HasClient() && Kind() == ipc::Transport::FENCED; }
-  // A client that shares UPLIFT_MASK and LaunchPad's motion with the helper: Direct3D 9 on both its transports, Vulkan and OpenGL on both
+  // A client that shares NEXUS_MASK and LaunchPad's motion with the helper: Direct3D 9 on both its transports, Vulkan and OpenGL on both
   // Direct3D 10, 11 and 12 with fences (a Direct3D 11 device on the CPU-ordered fallback has neither; Direct3D 12 has no fallback).
   [[nodiscard]] bool SharesImages() const { return d3d9 != nullptr || vulkan != nullptr || gl != nullptr || Fenced(); }
   // `hosts`: the Vulkan, OpenGL or Direct3D 12 client's host (empty for the other APIs, which free their objects by reference counting).
@@ -181,14 +181,14 @@ struct HelperFrame {
   reshade::api::device* device = nullptr;
   reshade::api::swapchain* swapchain = nullptr;
   reshade::api::effect_runtime* runtime = nullptr;  // may be null
-  // Vulkan and OpenGL: the effect runtime's queue, whose immediate list Uplift records into, and the queue the present event
+  // Vulkan and OpenGL: the effect runtime's queue, whose immediate list Nexus records into, and the queue the present event
   // came from (on OpenGL the runtime's context must be the one that presents). Direct3D 12: `queue` is the present event's, which is the runtime's.
   // Null for every other API, and for a Vulkan or OpenGL device whose runtime is not up yet (nothing runs then).
   reshade::api::command_queue* queue = nullptr;
   reshade::api::command_queue* present_queue = nullptr;
   std::string vk_hook_error;  // why the vkCreateDevice hook is not installed (an unseen device's Details reason); empty when it is
   reshade::api::resource back_buffer = {0u};
-  reshade::api::effect_technique marker = {0u};  // 0 when the Uplift technique is off
+  reshade::api::effect_technique marker = {0u};  // 0 when the Nexus technique is off
   RenderedMarker early_marker{};
   const ui::Settings* settings = nullptr;
   bool nr_allowed = true;          // the host's NrClaim
@@ -203,8 +203,8 @@ struct HelperFrame {
 
 class HelperFront {
  public:
-  // `addon_file`: "gitc-uplift.addon32" or "gitc-uplift.addon64", named in the texts and sent to the helper. `addon_directory`: where gitc-uplift-helper64.exe
-  // lies. `state_directory`: UpliftStateDirectory(), for the helper's NGX data and the 9Ex marker; `game_exe` names the marker.
+  // `addon_file`: "XY-Nexus.addon32" or "XY-Nexus.addon64", named in the texts and sent to the helper. `addon_directory`: where XY-Nexus-helper64.exe
+  // lies. `state_directory`: NexusStateDirectory(), for the helper's NGX data and the 9Ex marker; `game_exe` names the marker.
   HelperFront(std::string_view addon_file, std::filesystem::path addon_directory, std::filesystem::path game_directory,
               std::filesystem::path state_directory, const std::filesystem::path& game_exe);
   HelperFront(const HelperFront&) = delete;
@@ -223,10 +223,10 @@ class HelperFront {
   // `relay_after_unlock` (a Direct3D 10 device): receives what D3D11CreateDevice returned for the client's relay, whether or not it succeeds
   // (ReShade's proxy in a game), which the host releases only after it has released its lock: its last release raises destroy_device.
   void Present(HelperDevice& device, const HelperFrame& frame, Microsoft::WRL::ComPtr<ID3D11Device>* relay_after_unlock = nullptr);
-  // reshade_render_technique on the frame's own immediate list: NR at the Uplift technique, with LaunchPad's motion (Direct3D 9, and 10 and 11
+  // reshade_render_technique on the frame's own immediate list: NR at the Nexus technique, with LaunchPad's motion (Direct3D 9, and 10 and 11
   // with fences). `rtv` is the event's render target (bit 0 marks sRGB).
   void Technique(HelperDevice& device, reshade::api::effect_runtime* runtime, bool is_marker, uint64_t rtv, const ui::Settings& settings);
-  // Copy UPLIFT_MASK at finish-effects on the frame's own immediate list.
+  // Copy NEXUS_MASK at finish-effects on the frame's own immediate list.
   void FinishEffects(HelperDevice& device, reshade::api::effect_runtime* runtime);
   // A D3D9 device's destroy_command_queue, raised before every Reset and ResetEx: everything the client made on
   // the device goes (a live D3DPOOL_DEFAULT object fails the game's Reset) and the helper is detached; its Session stays.
@@ -258,7 +258,7 @@ class HelperFront {
 
  private:
   // NR at `point` for this frame: out through the device's client, RUN, back. `source` is the D3D9 back buffer or OpenGL FB0 at PRESENT,
-  // or ReShade's render target at the marker; `launchpad_motion`: this frame's UPLIFT_MV (a ReShade resource handle: an IDirect3DTexture9 on Direct3D 9). When no RUN
+  // or ReShade's render target at the marker; `launchpad_motion`: this frame's NEXUS_MV (a ReShade resource handle: an IDirect3DTexture9 on Direct3D 9). When no RUN
   // goes out the helper never sees a marker point, so the next FRAME reports it. Vulkan, OpenGL and Direct3D 12: `game_device` and `queue` (the effect
   // runtime's) make the client's host; `at_present`: the calling event is the present event (the back buffer is in the present state, and on OpenGL the
   // present queue's context is checked).
@@ -269,7 +269,7 @@ class HelperFront {
   std::filesystem::path addon_directory_;
   std::filesystem::path game_directory_;
   std::filesystem::path ngx_data_directory_;  // the helper's NGX app data, as in 64-bit games
-  std::filesystem::path ex_marker_path_;      // written when Uplift asks for 9Ex, deleted once a 9Ex device's first Present returned
+  std::filesystem::path ex_marker_path_;      // written when Nexus asks for 9Ex, deleted once a 9Ex device's first Present returned
   // One helper per process, made at the first present that needs it, for the device that owns the claim. It outlives a D3D9 Reset
   // (destroy_command_queue only detaches), and Quit ends it.
   std::unique_ptr<client::RemoteNr> remote_;
@@ -290,4 +290,4 @@ class HelperFront {
 // older than the event ignores the id (addon_manager.cpp:556-560), and CreateDevice is never called. Both hosts do it in AddonInit.
 void RegisterCreateDeviceEvent(bool (*callback)(reshade::api::device_api device_api, uint32_t& api_version));
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

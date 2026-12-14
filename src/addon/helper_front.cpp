@@ -35,12 +35,12 @@
 #include "ui/settings_schema.hpp"
 #include "ui/status_text.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 namespace api = reshade::api;
 
-constexpr wchar_t HELPER_FILE[] = L"gitc-uplift-helper64.exe";
+constexpr wchar_t HELPER_FILE[] = L"XY-Nexus-helper64.exe";
 constexpr auto MEMORY_PERIOD = std::chrono::seconds(1);  // the game's DXGI budget crosses at most this often
 
 static_assert(static_cast<uint32_t>(api::color_space::unknown) == static_cast<uint32_t>(color::ColorSpace::UNKNOWN));
@@ -195,14 +195,14 @@ void HelperFront::RunClient(HelperDevice& device, api::device* game_device, api:
   if (device.frame_ready && remote_) {
     if (device.vulkan) {
       Hosts hosts = HostsOf(device, game_device, queue, nullptr, outer_host);
-      // The game presents from a queue other than the effect runtime's. Uplift's submissions are ordered after the game's frame only
+      // The game presents from a queue other than the effect runtime's. Nexus's submissions are ordered after the game's frame only
       // by submission order on the runtime's queue, so the client flushes the present queue and waits for it on the CPU (2 s; a timeout skips this
       // frame's NR) inside Run, once per frame, after its own skip checks and before the copy in.
       std::optional<ReshadeVkHost> present_host;
       if (!outer_host && device.present_queue != nullptr && queue != nullptr && device.present_queue != queue) {
         if (!device.vk_second_queue_logged) {
           device.vk_second_queue_logged = true;
-          nr::Log(nr::LogLevel::INFO, "Vulkan: the game presents from another queue than ReShade's effects; Uplift waits for it on the CPU before NR");
+          nr::Log(nr::LogLevel::INFO, "Vulkan: the game presents from another queue than ReShade's effects; Nexus waits for it on the CPU before NR");
         }
         device.vulkan->NoteSecondQueue();
         present_host.emplace(game_device, device.present_queue, device.vulkan->VulkanDevice().vkQueueSubmit);
@@ -312,7 +312,7 @@ void HelperFront::Present(HelperDevice& entry, const HelperFrame& frame, Microso
           error = "the Vulkan loader, or a Vulkan function every device has, is missing";
         } else {
           if (!functions->seen && !frame.vk_hook_error.empty()) {
-            functions->record.not_adjusted = std::format("Uplift's vkCreateDevice hook could not be installed ({})", frame.vk_hook_error);
+            functions->record.not_adjusted = std::format("Nexus's vkCreateDevice hook could not be installed ({})", frame.vk_hook_error);
           }
           entry.vulkan = std::make_unique<client::VkClient>(std::move(*functions), luid, true);
         }
@@ -327,8 +327,8 @@ void HelperFront::Present(HelperDevice& entry, const HelperFrame& frame, Microso
     }
     if (!entry.HasClient()) {
       entry.rejected = true;
-      entry.message = (opengl ? std::format("Uplift could not start on this OpenGL context: {}", error)
-                              : std::format("Uplift could not start on this {} device: {}", ApiName(device->get_api()), error));
+      entry.message = (opengl ? std::format("Nexus could not start on this OpenGL context: {}", error)
+                              : std::format("Nexus could not start on this {} device: {}", ApiName(device->get_api()), error));
       nr::Log(nr::LogLevel::ERR, entry.message);
       return;
     }
@@ -375,7 +375,7 @@ void HelperFront::Present(HelperDevice& entry, const HelperFrame& frame, Microso
     if (!remote_) {
       remote_ = std::make_unique<client::RemoteNr>(client::RemoteNrConfig{
           .helper_exe = addon_directory_ / HELPER_FILE,
-          .build_id = UPLIFT_BUILD_ID,
+          .build_id = NEXUS_BUILD_ID,
           .attach = attach,
       });
     } else {
@@ -405,14 +405,14 @@ void HelperFront::Present(HelperDevice& entry, const HelperFrame& frame, Microso
   wire.early_motion_width = frame.early_marker.extent.width;
   wire.early_motion_height = frame.early_marker.extent.height;
   wire.drain_now = (frame.drain_now ? 1u : 0u);
-  wire.uplift_mv_lumenite = (entry.uplift_mv_lumenite ? 1u : 0u);  // the helper's readouts name UPLIFT_MV's source
-  // Without a running UPLIFT_MASK there is no mask to bind. Shared on Direct3D 9 (both transports) and on
+  wire.nexus_mv_lumenite = (entry.nexus_mv_lumenite ? 1u : 0u);  // the helper's readouts name NEXUS_MV's source
+  // Without a running NEXUS_MASK there is no mask to bind. Shared on Direct3D 9 (both transports) and on
   // Direct3D 10 and 11 with fences.
   bool mask_running = false;
   if (entry.SharesImages()) {
     const api::effect_texture_variable mask_variable =
         (frame.runtime != nullptr && frame.runtime->get_effects_state())
-            ? frame.runtime->find_texture_variable(nullptr, uplift::text::UPLIFT_MASK_TEXTURE)
+            ? frame.runtime->find_texture_variable(nullptr, nexus::text::NEXUS_MASK_TEXTURE)
             : api::effect_texture_variable{0u};
     mask_running = mask_variable.handle != 0u && MaskEffectRunning(frame.runtime, mask_variable);
     if (!mask_running) {
@@ -531,21 +531,21 @@ void HelperFront::Technique(HelperDevice& device, api::effect_runtime* runtime, 
     device.unreported_point = TriggerPoint::MARKER;  // recovery was observed without a RUN; replay it before the next FRAME
   }
   if (point == TriggerPoint::NONE) return;
-  // At the Uplift technique, the UPLIFT_MV its pass just wrote while LaunchPad
+  // At the Nexus technique, the NEXUS_MV its pass just wrote while LaunchPad
   // runs, and only when MotionVectors can use it (a 32 MiB copy at 4K otherwise); FENCED only. Direct3D 9
   // too, on both transports, while LAUNCHPAD_ON_D3D9 holds (the one switch): the binding is the IDirect3DTexture9 itself.
-  // Lumenite's Kernel too (from Direct3D 10 on), whose vectors Uplift.fx writes into the same UPLIFT_MV.
+  // Lumenite's Kernel too (from Direct3D 10 on), whose vectors Nexus.fx writes into the same NEXUS_MV.
   api::resource launchpad = {0u};
   const bool launchpad_here = (!device.d3d9 || LAUNCHPAD_ON_D3D9);
   const bool lumenite_here = (!device.d3d9 || LUMENITE_ON_D3D9);
-  if (device.SharesImages() && (launchpad_here || lumenite_here) && MotionUsesUpliftMv(settings.motion_vectors)) {
-    // 1.2.1: only while the technique of the source Uplift.fx is compiled with is on (UpliftMvValid); otherwise UPLIFT_MV holds that source's last
+  if (device.SharesImages() && (launchpad_here || lumenite_here) && MotionUsesNexusMv(settings.motion_vectors)) {
+    // 1.2.1: only while the technique of the source Nexus.fx is compiled with is on (NexusMvValid); otherwise NEXUS_MV holds that source's last
     // vectors, frozen, and this frame goes without.
     const api::effect_technique launchpad_technique = (launchpad_here ? runtime->find_technique(nullptr, LAUNCHPAD_TECHNIQUE) : api::effect_technique{0u});
     const api::effect_technique lumenite_technique = (lumenite_here ? runtime->find_technique(nullptr, LUMENITE_TECHNIQUE) : api::effect_technique{0u});
-    const bool source_on = UpliftMvValid(device.uplift_mv_source, (launchpad_technique.handle != 0u && runtime->get_technique_state(launchpad_technique)),
+    const bool source_on = NexusMvValid(device.nexus_mv_source, (launchpad_technique.handle != 0u && runtime->get_technique_state(launchpad_technique)),
                                          (lumenite_technique.handle != 0u && runtime->get_technique_state(lumenite_technique)));
-    const api::effect_texture_variable motion = runtime->find_texture_variable(nullptr, uplift::text::UPLIFT_MOTION_TEXTURE);
+    const api::effect_texture_variable motion = runtime->find_texture_variable(nullptr, nexus::text::NEXUS_MOTION_TEXTURE);
     if (source_on && motion.handle != 0u) {
       api::resource_view view = {0u};
       api::resource_view view_srgb = {0u};
@@ -561,10 +561,10 @@ void HelperFront::Technique(HelperDevice& device, api::effect_runtime* runtime, 
 }
 
 void HelperFront::FinishEffects(HelperDevice& device, api::effect_runtime* runtime) {
-  // This frame's UPLIFT_MASK, copied now that the effects have run, into the shared mask the next
+  // This frame's NEXUS_MASK, copied now that the effects have run, into the shared mask the next
   // RUN hands to NR. Direct3D 9, and 10 and 11 with fences.
   if (!device.SharesImages()) return;
-  const api::effect_texture_variable variable = runtime->find_texture_variable(nullptr, uplift::text::UPLIFT_MASK_TEXTURE);
+  const api::effect_texture_variable variable = runtime->find_texture_variable(nullptr, nexus::text::NEXUS_MASK_TEXTURE);
   if (variable.handle == 0u) return;
   Hosts hosts = HostsOf(device, runtime->get_device(), runtime->get_command_queue());  // OpenGL: no present queue in an effect event
   if (!MaskEffectRunning(runtime, variable)) {
@@ -669,22 +669,22 @@ void HelperFront::Overlay(api::device* game_device, const HelperDevice* device, 
     facts.before_upscaling_fixed = view->vulkan_stages_off;
   }
   if (device != nullptr && !device->route_reason.empty()) {
-    facts.dlss_motion_fixed = "DLSS's motion vectors do not reach Uplift's helper process (Launchpad's and Lumenite's do)";
+    facts.dlss_motion_fixed = "DLSS's motion vectors do not reach Nexus's helper process (Launchpad's and Lumenite's do)";
   }
   facts.launchpad_ready = (device != nullptr && device->launchpad_ready);
   facts.lumenite_ready = (device != nullptr && device->lumenite_ready);
-  facts.uplift_mv_lumenite = (device != nullptr && device->uplift_mv_lumenite);
+  facts.nexus_mv_lumenite = (device != nullptr && device->nexus_mv_lumenite);
   if (device != nullptr && device->HasClient() && !device->SharesImages()) {
-    // A Direct3D 10 or 11 device on the CPU-ordered fallback shares no images with the helper, so UPLIFT_MV never reaches NR (Technique skips it).
+    // A Direct3D 10 or 11 device on the CPU-ordered fallback shares no images with the helper, so NEXUS_MV never reaches NR (Technique skips it).
     facts.launchpad_fixed = (device->d3d10 ? "Launchpad's vectors are not available on this Direct3D 10 device (no fences)"
                                            : "Launchpad's vectors are not available on this Direct3D 11 device (no fences)");
     facts.lumenite_fixed = (device->d3d10 ? "Lumenite's vectors are not available on this Direct3D 10 device (no fences)"
                                           : "Lumenite's vectors are not available on this Direct3D 11 device (no fences)");
   }
   if (d3d9 && !LUMENITE_ON_D3D9) {
-    facts.lumenite_fixed = LUMENITE_D3D9_REASON;  // Uplift.fx's Lumenite pass is compiled from Direct3D 10 on
+    facts.lumenite_fixed = LUMENITE_D3D9_REASON;  // Nexus.fx's Lumenite pass is compiled from Direct3D 10 on
   }
-  std::string api_label = (addon_file_ == "gitc-uplift.addon32" ? std::format("{} (32-bit)", ApiName(device_api)) : std::string(ApiName(device_api)));
+  std::string api_label = (addon_file_ == "XY-Nexus.addon32" ? std::format("{} (32-bit)", ApiName(device_api)) : std::string(ApiName(device_api)));
   if (device != nullptr && !device->route_reason.empty()) {
     api_label = std::format("{} (helper)", ApiName(device_api));  // a 64-bit Vulkan device's route, as "Vulkan (native NR)" and "Vulkan (Direct3D 12)"
   }
@@ -732,7 +732,7 @@ void HelperFront::Overlay(api::device* game_device, const HelperDevice* device, 
     for (size_t i = 0; i < view->pass_models.size(); ++i) view->pass_models[i] = {static_cast<nr::RecordedNetwork>(status->models[i].network), status->models[i].style};
     view->output_size = {status->frame_width, status->frame_height};
     view->output_space = device->output_space;
-    view->lumenite_motion = device->uplift_mv_lumenite;
+    view->lumenite_motion = device->nexus_mv_lumenite;
     view->legacy_runtime = status->legacy_runtime != 0u;
     view->ui_correction_note = std::string(ipc::TextOf(status->ui_correction_note));
     view->intermediate_bytes = status->intermediate_bytes;
@@ -789,7 +789,7 @@ void HelperFront::Overlay(api::device* game_device, const HelperDevice* device, 
     });
   } else if (settings.enabled && has_client && owner && remote->Running()) {
     // The helper's process is up but not attached yet.
-    view->card = {.stage = ui::CardStage::SESSION, .title = "Starting NR", .reason = "Starting Uplift's 64-bit helper"};
+    view->card = {.stage = ui::CardStage::SESSION, .title = "Starting NR", .reason = "Starting Nexus's 64-bit helper"};
   } else {
     view->card = ui::BuildStatusCard({.enabled = settings.enabled, .addon_file = addon_file_});
   }
@@ -849,4 +849,4 @@ void RegisterCreateDeviceEvent(bool (*callback)(api::device_api device_api, uint
   reshade::register_event<reshade::addon_event::create_device>(callback);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

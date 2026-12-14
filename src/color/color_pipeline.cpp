@@ -26,7 +26,7 @@
 #include "resolve_cs.h"
 #include "nr/log.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 namespace {
 
 constexpr uint32_t ROOT_CONSTANTS = 32u;     // the root signature's; each pass sets only what its shader reads
@@ -218,7 +218,7 @@ bool ColorPipeline::Initialize(ID3D12Device* device, std::string* error) {
     nr::Logf(nr::LogLevel::ERR, "CreateDescriptorHeap (shader) failed: {:#010x}", static_cast<uint32_t>(result));
     return false;
   }
-  shader_heap_->SetName(L"Uplift colour descriptors");  // DRED names
+  shader_heap_->SetName(L"Nexus colour descriptors");  // DRED names
   if (const HRESULT result = device->CreateDescriptorHeap(&target_heap, IID_PPV_ARGS(&target_heap_)); FAILED(result)) {
     *error = "could not create the colour target descriptor heap";
     nr::Logf(nr::LogLevel::ERR, "CreateDescriptorHeap (target) failed: {:#010x}", static_cast<uint32_t>(result));
@@ -493,10 +493,10 @@ bool ColorPipeline::RecordStabilize(ID3D12GraphicsCommandList* list, uint32_t sl
   const uint32_t base = slot * DESCRIPTORS_PER_SLOT + STABILIZE_TABLE;
   WriteTable(base, {{pass.gauss}, {pass.previous}, {pass.motion.vectors.resource, MotionViewOf(pass.motion)}},
              {{pass.current}, {pass.state, DXGI_FORMAT_R32G32B32A32_FLOAT}});
-  DispatchCompute(list, stabilize_pipeline_.Get(), StabilizeConstants(UPLIFT_STABILIZE_CUT, pass), base, 1u, 1u);
+  DispatchCompute(list, stabilize_pipeline_.Get(), StabilizeConstants(NEXUS_STABILIZE_CUT, pass), base, 1u, 1u);
   UavBarriers(list, {pass.state});
   const nr::Size size = look::LevelSize(pass.atlas.image, pass.bands.stable_level);
-  DispatchCompute(list, stabilize_pipeline_.Get(), StabilizeConstants(UPLIFT_STABILIZE_LEVELS, pass), base, size.width, size.height);
+  DispatchCompute(list, stabilize_pipeline_.Get(), StabilizeConstants(NEXUS_STABILIZE_LEVELS, pass), base, size.width, size.height);
   return true;
 }
 
@@ -505,7 +505,7 @@ bool ColorPipeline::RecordDetail(ID3D12GraphicsCommandList* list, uint32_t slot,
   const uint32_t base = slot * DESCRIPTORS_PER_SLOT + DETAIL_TABLE;
   WriteTable(base, {{pass.gauss}, {pass.previous}, {pass.motion.vectors.resource, MotionViewOf(pass.motion)}, {pass.change}},
              {{pass.current}, {pass.state, DXGI_FORMAT_R32G32B32A32_FLOAT}});
-  DispatchCompute(list, stabilize_pipeline_.Get(), StabilizeConstants(UPLIFT_STABILIZE_DETAIL, pass), base, pass.atlas.image.width,
+  DispatchCompute(list, stabilize_pipeline_.Get(), StabilizeConstants(NEXUS_STABILIZE_DETAIL, pass), base, pass.atlas.image.width,
                   pass.atlas.image.height);
   return true;
 }
@@ -553,7 +553,7 @@ bool ColorPipeline::RecordFacesPyramid(ID3D12GraphicsCommandList* list, uint32_t
   // Pass 1 with the fill writes the fill's pyramid too (u1).
   const bool fill = (first && pass.parameters.fill);
   WriteTable(base, {{pass.changed}, {pass.reference}, {pass.mask}}, {{pass.atlas}, {(fill ? pass.fill : nullptr)}});
-  const uint32_t flags = (first ? UPLIFT_FACES_FLAG_FIRST : 0u) | (fill ? UPLIFT_FACES_FLAG_FILL : 0u);
+  const uint32_t flags = (first ? NEXUS_FACES_FLAG_FIRST : 0u) | (fill ? NEXUS_FACES_FLAG_FILL : 0u);
   for (uint32_t level = 1u; level <= pass.layout.levels; ++level) {
     if (level > 1u) {
       // Level reads level - 1.
@@ -564,7 +564,7 @@ bool ColorPipeline::RecordFacesPyramid(ID3D12GraphicsCommandList* list, uint32_t
       }
     }
     const nr::Size size = look::LevelSize(pass.layout.image, level);
-    DispatchCompute(list, faces_pipeline_.Get(), FacesConstants(pass.layout.image, pass.layout.levels, UPLIFT_FACES_MODE_LEVEL, level, flags, pass.parameters), base,
+    DispatchCompute(list, faces_pipeline_.Get(), FacesConstants(pass.layout.image, pass.layout.levels, NEXUS_FACES_MODE_LEVEL, level, flags, pass.parameters), base,
                     size.width, size.height);
   }
   return true;
@@ -586,8 +586,8 @@ bool ColorPipeline::RecordFacesCombine(ID3D12GraphicsCommandList* list, uint32_t
     WriteTable(base, {{pass.atlas}, {pass.mask}, {pass.reference}, {pass.detail}}, {{pass.changed}});
   }
   DispatchCompute(list, faces_pipeline_.Get(),
-                  FacesConstants(pass.layout.image, pass.layout.levels, (first ? UPLIFT_FACES_MODE_FIRST : UPLIFT_FACES_MODE_LATER), 0u,
-                                 ((first && pass.parameters.fill) ? UPLIFT_FACES_FLAG_FILL : 0u), pass.parameters),
+                  FacesConstants(pass.layout.image, pass.layout.levels, (first ? NEXUS_FACES_MODE_FIRST : NEXUS_FACES_MODE_LATER), 0u,
+                                 ((first && pass.parameters.fill) ? NEXUS_FACES_FLAG_FILL : 0u), pass.parameters),
                   base,
                   pass.layout.image.width, pass.layout.image.height);
   return true;
@@ -603,7 +603,7 @@ bool ColorPipeline::RecordFacesDespike(ID3D12GraphicsCommandList* list, uint32_t
   }
   const uint32_t base = slot * DESCRIPTORS_PER_SLOT + table;
   WriteTable(base, {{pass.changed}, {pass.reference}}, {{pass.detail}});
-  DispatchCompute(list, faces_pipeline_.Get(), FacesConstants(pass.layout.image, pass.layout.levels, UPLIFT_FACES_MODE_DESPIKE, 0u, 0u, pass.parameters), base,
+  DispatchCompute(list, faces_pipeline_.Get(), FacesConstants(pass.layout.image, pass.layout.levels, NEXUS_FACES_MODE_DESPIKE, 0u, 0u, pass.parameters), base,
                   pass.layout.image.width, pass.layout.image.height);
   return true;
 }
@@ -612,7 +612,7 @@ bool ColorPipeline::RecordFacesShow(ID3D12GraphicsCommandList* list, uint32_t sl
   if (!SlotInRange(slot, "RecordFacesShow")) return false;
   const uint32_t base = slot * DESCRIPTORS_PER_SLOT + FACES_SHOW_TABLE;
   WriteTable(base, {{}, {mask}}, {{target}});
-  DispatchCompute(list, faces_pipeline_.Get(), FacesConstants(size, 1u, UPLIFT_FACES_MODE_SHOW, 0u, 0u, {}), base, size.width, size.height);
+  DispatchCompute(list, faces_pipeline_.Get(), FacesConstants(size, 1u, NEXUS_FACES_MODE_SHOW, 0u, 0u, {}), base, size.width, size.height);
   return true;
 }
 
@@ -668,4 +668,4 @@ void ColorPipeline::WriteUnorderedAccess(uint32_t index, ID3D12Resource* resourc
   device_->CreateUnorderedAccessView(resource, nullptr, &view, CpuDescriptor(index));
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

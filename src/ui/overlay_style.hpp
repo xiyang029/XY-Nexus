@@ -9,7 +9,7 @@
 
 #include "ui/localized_imgui.hpp"
 
-namespace uplift::ui::style {
+namespace nexus::ui::style {
 
 // Shared control colours and spacing.
 namespace tokens {
@@ -352,4 +352,4 @@ class PanelStyle {
   ImGuiStyle saved_;
 };
 
-}  // namespace uplift::ui::style
+}  // namespace nexus::ui::style

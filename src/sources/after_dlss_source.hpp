@@ -15,18 +15,18 @@
 #include "sources/nr_pipeline.hpp"
 #include "state/compute_shadow.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // What the add-on or a GPU test supplies for one After-DLSS recording on the game's list.
 class DlssFrameHost {
  public:
   virtual ~DlssFrameHost() = default;
-  // The native list the game recorded DLSS on; Uplift records on it natively.
+  // The native list the game recorded DLSS on; Nexus records on it natively.
   [[nodiscard]] virtual ID3D12GraphicsCommandList* NativeList() = 0;
   // Every compute-state change since the list's last Reset was seen. False as well
-  // for a list Uplift does not track.
+  // for a list Nexus does not track.
   [[nodiscard]] virtual bool StateKnown() = 0;
-  // Replays the game's compute state after Uplift's recording.
+  // Replays the game's compute state after Nexus's recording.
   virtual void ReplayState(state::RestoreMode mode) = 0;
   // The recording's completion token travels with the list: submitted and stamped with it.
   virtual void AttachToken(uint64_t token) = 0;
@@ -60,7 +60,7 @@ class DlssRecordingBatch final : public DlssFrameHost {
 };
 
 struct AfterDlssConfig {
-  color::Encoding encoding = color::Encoding::AUTO;       // native routes resolve AUTO from Uplift's output policy; ordinary DLSS follows IsHDR
+  color::Encoding encoding = color::Encoding::AUTO;       // native routes resolve AUTO from Nexus's output policy; ordinary DLSS follows IsHDR
   float diffuse_white_nits = 0.f;                         // 0: automatic for the resolved encoding
   float transfer_strength = 1.f;
   float color_strength = 1.f;
@@ -88,7 +88,7 @@ struct GameFrame {
 [[nodiscard]] GameFrame ReadGameFrame(const ngx_hooks::DlssFrame& frame, ID3D12Resource* resource, nr::Rect region,
                                       bool reset_hint, const AfterDlssConfig& config);
 
-// An Uplift recording on the game's list. Its completion token is issued first,
+// An Nexus recording on the game's list. Its completion token is issued first,
 // attached to the list once anything was recorded (also when `record` throws), and the game's compute
 // state is replayed after it. `record` returns the recording's PipelineResult.
 // Split chain: a recorded result carries that token, which a later stage group's recording waits to see completed (Timeline::StageWorkDone).
@@ -150,4 +150,4 @@ class AfterDlssSource {
   bool reset_owed_ = false;  // a frame that did not apply NR: the next one that does starts its history afresh
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

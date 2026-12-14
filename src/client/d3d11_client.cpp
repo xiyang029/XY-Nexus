@@ -18,7 +18,7 @@
 #include "text/helper_messages.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -35,14 +35,14 @@ std::optional<D3D11_TEXTURE2D_DESC> TextureDesc(ID3D11Resource* resource) {
 }
 
 std::string ShareFailureText(const char* what, DXGI_FORMAT format, HRESULT result) {
-  return std::format("{} could not be shared with Uplift's helper (DXGI_FORMAT {}, HRESULT {:#010x})", what, static_cast<int>(format),
+  return std::format("{} could not be shared with Nexus's helper (DXGI_FORMAT {}, HRESULT {:#010x})", what, static_cast<int>(format),
                      static_cast<uint32_t>(result));
 }
 
 }  // namespace
 
-// Only the CPU unit target defines UPLIFT_D3D11_CLIENT_CPU_TEST and supplies Create; add-on builds use this factory.
-#if !defined(UPLIFT_D3D11_CLIENT_CPU_TEST)
+// Only the CPU unit target defines NEXUS_D3D11_CLIENT_CPU_TEST and supplies Create; add-on builds use this factory.
+#if !defined(NEXUS_D3D11_CLIENT_CPU_TEST)
 std::unique_ptr<D3D11Client> D3D11Client::Create(ID3D11Device* device, bool allow_fences, std::string* error, std::string_view label) {
   const auto fail = [error](std::string text) {
     *error = std::move(text);
@@ -57,7 +57,7 @@ std::unique_ptr<D3D11Client> D3D11Client::Create(ID3D11Device* device, bool allo
   }
   // WARP and other vendors are refused, as on D3D12 (addon::IsNvidiaDevice); cross-adapter sharing is out of scope.
   if (adapter_description.VendorId != addon::NVIDIA_VENDOR_ID) {
-    return fail(uplift::text::NVIDIA_GPU_REQUIRED_LINE);
+    return fail(nexus::text::NVIDIA_GPU_REQUIRED_LINE);
   }
   std::unique_ptr<D3D11Client> client(new D3D11Client());
   client->label_ = label;
@@ -281,13 +281,13 @@ bool D3D11Client::Apply(const ipc::Reply& reply, NrLink& link) {
       } else {
         // The texture is the one the last SHARE_MASK asked for (this reply landed late), not the back buffer's size and format.
         mask_failure_ = ShareFailure{.size = mask_ask_.size, .format = mask_ask_.format, .cause = result};
-        nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MASK_TEXTURE, mask_ask_.format, result));
+        nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MASK_TEXTURE, mask_ask_.format, result));
       }
     }
     if (motion != nullptr && latch_.empty()) {
       if (!Open(motion, &motion_, &result)) {
         motion_failure_ = ShareFailure{.size = motion_ask_size_, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = result};
-        nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, result));
+        nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, result));
       }
     }
   }
@@ -389,7 +389,7 @@ bool D3D11Client::Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, addon
     }
     pending_out_ = 0u;
   }
-  // LaunchPad's UPLIFT_MV, shared like the mask (RG16F). Retired when a recording comes without one.
+  // LaunchPad's NEXUS_MV, shared like the mask (RG16F). Retired when a recording comes without one.
   const std::optional<D3D11_TEXTURE2D_DESC> motion_description = TextureDesc(motion);
   ID3D11Resource* shared_motion_source = nullptr;
   if (motion_description && motion_description->Format == DXGI_FORMAT_R16G16_FLOAT && motion_description->SampleDesc.Count == 1u) {
@@ -416,7 +416,7 @@ bool D3D11Client::Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, addon
         } else {
           // Logged once: not retried for this size.
           motion_failure_ = ShareFailure{.size = motion_size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = result};
-          nr::Logf(nr::LogLevel::WARN, "UPLIFT_MV could not be shared with Uplift's helper (HRESULT {:#010x}); NR runs without LaunchPad's motion",
+          nr::Logf(nr::LogLevel::WARN, "NEXUS_MV could not be shared with Nexus's helper (HRESULT {:#010x}); NR runs without LaunchPad's motion",
                    static_cast<uint32_t>(result));
         }
       }
@@ -425,7 +425,7 @@ bool D3D11Client::Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, addon
       shared_motion_source = motion;
     }
   }
-  // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Uplift technique skipped a frame) keeps the share; it goes
+  // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Nexus technique skipped a frame) keeps the share; it goes
   // with NR (Release), at a new size, or when the helper says so. Releasing and re-sharing it around one such frame coincided with a GPU fault.
   run.motion = (shared_motion_source != nullptr ? 1u : 0u);
   run.mask_fresh = ((mask_fresh_ && mask_.texture) ? 1u : 0u);
@@ -526,7 +526,7 @@ MaskCopy D3D11Client::CopyMask(ID3D11Resource* mask, NrLink& link) {
     if (!opened) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = size, .format = format->view_format, .cause = result};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with Uplift's helper (DXGI_FORMAT {}, HRESULT {:#010x})",
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with Nexus's helper (DXGI_FORMAT {}, HRESULT {:#010x})",
                static_cast<int>(format->view_format), static_cast<uint32_t>(result));
       return {};
     }
@@ -539,11 +539,11 @@ MaskCopy D3D11Client::CopyMask(ID3D11Resource* mask, NrLink& link) {
 
 std::string D3D11Client::Line() const {
   if (fenced_) {
-    return std::format("Direct3D 11 ({}): NR runs in Uplift's 64-bit helper (shared textures and fences, {:.1f} MiB)", BITNESS,
+    return std::format("Direct3D 11 ({}): NR runs in Nexus's 64-bit helper (shared textures and fences, {:.1f} MiB)", BITNESS,
                        static_cast<double>(color_.bytes + mask_.bytes + motion_.bytes) / BYTES_PER_MIB);
   }
-  return std::format("Direct3D 11 ({}): NR runs in Uplift's 64-bit helper (shared texture, CPU-ordered, {:.1f} MiB)", BITNESS,
+  return std::format("Direct3D 11 ({}): NR runs in Nexus's 64-bit helper (shared texture, CPU-ordered, {:.1f} MiB)", BITNESS,
                      static_cast<double>(kmt_bytes_) / BYTES_PER_MIB);
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <limits>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 Budget::Budget(BudgetConfig config) : config_(config), bytes_per_megapixel_(config.bytes_per_megapixel) {}
 
@@ -77,4 +77,4 @@ bool Budget::ResumeReady(const MemoryInfo& info, uint64_t need_bytes, std::chron
   return now - *resume_since_ >= config_.resume_hold;
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

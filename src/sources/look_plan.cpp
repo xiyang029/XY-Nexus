@@ -1,6 +1,6 @@
 #include "sources/look_plan.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 LookPlan PlanLook(const LookConfig& config, nr::Size image, bool look_loads) {
   const bool shape = (look::LookRuns(config.look) && look_loads);
@@ -29,4 +29,4 @@ nr::Controls FaceTwinControls(const nr::Controls& pass1, float protection) {
   return twin;
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

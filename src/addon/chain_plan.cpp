@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <format>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 ChainPlan DecideChain(const ChainFacts& facts) {
   ChainPlan plan;
@@ -107,4 +107,4 @@ std::string FormatChainLine(const ChainPlan& plan, const std::array<nr::Size, ST
   return line;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

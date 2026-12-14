@@ -16,17 +16,17 @@
 #include "nr/timeline.hpp"
 #include "vk/nr_functions.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // `signal`: signals `semaphore` to `value` on `queue` (an opaque present-queue identity the Timeline keeps): ReShade's command_queue::signal in
 // the add-on (present event, ReShade holds the queue's lock), a native submit in the smokes. False when it could not be submitted.
 using QueueSignal = std::function<bool(void* queue, VkSemaphore semaphore, uint64_t value)>;
 
 // How the Vulkan nr::Timeline learns that the GPU is done.
-// - Frames: a timeline VkSemaphore of Uplift's, signalled at present (BeginFrame(frame n+1) signals n) through `signal`; Completed reads the
+// - Frames: a timeline VkSemaphore of Nexus's, signalled at present (BeginFrame(frame n+1) signals n) through `signal`; Completed reads the
 //   counter, Wait is vkWaitSemaphores (capped by the caller's timeout), and never waits for a value whose signal was not submitted.
 // - Tokens: VkEvents. Every hooked evaluate that recorded anything ends with vkCmdSetEvent(EventFor(token), ALL_COMMANDS), whose first
-//   synchronisation scope is everything earlier on the queue, so it covers DLSS, NR and Uplift's passes on whichever queue the buffer runs.
+//   synchronisation scope is everything earlier on the queue, so it covers DLSS, NR and Nexus's passes on whichever queue the buffer runs.
 //   The GPU sets an event and the CPU polls it (vkGetEventStatus): a host cannot wait on one, so Flush polls. The token is complete when its
 //   event is SET (or the device is lost, or idle: DeviceIdle). A token with no event yet is NOT complete.
 //   An event belongs to its list's recording and returns to the pool at reset or destroy. A re-execution cannot reuse the
@@ -119,4 +119,4 @@ class NrCompletion {
   bool stale_logged_ = false;
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

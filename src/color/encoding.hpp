@@ -8,7 +8,7 @@
 
 #include "color/shader_values.h"
 
-namespace uplift::color {
+namespace nexus::color {
 
 // The `Encoding` setting; the order matches the RenoDX host's combo.
 enum class Encoding : uint32_t {
@@ -39,7 +39,7 @@ enum class Primaries : uint32_t {
 enum class InputExposure : uint32_t {
   AUTO = 0u,     // blend game/meter, or meter alone without valid game exposure
   GAME = 1u,     // DLSS's exposure (none at Present)
-  METERED = 2u,  // Uplift's own meter and governor
+  METERED = 2u,  // Nexus's own meter and governor
   MANUAL = 3u,   // DiffuseWhiteNits alone
 };
 
@@ -72,7 +72,7 @@ struct FormatInfo {
   uint32_t bytes_per_pixel = 0u;
 };
 
-// nullopt for back-buffer formats Uplift does not process.
+// nullopt for back-buffer formats Nexus does not process.
 [[nodiscard]] std::optional<FormatInfo> DescribeFormat(DXGI_FORMAT format);
 
 // A DLSS Output the After-DLSS decode writes through a UAV.
@@ -83,7 +83,7 @@ struct UavFormatInfo {
   uint32_t bytes_per_pixel = 0u;
 };
 
-// nullopt for formats with no UAV (sRGB-typed ones) or that Uplift does not process. Whether the
+// nullopt for formats with no UAV (sRGB-typed ones) or that Nexus does not process. Whether the
 // device can store to `uav_format` is ColorPipeline::SupportsTypedUavStore's question.
 [[nodiscard]] std::optional<UavFormatInfo> DescribeUavFormat(DXGI_FORMAT format);
 // AUTO follows the swap chain's colour space; with an unknown colour space FP16 means scRGB and
@@ -103,11 +103,11 @@ struct UavFormatInfo {
 // Only relative scene-linear images are metered (Linear BT.709, scRGB-nl); sRGB, scRGB and PQ never.
 [[nodiscard]] bool Meterable(Encoding encoding);
 
-// A format from UPLIFT_MASK, read through a typed red-channel view.
+// A format from NEXUS_MASK, read through a typed red-channel view.
 struct MaskFormatInfo {
   DXGI_FORMAT view_format = DXGI_FORMAT_UNKNOWN;
   uint32_t bytes_per_pixel = 0u;
 };
 [[nodiscard]] std::optional<MaskFormatInfo> DescribeMaskFormat(DXGI_FORMAT format);
 
-}  // namespace uplift::color
+}  // namespace nexus::color

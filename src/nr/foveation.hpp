@@ -18,7 +18,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace uplift::nr::foveation {
+namespace nexus::nr::foveation {
 
 inline constexpr uint32_t kEnabledBit = 0x80000000u;
 
@@ -238,4 +238,4 @@ struct Shares {
   uint32_t edge_y_pct;     // density the vertical fall-off reaches at the top/bottom edges
 };
 
-}  // namespace uplift::nr::foveation
+}  // namespace nexus::nr::foveation

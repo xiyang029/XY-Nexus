@@ -3,7 +3,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace uplift::addon::framerate {
+namespace nexus::addon::framerate {
 namespace {
 
 // The window: long enough that a 30 fps game still gets a sane count, short enough that a panel row
@@ -86,4 +86,4 @@ Snapshot Read() {
   return snapshot;
 }
 
-}  // namespace uplift::addon::framerate
+}  // namespace nexus::addon::framerate

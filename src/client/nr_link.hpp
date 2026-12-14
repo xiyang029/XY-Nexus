@@ -10,7 +10,7 @@
 #include "ipc/protocol.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
 inline constexpr std::chrono::seconds RUN_REPLY_CAP{2};  // RUN and SHARE_* use the same capped reply wait.
 
@@ -21,8 +21,8 @@ struct MaskCopy {
   bool busy = false;             // the helper still works on an earlier frame: nothing was touched, try again next frame
 };
 
-// The bitness of the add-on this client is built into, for the texts both add-ons show. gitc-uplift.addon32 keeps its texts byte for byte
-// (they are localisation keys); gitc-uplift.addon64 runs the same clients for Direct3D 9 games.
+// The bitness of the add-on this client is built into, for the texts both add-ons show. XY-Nexus.addon32 keeps its texts byte for byte
+// (they are localisation keys); XY-Nexus.addon64 runs the same clients for Direct3D 9 games.
 inline constexpr bool IS_32_BIT = (sizeof(void*) == 4u);
 inline constexpr std::string_view BITNESS = (IS_32_BIT ? "32-bit" : "64-bit");
 
@@ -51,4 +51,4 @@ class NrLink {
   virtual void Stop(uint64_t waited11, std::string_view reason) = 0;
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

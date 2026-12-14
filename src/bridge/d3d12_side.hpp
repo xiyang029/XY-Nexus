@@ -11,7 +11,7 @@
 
 #include "nr/types.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 // A private D3D12 device, direct queue, allocator ring, command list, progress fence and retirement list.
 // Bridges and helper transports compose this state. A busy allocator skips NR; retired surfaces remain alive until their queue progress completes.
@@ -98,4 +98,4 @@ class D3D12Side {
   bool independent_ = false;      // the device came from the device factory (Independent())
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

@@ -4,9 +4,9 @@
 #include <span>
 
 struct ImDrawVert;
-struct UpliftImGuiContext;
+struct NexusImGuiContext;
 
-namespace uplift::ui {
+namespace nexus::ui {
 
 struct OverlayView;
 struct Settings;
@@ -45,9 +45,9 @@ class PanelContext {
   void Suspend();
 
  private:
-  UpliftImGuiContext* context_ = nullptr;
+  NexusImGuiContext* context_ = nullptr;
   bool previous_mouse_down_[5]{};
   bool suspended_ = true;
 };
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

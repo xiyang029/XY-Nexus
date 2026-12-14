@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The 2-strike rule for the private-device NR of one game device in one session (a bridge's private Direct3D 12 device, or the
 // 64-bit helper's). Its first stop (the device removed or hung, or the CPU-ordered timeouts) offers Retry now, which builds everything afresh; the second
@@ -40,4 +40,4 @@ class BridgeStrikes {
   bool unretryable_ = false;  // that stop cannot be retried
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

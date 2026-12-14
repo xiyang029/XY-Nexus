@@ -9,7 +9,7 @@
 
 #include "nr/log.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 namespace {
 
 std::string_view LatchWord(AutoLatch latch) {
@@ -133,7 +133,7 @@ std::string ExposureLine(const ExposureReport& report) {
 }
 
 std::string AutoLatchMessage(const ExposureSample& sample, const AutoExposure& judge) {
-  const std::string rule = std::format("sat {:.1f} stops {} Uplift's meter (the window is {:.0f} below to {:.0f} above)",
+  const std::string rule = std::format("sat {:.1f} stops {} Nexus's meter (the window is {:.0f} below to {:.0f} above)",
                                        std::abs(AutoExposure::OutsideSpan(sample)), LatchWord(judge.Reason()), AutoExposure::BELOW_LIMIT_STOPS,
                                        AutoExposure::ABOVE_LIMIT_STOPS);
   return std::format("Input exposure Auto: the game's exposure {} for over {:.0f} s, so NR's input is metered from now on (ExposureTexture {:.4g}, factor "
@@ -167,4 +167,4 @@ void ObserveExposureSample(AutoExposure& judge, const ExposureSample& sample, do
   }
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

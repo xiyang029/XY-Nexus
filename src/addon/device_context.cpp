@@ -10,14 +10,14 @@
 #include "nr/log.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 constexpr uint32_t TRACE_FRAMES = 8u;  // per-frame traces for this many frames after a state change
 // No present for this long while evaluates continue means the swap chain is starving.
 constexpr auto PRESENT_STARVATION = std::chrono::milliseconds(250);
 // DLSS_IDLE_MINIMUM (ngx_hooks/feature_registry.hpp) is shared by the native and bridged placement state and the registry's main handle.
-// A device removed this soon after Uplift recorded on a game list latches the DLSS placements off.
+// A device removed this soon after Nexus recorded on a game list latches the DLSS placements off.
 constexpr auto DLSS_LATCH_WINDOW = std::chrono::seconds(10);
 // How long nr::SkipReason::DESCRIPTORS_BUSY may persist, back to back, before it is
 // worth one WARN -- long enough that a normal submit-only-thread stall (aged out by Timeline's own
@@ -215,7 +215,7 @@ TriggerPoint DeviceContext::BeginFrame(ID3D12CommandQueue* queue, const FrameSet
     present_source_->Pipeline().ReleaseMotionCopies();
     present_jitter_.Reset();
   }
-  // Launchpad's converted motion goes the same way once the Present path cannot bind UPLIFT_MV.
+  // Launchpad's converted motion goes the same way once the Present path cannot bind NEXUS_MV.
   if (!present_group || !settings.launchpad_motion) {
     present_source_->Pipeline().ReleaseLaunchpadMotion();
   }
@@ -421,7 +421,7 @@ sources::PresentResult DeviceContext::Run(FrameHost* host, D3D12_RESOURCE_STATES
 }
 
 bool DeviceContext::NoteMainEvaluate(const ngx_hooks::DlssFrame& frame, std::chrono::steady_clock::time_point now) {
-  // After a device removal Uplift never records on a game list or calls the snippet again. Reset the
+  // After a device removal Nexus never records on a game list or calls the snippet again. Reset the
   // last evaluate's status before bailing: while
   // presents starve, no BeginFrame runs to do it, so a caller could otherwise see a stale "applied"
   // from before the removal indefinitely.
@@ -548,7 +548,7 @@ sources::PipelineResult DeviceContext::OnNativeNrEvaluate(const ngx_hooks::DlssF
   const sources::WorkLayout layout = SettleLayout(frame_size_, Stage::AFTER_DLSS, now);
   ApplyLookConfig(now, 0u);
   sources::AfterDlssConfig config = DlssConfig(layout, 0u);
-  // Only Color/Depth/Motion come from this native call. AUTO follows Uplift's
+  // Only Color/Depth/Motion come from this native call. AUTO follows Nexus's
   // output colour-space policy, never the native create flags or exposure.
   const auto encoding = color::ResolveEncoding(config.encoding, native_color_space_, frame.color ? frame.color->GetDesc().Format : DXGI_FORMAT_UNKNOWN);
   if (!encoding) return {.reason = nr::SkipReason::UNSUPPORTED_FORMAT};
@@ -708,7 +708,7 @@ sources::PipelineResult DeviceContext::RecordAfterDlss(const ngx_hooks::DlssFram
       descriptors_busy_since_ = now;
     } else if (!warned_descriptors_busy_ && now - *descriptors_busy_since_ > DESCRIPTORS_BUSY_WARN_AGE) {
       warned_descriptors_busy_ = true;
-      nr::Logf(nr::LogLevel::WARN, uplift::text::DESCRIPTORS_BUSY_LINE, DESCRIPTORS_BUSY_WARN_AGE.count());
+      nr::Logf(nr::LogLevel::WARN, nexus::text::DESCRIPTORS_BUSY_LINE, DESCRIPTORS_BUSY_WARN_AGE.count());
     }
   } else {
     descriptors_busy_since_.reset();
@@ -1170,7 +1170,7 @@ bool DeviceContext::NoteDeviceRemoved(std::chrono::steady_clock::time_point now)
   const HRESULT removed = device_->GetDeviceRemovedReason();
   if (SUCCEEDED(removed)) return false;
   device_lost_ = true;
-  // A bridged context's device is Uplift's private one: its removal gets Retry now, never the DLSS latch (NoteGameDeviceRemoved decides that for
+  // A bridged context's device is Nexus's private one: its removal gets Retry now, never the DLSS latch (NoteGameDeviceRemoved decides that for
   // the game's device).
   dlss_latch_tripped_ = (!bridged_ && last_game_list_recording_.has_value() && now - *last_game_list_recording_ <= DLSS_LATCH_WINDOW);
   output_message_ = (dlss_latch_tripped_
@@ -1179,7 +1179,7 @@ bool DeviceContext::NoteDeviceRemoved(std::chrono::steady_clock::time_point now)
                                        static_cast<uint32_t>(removed))
                          : std::format("Device removed ({:#010x}): NR stays off on this device", static_cast<uint32_t>(removed)));
   nr::Log(nr::LogLevel::ERR, output_message_);
-  // Plan 17: DRED was enabled for Uplift's private devices only, so a bridge's removal had data and the
+  // Plan 17: DRED was enabled for Nexus's private devices only, so a bridge's removal had data and the
   // game's never did -- and the interesting removals (a mod's command list racing the game's) happen on
   // the game's device. LogDred asks the device itself, so it works wherever DRED is on.
   LogDred(device_.Get());
@@ -1213,7 +1213,7 @@ void DeviceContext::Teardown() {
   }
   session_->OnDeviceDestroyed();  // flushes the timeline and every queue's tokens (Session's TEARDOWN_WAIT cap), then unloads; after the game's NGX shutdown, nothing
                                   // of NGX's is left to release here (OnCoreShutdown did it, or NR was off), so this makes no NGX call
-  // NR is unloaded and the device still held (a bridge releases its private device after this): a core Uplift initialised on it is shut down now,
+  // NR is unloaded and the device still held (a bridge releases its private device after this): a core Nexus initialised on it is shut down now,
   // before the device goes. A removed device returned above, with no NGX call.
   nr::Snippet::ShutdownD3D12Core(device_.Get());
 }
@@ -1323,7 +1323,7 @@ ContextStatus DeviceContext::Status() const {
     status.dlss_motion_gap = (dlss_paused_ ? ui::MotionGap::DLSS_PAUSED : ui::MotionGap::NO_COPY);
   }
   if (placement_.placement == Placement::PRESENT && settings_.launchpad_motion && status_.motion_source == sources::MotionSource::NONE) {
-    status.launchpad_gap = ui::MotionGap::NO_UPLIFT_MV;
+    status.launchpad_gap = ui::MotionGap::NO_NEXUS_MV;
   }
   // While the game's DLSS is off, Match game runs at Full too.
   const bool match_game_unread = (settings_.resolution == ui::ResolutionMode::MATCH_GAME && (!main_snapshot_ || dlss_off_.Off()));
@@ -1350,10 +1350,10 @@ ContextStatus DeviceContext::Status() const {
   switch (status_.motion_source) {
     case sources::MotionSource::DIRECT: {
       // MotionVectors = Launchpad, but placement runs inside the game's frame, where Launchpad's
-      // UPLIFT_MV cannot bind -- this frame's vectors are the game's own DLSS ones, and the readout says why.
+      // NEXUS_MV cannot bind -- this frame's vectors are the game's own DLSS ones, and the readout says why.
       const bool launchpad_would_run = (settings_.motion_vectors_want_launchpad && placement_.placement != Placement::PRESENT);
       status.motion_line = (launchpad_would_run
-                                ? std::format("Motion vectors: DLSS ({} feeds the presented image only)", UpliftMvName(facts_))
+                                ? std::format("Motion vectors: DLSS ({} feeds the presented image only)", NexusMvName(facts_))
                                 : std::format("Motion vectors: DLSS (the game's own, scale {} x {})", status_.motion_scale_x,
                                               status_.motion_scale_y));
       break;
@@ -1363,26 +1363,26 @@ ContextStatus DeviceContext::Status() const {
       break;
     case sources::MotionSource::LAUNCHPAD:
       status.motion_line =
-          std::format("Motion vectors: {} (UPLIFT_MV, scale {} x {})", UpliftMvName(facts_), settings_.motion_scale_x, settings_.motion_scale_y);
+          std::format("Motion vectors: {} (NEXUS_MV, scale {} x {})", NexusMvName(facts_), settings_.motion_scale_x, settings_.motion_scale_y);
       break;
     case sources::MotionSource::NONE: {
       std::string_view reason = "the game passed no motion vectors";
       if (!settings_.motion_vectors && !settings_.launchpad_motion) {
         reason = "set to Off";
       } else if (!settings_.motion_vectors) {
-        reason = (placement_.placement == Placement::PRESENT ? NoUpliftMvReason(facts_)
-                                                              : (facts_.uplift_mv_lumenite ? "Lumenite works on the presented image only"
+        reason = (placement_.placement == Placement::PRESENT ? NoNexusMvReason(facts_)
+                                                              : (facts_.nexus_mv_lumenite ? "Lumenite works on the presented image only"
                                                                                             : "Launchpad works on the presented image only"));
       } else if (placement_.placement == Placement::PRESENT) {
         if (bridged_ && (facts_.vulkan || dlss_stages_)) {
           // On Vulkan DLSS's vectors reach the Present path through the native context's copies, while the add-on asks for them. Direct3D
           // 11's ring is the same copy for the Present path's reasons.
           reason = (facts_.present_motion_copy ? "no copy of DLSS's vectors this frame"
-                    : settings_.launchpad_motion  ? NoUpliftMvReason(facts_)
+                    : settings_.launchpad_motion  ? NoNexusMvReason(facts_)
                                                 : "DLSS's vectors do not reach the Present path on this device");
         } else if (bridged_) {
           // A bridged context never sees the game's DLSS, so only Launchpad can feed it.
-          reason = (settings_.launchpad_motion ? NoUpliftMvReason(facts_)
+          reason = (settings_.launchpad_motion ? NoNexusMvReason(facts_)
                                              : "DLSS vectors need a 64-bit Direct3D 11, Direct3D 12 or Vulkan game");
         } else if (!dlss_seen_) {
           // Auto is only ever transiently on Present while it waits for DLSS to show up; Source = Present
@@ -1410,11 +1410,11 @@ ContextStatus DeviceContext::Status() const {
       status.ui_correction_note = "Not needed here: the HUD is drawn after NR";
       break;
     case Placement::PRESENT:
-      status.ui_correction_note = "Unavailable here: the HUD is already in this image; use UpliftMask.fx";
+      status.ui_correction_note = "Unavailable here: the HUD is already in this image; use NexusMask.fx";
       break;
     case Placement::NONE: break;
   }
   return status;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

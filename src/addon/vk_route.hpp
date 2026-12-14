@@ -11,7 +11,7 @@
 
 // The Vulkan route's policy: where a 64-bit Vulkan device's NR at Present runs, who owns NR there, which streams a native context records into,
 // the motion input its features keep, and the Present path's copies of DLSS's vectors. Pure: each takes the add-on's facts as arguments.
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The gates of the native Vulkan context's copies of DLSS's motion vectors, made in the game's frame for the Present path.
 struct PresentMotionGates {
@@ -37,7 +37,7 @@ struct PresentMotionGates {
 
 // Where NR at Present runs on a 64-bit Vulkan device. Native, on the game's own VkDevice, whenever the setting asks for it and
 // nothing makes it impossible; the private Direct3D 12 device (VkBridge) otherwise, with the reason the card and the log give. The chain is
-// Native -> Direct3D 12 -> Helper (NR in gitc-uplift-helper64.exe, through HelperFront and VkClient), each taken when the one before cannot run.
+// Native -> Direct3D 12 -> Helper (NR in XY-Nexus-helper64.exe, through HelperFront and VkClient), each taken when the one before cannot run.
 enum class VkNrRoute : uint8_t {
   NATIVE,
   DIRECT3D_12,
@@ -58,7 +58,7 @@ inline constexpr std::chrono::seconds CORE_SHUTDOWN_STOP_AFTER{2};
 // different inputs).
 enum class VkNrStream : uint8_t {
   NONE,              // no NR runs (no placement, or Present on the Direct3D 12 or helper route)
-  OWN_BUFFERS,       // native Present: Uplift's own command buffers on ReShade's effect queue
+  OWN_BUFFERS,       // native Present: Nexus's own command buffers on ReShade's effect queue
   AFTER_DLSS,        // the game's command buffers, after its DLSS evaluate
   BEFORE_UPSCALING,  // the game's command buffers, before its DLSS evaluate
 };
@@ -74,10 +74,10 @@ using VkStreamSet = uint8_t;
 // NGX may set a feature up at its first evaluate from the motion input it is handed, so the live features never see a
 // different kind of motion input from the one they were first evaluated with: what NGX is handed as motion vectors, in kind, format and resolution.
 enum class VkMotionKind : uint8_t {
-  NONE,          // Uplift's all-zero image at the canvas
+  NONE,          // Nexus's all-zero image at the canvas
   GAME_VECTORS,  // the game's own (in place, or copied into Before upscaling's canvas)
   PRESENT_COPY,  // DLSS's vectors copied for Present
-  LAUNCHPAD,     // UPLIFT_MV converted to the work image
+  LAUNCHPAD,     // NEXUS_MV converted to the work image
 };
 struct VkMotionShape {
   VkMotionKind kind = VkMotionKind::NONE;
@@ -121,7 +121,7 @@ enum class VkNrOwner : uint8_t {
   NATIVE_PRESENT,     // the native context, at Present (the native route)
   NATIVE_DLSS_STAGE,  // the native context, at After DLSS or Before upscaling (VulkanNr governs Present only)
   BRIDGE,             // the bridge's context on the private Direct3D 12 device, at Present
-  HELPER,             // Uplift's helper process, at Present
+  HELPER,             // Nexus's helper process, at Present
 };
 // What decides the owner this frame. The stage and the route chain are the ones ChooseVkNrRoute and the native context's placement give.
 struct VkOwnerFacts {
@@ -158,7 +158,7 @@ struct VkNativeBlock {
   enum class Cause : uint8_t {
     CREATE_FAILURE,   // NGX could not create NR's feature on the game's device at native Present: `detail` is the Session's message, with NGX's result
     START_FAILED,     // the native context could not be made: `detail` is its error; the DLSS stages cannot run either
-    PRESENT_BUFFERS,  // Uplift's own command buffers cannot run at Present: `detail` says why; the DLSS stages stay native
+    PRESENT_BUFFERS,  // Nexus's own command buffers cannot run at Present: `detail` says why; the DLSS stages stay native
     NEEDS,            // what native Vulkan NR needs that the device lacks (NGX's extensions, the hooks...): `detail` names it; no DLSS stage either
   };
   Cause cause = Cause::NEEDS;
@@ -210,7 +210,7 @@ struct VkRouteChoice {
 // own reason. Pure.
 [[nodiscard]] VkRouteChoice ChooseVkNrRoute(const VkRouteFacts& facts);
 // The log's line when a device's route is decided or changes: "Vulkan: NR at Present runs natively on the game's Vulkan device", "Vulkan: NR at Present
-// runs on a private Direct3D 12 device: {reason}", or "Vulkan: NR at Present runs in Uplift's helper process: {reason}".
+// runs on a private Direct3D 12 device: {reason}", or "Vulkan: NR at Present runs in Nexus's helper process: {reason}".
 [[nodiscard]] std::string VkRouteLine(const VkRouteChoice& choice);
 // Only native Vulkan NR runs inside the game's DLSS.
 // The DLSS stages are greyed, and the native context is given Present whatever is
@@ -235,4 +235,4 @@ struct VkStageDecision {
 // stored stage to Present at once, as a click on Present. A pick of Native leaves the stage where it is. Pure.
 [[nodiscard]] bool VkRoutePickMovesStage(ui::VulkanNrMode before, ui::VulkanNrMode after, ui::SourcePick stage);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

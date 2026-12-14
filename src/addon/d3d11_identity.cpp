@@ -2,21 +2,21 @@
 
 #include <wrl/client.h>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 void MarkD3D11Device(ID3D11Device* device, const void* owner) {
   if (device == nullptr) return;
   if (owner == nullptr) {
-    device->SetPrivateData(UPLIFT_RESHADE_DEVICE_GUID, 0u, nullptr);
+    device->SetPrivateData(NEXUS_RESHADE_DEVICE_GUID, 0u, nullptr);
     return;
   }
-  device->SetPrivateData(UPLIFT_RESHADE_DEVICE_GUID, sizeof(owner), &owner);
+  device->SetPrivateData(NEXUS_RESHADE_DEVICE_GUID, sizeof(owner), &owner);
 }
 
 const void* D3D11DeviceMark(ID3D11Device* device) {
   const void* owner = nullptr;
   UINT size = sizeof(owner);
-  if (device == nullptr || FAILED(device->GetPrivateData(UPLIFT_RESHADE_DEVICE_GUID, &size, &owner)) || size != sizeof(owner)) return nullptr;
+  if (device == nullptr || FAILED(device->GetPrivateData(NEXUS_RESHADE_DEVICE_GUID, &size, &owner)) || size != sizeof(owner)) return nullptr;
   return owner;
 }
 
@@ -32,4 +32,4 @@ const void* D3D11ContextOwner(ID3D11DeviceContext* context, bool* deferred) {
   return D3D11DeviceMark(device.Get());
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

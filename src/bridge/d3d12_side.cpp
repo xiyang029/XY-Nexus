@@ -13,13 +13,13 @@
 #include "nr/log.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
 using Microsoft::WRL::ComPtr;
 
 constexpr DWORD DRAIN_WAIT_MS = 2000u;  // as DeviceContext::Teardown's cap
-// DRED's auto-breadcrumbs on Uplift's private devices; page-fault reporting is always on.
+// DRED's auto-breadcrumbs on Nexus's private devices; page-fault reporting is always on.
 constexpr bool DRED_BREADCRUMBS = true;
 // CLSID_D3D12DeviceFactory (d3d12.h declares it; no import library defines it).
 constexpr GUID DEVICE_FACTORY = {0x114863bfu, 0xc386u, 0x4aeeu, {0xb3u, 0x9du, 0x8fu, 0x0bu, 0xbbu, 0x06u, 0x29u, 0x55u}};
@@ -39,10 +39,10 @@ GetInterfaceFunction D3D12GetInterfaceOrNull() {
   return function;
 }
 
-// UPLIFT_NO_DEVICE_FACTORY=1, a test's switch (the e2e case of the fallback, as UPLIFT_STATE_DIR is one): no device factory, as on an older runtime.
+// NEXUS_NO_DEVICE_FACTORY=1, a test's switch (the e2e case of the fallback, as NEXUS_STATE_DIR is one): no device factory, as on an older runtime.
 bool DeviceFactoryDisabledForTest() {
   wchar_t value[8] = {};
-  return GetEnvironmentVariableW(L"UPLIFT_NO_DEVICE_FACTORY", value, 8u) == 1u && value[0] == L'1';
+  return GetEnvironmentVariableW(L"NEXUS_NO_DEVICE_FACTORY", value, 8u) == 1u && value[0] == L'1';
 }
 
 }  // namespace
@@ -62,9 +62,9 @@ std::unique_ptr<D3D12Side> D3D12Side::Create(LUID luid, ComPtr<ID3D12Device>* cr
   }
   // WARP and other vendors are refused, as on D3D12 (addon::IsNvidiaDevice); cross-adapter sharing is out of scope.
   if (adapter_description.VendorId != addon::NVIDIA_VENDOR_ID) {
-    return fail(uplift::text::NVIDIA_GPU_REQUIRED_LINE);
+    return fail(nexus::text::NVIDIA_GPU_REQUIRED_LINE);
   }
-  // DRED on Uplift's private devices (this is the only place they are made), decided before the first one exists (the DRED cost case's control
+  // DRED on Nexus's private devices (this is the only place they are made), decided before the first one exists (the DRED cost case's control
   // has decided it off already). The settings are written below, on the factory, or process-wide only on the fallback.
   addon::DecideDred(DRED_BREADCRUMBS ? addon::DredMode::BREADCRUMBS_AND_PAGE_FAULTS : addon::DredMode::PAGE_FAULTS);
   // Every private device is an independent one from the device factory where the D3D12 runtime and the driver have
@@ -74,7 +74,7 @@ std::unique_ptr<D3D12Side> D3D12Side::Create(LUID luid, ComPtr<ID3D12Device>* cr
   // blocks nothing. Not a ReShade proxy either (ReShade does not wrap the factory): the native device is used for all work anyway.
   HRESULT factory_result = E_NOINTERFACE;
   if (DeviceFactoryDisabledForTest()) {
-    nr::Log(nr::LogLevel::INFO, "UPLIFT_NO_DEVICE_FACTORY: no device factory (a test's switch)");
+    nr::Log(nr::LogLevel::INFO, "NEXUS_NO_DEVICE_FACTORY: no device factory (a test's switch)");
   } else if (const GetInterfaceFunction get_interface = D3D12GetInterfaceOrNull()) {
     ComPtr<ID3D12DeviceFactory> device_factory;
     factory_result = get_interface(DEVICE_FACTORY, IID_PPV_ARGS(&device_factory));
@@ -85,7 +85,7 @@ std::unique_ptr<D3D12Side> D3D12Side::Create(LUID luid, ComPtr<ID3D12Device>* cr
         static std::atomic<bool> said{false};
         if (!said.exchange(true)) {
           nr::Logf(nr::LogLevel::WARN, "the device factory could not take the process's global D3D12 state ({:#010x}): a debug layer turned on for the "
-                   "game does not reach Uplift's private device", static_cast<uint32_t>(copied));
+                   "game does not reach Nexus's private device", static_cast<uint32_t>(copied));
         }
       }
       // Without DISALLOW_STORING the factory's new device may become the singleton, the state this path avoids: a failed SetFlags is no factory.
@@ -102,7 +102,7 @@ std::unique_ptr<D3D12Side> D3D12Side::Create(LUID luid, ComPtr<ID3D12Device>* cr
   } else {
     // The fallback: the adapter's singleton (under ReShade its proxy, reshade d3d12.cpp, which raises init_device for it), shared with any other
     // D3D12CreateDevice in the process. After its removal no new device can be made on the adapter in this process: a stop is final (Independent()).
-    // Only here are DRED's settings process-wide, right before Uplift's own D3D12CreateDevice.
+    // Only here are DRED's settings process-wide, right before Nexus's own D3D12CreateDevice.
     addon::ApplyDredGlobal();
     const HRESULT result = D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(created->ReleaseAndGetAddressOf()));
     if (FAILED(result)) {
@@ -123,7 +123,7 @@ std::unique_ptr<D3D12Side> D3D12Side::Create(LUID luid, ComPtr<ID3D12Device>* cr
   if (FAILED(native->CreateCommandQueue(&queue_description, IID_PPV_ARGS(&side->queue_)))) {
     return fail("the private queue could not be created");
   }
-  side->queue_->SetName(L"Uplift private queue");
+  side->queue_->SetName(L"Nexus private queue");
   if (!side->CreateListRing()) return fail("the command recording ring could not be created");
   return side;
 }
@@ -140,18 +140,18 @@ std::unique_ptr<D3D12Side> D3D12Side::OnGameQueue(ID3D12CommandQueue* native_que
 
 bool D3D12Side::CreateListRing() {
   ID3D12Device* const native = device_.Get();
-  progress_->SetName(L"Uplift progress fence");  // names DRED's breadcrumbs and page faults can show
+  progress_->SetName(L"Nexus progress fence");  // names DRED's breadcrumbs and page faults can show
   for (size_t index = 0u; index < RING; ++index) {
     Slot& slot = ring_[index];
     if (FAILED(native->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&slot.allocator)))) {
       return false;
     }
-    slot.allocator->SetName(L"Uplift NR frame allocator");
+    slot.allocator->SetName(L"Nexus NR frame allocator");
   }
   if (FAILED(native->CreateCommandList(0u, D3D12_COMMAND_LIST_TYPE_DIRECT, ring_[0].allocator.Get(), nullptr,
                                        IID_PPV_ARGS(&list_)))
       || FAILED(list_->Close())) return false;
-  list_->SetName(L"Uplift NR frame");
+  list_->SetName(L"Nexus NR frame");
   return true;
 }
 
@@ -208,7 +208,7 @@ HRESULT D3D12Side::CreateSharedFence(ComPtr<ID3D12Fence>* fence, HANDLE* handle)
   if (const HRESULT result = device_->CreateFence(0u, D3D12_FENCE_FLAG_SHARED, IID_PPV_ARGS(&created)); FAILED(result)) {
     return result;
   }
-  created->SetName(L"Uplift shared fence");
+  created->SetName(L"Nexus shared fence");
   if (handle != nullptr) {
     if (const HRESULT result = device_->CreateSharedHandle(created.Get(), nullptr, GENERIC_ALL, nullptr, handle);
         FAILED(result)) {
@@ -230,7 +230,7 @@ bool D3D12Side::GrowRing(size_t slots) {
       }
       return false;
     }
-    slot.allocator->SetName(L"Uplift NR frame allocator");
+    slot.allocator->SetName(L"Nexus NR frame allocator");
   }
   ring_size_ = slots;  // the new slots are free (done = 0); the next slot keeps its place, so the ring runs on through them
   return true;
@@ -294,4 +294,4 @@ bool D3D12Side::FreeFinished() {
   return std::erase_if(retired_, [finished](const Retired& retired) { return retired.release_at <= finished; }) > 0u;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

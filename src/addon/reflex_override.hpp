@@ -16,7 +16,7 @@
 
 struct IUnknown;
 
-namespace uplift::addon::reflex {
+namespace nexus::addon::reflex {
 
 enum class ReflexModeOverride : uint32_t {
   GAME = 0u,  // the game's/driver's own mode
@@ -52,4 +52,4 @@ struct LiveState {
 };
 [[nodiscard]] LiveState ReadLiveState(IUnknown* device) noexcept;
 
-}  // namespace uplift::addon::reflex
+}  // namespace nexus::addon::reflex

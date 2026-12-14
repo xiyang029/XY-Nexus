@@ -1,6 +1,6 @@
 #pragma once
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // One D3D12 device per process loads NR: the runtime patches one IAT slot. The claim is taken when a device's Session
 // is about to load, not at its first present, and the device DLSS runs on takes it from one that only presents once
@@ -23,4 +23,4 @@ class NrClaim {
   const void* dlss_device_ = nullptr;  // the device DLSS was last seen on
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

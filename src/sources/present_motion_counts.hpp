@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // The Present-motion diagnostics both APIs count, written to the once-a-second TRACE line. Each pipeline's PresentMotionCounters derives from it and
 // adds the figures only its API keeps.
@@ -21,4 +21,4 @@ struct PresentMotionCounts {
   uint64_t lag_max = 0u;
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

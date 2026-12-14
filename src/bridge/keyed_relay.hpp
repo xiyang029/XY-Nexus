@@ -15,7 +15,7 @@
 
 #include "nr/types.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 // A relay D3D11 device and its keyed-mutex handoffs, shared by the D3D10 bridge and client.
 // Acquires follow a release on this thread, use a cap and succeed only on S_OK; every acquired key is returned, including on exceptions.
@@ -111,4 +111,4 @@ class KeyedRelay {
 // game's back buffer, mask and motion with it.
 [[nodiscard]] std::optional<D3D10_TEXTURE2D_DESC> TextureDesc(ID3D10Resource* resource);
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

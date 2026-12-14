@@ -30,7 +30,7 @@
 #include "xmx/vendor/cuda/cuda_route.h"
 #include "embedded_xefg_cuda.generated.h"
 
-namespace uplift::xmx::generator {
+namespace nexus::xmx::generator {
 using Microsoft::WRL::ComPtr;
 constexpr DWORD kKnownTimestamp = 0x69CB0F4D;
 constexpr uintptr_t kFactoryRva = 0x1853B0;
@@ -477,7 +477,7 @@ inline ComPtr<ID3D12Resource> Texture(ID3D12Device* device, D3D12_RESOURCE_DESC 
 }
 // 1.8.3 (upstream 9f0a24e, the compute-list half): a compute list cannot name a graphics state, so a
 // source in one is copied from the non-pixel state instead. Upstream also reads the state the game
-// tagged the resource with for direct lists; Uplift does not hook slSetTag and has no such table, so
+// tagged the resource with for direct lists; Nexus does not hook slSetTag and has no such table, so
 // a direct list keeps the state its caller declared.
 inline D3D12_RESOURCE_STATES EffectiveSourceState(ID3D12GraphicsCommandList* list, D3D12_RESOURCE_STATES declared) {
   if (list->GetType() != D3D12_COMMAND_LIST_TYPE_COMPUTE) return declared;
@@ -1074,7 +1074,7 @@ inline bool Prepare(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter* 
   init.width = width;
   init.height = output.Height;
   init.format = output.Format;
-  const bool strip = (flags & kFlagMotionJittered) != 0 && frames > 1 && uplift::xmx::JitterStrip();
+  const bool strip = (flags & kFlagMotionJittered) != 0 && frames > 1 && nexus::xmx::JitterStrip();
   init.flags = strip ? flags & ~kFlagMotionJittered : flags;
   init.maxFrames = frames;
   init.creationMask = 1;
@@ -1092,7 +1092,7 @@ inline bool Prepare(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter* 
   };
   auto result = initialize();
   if (strip && result == 0)
-    Log("the multi-frame model runs without the jittered-motion flag (XmxJitter=0 under [Uplift] restores Intel's 2x model)");
+    Log("the multi-frame model runs without the jittered-motion flag (XmxJitter=0 under [Nexus] restores Intel's 2x model)");
   // Either model can refuse a game's inputs, and each has the other as its fallback: the ported
   // multi-frame model falls back to Intel's 2x model (upstream 1.8.3), and 2x's own model falls back
   // to the five-frame model's t=1/2 frame, which is what every multiplier ran before ModelFrames.
@@ -1102,7 +1102,7 @@ inline bool Prepare(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter* 
   if (result != 0 && fallbackFrames != 0 && state.contexts < policy::kMaxContexts) {
     ++state.contexts;
     if (LoadContext(state.device.Get())) {
-      const bool fallbackStrip = (flags & kFlagMotionJittered) != 0 && fallbackFrames > 1 && uplift::xmx::JitterStrip();
+      const bool fallbackStrip = (flags & kFlagMotionJittered) != 0 && fallbackFrames > 1 && nexus::xmx::JitterStrip();
       init.flags = fallbackStrip ? flags & ~kFlagMotionJittered : flags;
       init.maxFrames = fallbackFrames;
       result = initialize();
@@ -1348,4 +1348,4 @@ inline bool Evaluate(ID3D12GraphicsCommandList* list, const NVSDK_NGX_Parameter*
   ReportRates();
   return handled;
 }
-}  // namespace uplift::xmx::generator
+}  // namespace nexus::xmx::generator

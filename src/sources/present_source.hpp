@@ -9,7 +9,7 @@
 #include "nr/timeline.hpp"
 #include "sources/nr_pipeline.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 using PresentResult = PipelineResult;
 
@@ -32,4 +32,4 @@ class PresentSource {
   NrPipeline pipeline_;
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

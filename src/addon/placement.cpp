@@ -2,7 +2,7 @@
 
 #include <format>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 PlacementChoice ChoosePlacement(ui::PlacementSource source, std::string_view dlss_unavailable_reason, bool dlss_seen, bool before_upscaling,
                                 const StageProblems& problems, bool dlss_off) {
@@ -94,4 +94,4 @@ std::string ContextMessage(const MessageInputs& inputs) {
   return std::format("NR skipped: {}", nr::SkipReasonText(inputs.skip_reason));
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

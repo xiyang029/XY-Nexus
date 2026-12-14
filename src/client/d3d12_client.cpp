@@ -17,7 +17,7 @@
 #include "text/helper_messages.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -25,7 +25,7 @@ using Microsoft::WRL::ComPtr;
 constexpr DWORD DESTROY_WAIT_MS = 2000u;  // the cap on the waits that can stall the game thread
 
 std::string ShareFailureText(const char* what, DXGI_FORMAT format, HRESULT result) {
-  return std::format("{} could not be shared with Uplift's helper (DXGI_FORMAT {}, HRESULT {:#010x})", what, static_cast<int>(format),
+  return std::format("{} could not be shared with Nexus's helper (DXGI_FORMAT {}, HRESULT {:#010x})", what, static_cast<int>(format),
                      static_cast<uint32_t>(result));
 }
 
@@ -46,7 +46,7 @@ std::unique_ptr<D3D12Client> D3D12Client::Create(ID3D12Device* device, std::stri
   }
   // WARP and other vendors are refused, as on every other API; cross-adapter sharing is out of scope.
   if (adapter_description.VendorId != addon::NVIDIA_VENDOR_ID) {
-    return fail(uplift::text::NVIDIA_GPU_REQUIRED_LINE);
+    return fail(nexus::text::NVIDIA_GPU_REQUIRED_LINE);
   }
   std::unique_ptr<D3D12Client> client(new D3D12Client());
   client->device_ = device;
@@ -129,7 +129,7 @@ void D3D12Client::DestroyDevice(bool wait) {
     idle = false;  // still held, and the queue was not waited for
   }
   if (!idle) {
-    nr::Log(nr::LogLevel::WARN, "the game's Direct3D 12 queue did not finish with Uplift's shared textures; they are left until the process ends");
+    nr::Log(nr::LogLevel::WARN, "the game's Direct3D 12 queue did not finish with Nexus's shared textures; they are left until the process ends");
     for (Retired& item : retired_) {
       item.object.Detach();
     }
@@ -320,13 +320,13 @@ void D3D12Client::Apply(const ipc::Reply& reply, NrLink& link, D3D12Host& host) 
     } else {
       // The texture is the one the last SHARE_MASK asked for (this reply landed late), not the back buffer's size and format.
       mask_failure_ = ShareFailure{.size = mask_ask_.size, .format = mask_ask_.format, .cause = result};
-      nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MASK_TEXTURE, mask_ask_.format, result));
+      nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MASK_TEXTURE, mask_ask_.format, result));
     }
   }
   if (motion != nullptr && latch_.empty()) {
     if (!Open(host, motion, &motion_, &result)) {
       motion_failure_ = ShareFailure{.size = motion_ask_size_, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = result};
-      nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, result));
+      nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, result));
     }
   }
   for (const HANDLE handle : {to12, to11, color, mask, motion}) {
@@ -377,7 +377,7 @@ bool D3D12Client::RunFenced(D3D12Host& host, ID3D12Resource* back_buffer, D3D12U
     }
     pending_out_ = 0u;
   }
-  // LaunchPad's UPLIFT_MV, shared like the mask (RG16F). Retired when a recording comes without one.
+  // LaunchPad's NEXUS_MV, shared like the mask (RG16F). Retired when a recording comes without one.
   ID3D12Resource* shared_motion_source = nullptr;
   const D3D12_RESOURCE_DESC motion_description = (motion != nullptr ? motion->GetDesc() : D3D12_RESOURCE_DESC{});
   if (motion != nullptr && motion_description.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && motion_description.Format == DXGI_FORMAT_R16G16_FLOAT
@@ -404,7 +404,7 @@ bool D3D12Client::RunFenced(D3D12Host& host, ID3D12Resource* back_buffer, D3D12U
         } else {
           // Logged once: not retried for this size.
           motion_failure_ = ShareFailure{.size = motion_size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = result};
-          nr::Logf(nr::LogLevel::WARN, "UPLIFT_MV could not be shared with Uplift's helper (HRESULT {:#010x}); NR runs without LaunchPad's motion",
+          nr::Logf(nr::LogLevel::WARN, "NEXUS_MV could not be shared with Nexus's helper (HRESULT {:#010x}); NR runs without LaunchPad's motion",
                    static_cast<uint32_t>(result));
         }
       }
@@ -413,7 +413,7 @@ bool D3D12Client::RunFenced(D3D12Host& host, ID3D12Resource* back_buffer, D3D12U
       shared_motion_source = motion;
     }
   }
-  // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Uplift technique skipped a frame) keeps the share; it goes
+  // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Nexus technique skipped a frame) keeps the share; it goes
   // with NR (Release), at a new size, or when the helper says so. Releasing and re-sharing it around one such frame coincided with a GPU fault.
   run.motion = (shared_motion_source != nullptr ? 1u : 0u);
   run.mask_fresh = ((mask_fresh_ && mask_.resource) ? 1u : 0u);
@@ -427,7 +427,7 @@ bool D3D12Client::RunFenced(D3D12Host& host, ID3D12Resource* back_buffer, D3D12U
     ipc::Reply reply;        // what WaitD3D12 got, for the three steps that ask the helper's side
 
     void CopyIn() override {
-      // The frame into the shared colour, in the states the helper's side expects (general = COMMON), and UPLIFT_MV (resting in shader_resource) the same way.
+      // The frame into the shared colour, in the states the helper's side expects (general = COMMON), and NEXUS_MV (resting in shader_resource) the same way.
       host_.Barrier(back_buffer_, entry_state_, D3D12Usage::COPY_SOURCE);
       host_.Barrier(client_.color_.resource.Get(), D3D12Usage::GENERAL, D3D12Usage::COPY_DEST);
       host_.Copy(back_buffer_, client_.color_.resource.Get());
@@ -528,13 +528,13 @@ void D3D12Client::CopyMask(D3D12Host& host, ID3D12Resource* mask, NrLink& link) 
     if (!opened) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = size, .format = format->view_format, .cause = result};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with Uplift's helper (DXGI_FORMAT {}, HRESULT {:#010x})", static_cast<int>(format->view_format),
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with Nexus's helper (DXGI_FORMAT {}, HRESULT {:#010x})", static_cast<int>(format->view_format),
                static_cast<uint32_t>(result));
       return;
     }
     mask_failure_.reset();
   }
-  // UPLIFT_MASK rests in shader_resource between techniques; the next Run's signal flushes this copy ahead of the helper's wait.
+  // NEXUS_MASK rests in shader_resource between techniques; the next Run's signal flushes this copy ahead of the helper's wait.
   host.Barrier(mask, D3D12Usage::SHADER_RESOURCE, D3D12Usage::COPY_SOURCE);
   host.Barrier(mask_.resource.Get(), D3D12Usage::GENERAL, D3D12Usage::COPY_DEST);
   host.Copy(mask, mask_.resource.Get());
@@ -544,7 +544,7 @@ void D3D12Client::CopyMask(D3D12Host& host, ID3D12Resource* mask, NrLink& link) 
 }
 
 std::string D3D12Client::Line() const {
-  return std::format("Direct3D 12 ({}): NR runs in Uplift's 64-bit helper (shared textures and fences)", BITNESS);
+  return std::format("Direct3D 12 ({}): NR runs in Nexus's 64-bit helper (shared textures and fences)", BITNESS);
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

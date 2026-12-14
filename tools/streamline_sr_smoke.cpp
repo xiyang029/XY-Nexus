@@ -20,8 +20,8 @@
 #include "xmx/host.hpp"
 #include "nr/log.hpp"
 
-using namespace uplift;
-using namespace uplift::native_nr_test;
+using namespace nexus;
+using namespace nexus::native_nr_test;
 namespace {
 struct SmokeRouting final : addon::NgxRouting {
   ngx_hooks::SrOverrides DlssPresetOverrides() override { return {}; }
@@ -118,10 +118,10 @@ int wmain(int argc, wchar_t** argv) {
     if (actual_addon) {
       const auto fixture = logs / L"addon-fixture";
       std::filesystem::create_directories(fixture);
-      const auto binary = std::filesystem::path(exe).parent_path() / L"gitc-uplift.addon64";
+      const auto binary = std::filesystem::path(exe).parent_path() / L"XY-Nexus.addon64";
       std::filesystem::copy_file(binary, fixture / binary.filename(), std::filesystem::copy_options::overwrite_existing);
       std::ofstream ini(fixture / L"ReShade.ini");
-      ini << "[Uplift]\nAddFrameGeneration=1\n"; ini.close();
+      ini << "[Nexus]\nAddFrameGeneration=1\n"; ini.close();
       Check(LoadLibraryW((fixture / binary.filename()).c_str()) != nullptr, "loading actual addon early");
       if (late_interposer) {
         interposer = LoadLibraryExW((dlls / L"sl.interposer.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
@@ -199,9 +199,9 @@ int wmain(int argc, wchar_t** argv) {
       sl::ReflexOptions options{}; options.mode = native_off ? sl::ReflexMode::eOff : sl::ReflexMode::eLowLatency;
       Sl(native_options(options), "native Reflex options");
     }
-    WNDCLASSW cls{}; cls.hInstance = GetModuleHandleW(nullptr); cls.lpfnWndProc = WindowProc; cls.lpszClassName = L"UpliftRouteA";
+    WNDCLASSW cls{}; cls.hInstance = GetModuleHandleW(nullptr); cls.lpfnWndProc = WindowProc; cls.lpszClassName = L"NexusRouteA";
     RegisterClassW(&cls);
-    HWND window = CreateWindowW(cls.lpszClassName, L"Uplift Streamline SR-only test", WS_OVERLAPPEDWINDOW,
+    HWND window = CreateWindowW(cls.lpszClassName, L"Nexus Streamline SR-only test", WS_OVERLAPPEDWINDOW,
                                 CW_USEDEFAULT, CW_USEDEFAULT, 1300, 780, nullptr, nullptr, cls.hInstance, nullptr);
     Check(window != nullptr, "test window"); ShowWindow(window, SW_SHOW);
     Focus(window);

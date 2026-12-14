@@ -10,30 +10,30 @@
 
 #include "nr/ngx.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 inline constexpr uint64_t APPLICATION_ID = 0x876232cULL;
 
-// Set while Uplift's NR runtime is loaded, so other NR hosts can see it.
-inline constexpr wchar_t UPLIFT_NR_RUNTIME_MARKER[] = L"UPLIFT_NR_RUNTIME_LOADED";
+// Set while Nexus's NR runtime is loaded, so other NR hosts can see it.
+inline constexpr wchar_t NEXUS_NR_RUNTIME_MARKER[] = L"NEXUS_NR_RUNTIME_LOADED";
 
-// True for a runtime module Uplift mapped: the loaded Snippet's, or one a device loss abandoned
+// True for a runtime module Nexus mapped: the loaded Snippet's, or one a device loss abandoned
 // (Abandon keeps it mapped). Thread-safe; the NGX hooks call it from game threads.
-[[nodiscard]] bool IsUpliftRuntimeModule(HMODULE module);
+[[nodiscard]] bool IsNexusRuntimeModule(HMODULE module);
 
 // The full paths of every module in this process whose file name is `snippet_path`'s or nvngx_dlssnr.dll (any case),
-// except those `is_own` calls Uplift's own runtime (the loaded Snippet's, or one a device loss abandoned). What is left
-// belongs to another NR host, or is the copy of the file Uplift would load. Unlike GetModuleHandleW by name, which
+// except those `is_own` calls Nexus's own runtime (the loaded Snippet's, or one a device loss abandoned). What is left
+// belongs to another NR host, or is the copy of the file Nexus would load. Unlike GetModuleHandleW by name, which
 // returns one module, this lists every module that has the name. `is_own` is a seam for unit tests.
 [[nodiscard]] std::vector<std::filesystem::path> MappedRuntimeCopies(const std::filesystem::path& snippet_path,
-                                                                    bool (*is_own)(HMODULE) = &IsUpliftRuntimeModule);
+                                                                    bool (*is_own)(HMODULE) = &IsNexusRuntimeModule);
 
 // How many times Snippet::Load has run in this process, whatever it returned. A cached MappedRuntimeDecision is stale once this moves.
 [[nodiscard]] uint64_t SnippetLoadCount();
 
 enum class MappedRuntimeRule : uint8_t {
   NONE,       // no foreign copy is mapped
-  LOAD_OWN,   // a foreign copy is mapped from other files: Uplift's own copy loads as a separate module
+  LOAD_OWN,   // a foreign copy is mapped from other files: Nexus's own copy loads as a separate module
   SAME_FILE,  // a foreign copy is the snippet's own file (or cannot be told apart from it): LoadLibraryW would return that initialised module
 };
 
@@ -50,12 +50,12 @@ struct MappedRuntimeDecision {
 
 struct SnippetConfig {
   std::filesystem::path snippet_path;           // the user's nvngx_dlssnr.dll
-  std::filesystem::path application_data_path;  // NGX core app data, used only if Uplift initialises the core
+  std::filesystem::path application_data_path;  // NGX core app data, used only if Nexus initialises the core
   std::filesystem::path core_path_override;     // optional explicit _nvngx.dll
   bool allow_core_force_load = true;            // games without DLSS have no NGX core loaded
   bool enable_snippet_log = true;               // route a verified snippet layout's log callback into nr::Log
   // Also initialise an adopted core (one the game loaded) for this device, once, when the
-  // device carries no UPLIFT_CORE_INIT_GUID mark. The D3D11 bridge's private device is one a D3D11 game's core never saw.
+  // device carries no NEXUS_CORE_INIT_GUID mark. The D3D11 bridge's private device is one a D3D11 game's core never saw.
   // BindVulkan reads it too, once per VkDevice: a smoke's "game" device was never initialised by a core that a sibling
   // test loaded; a real game's core is adopted as it is (the game initialised it for its own device).
   bool initialize_core_for_device = false;
@@ -102,13 +102,13 @@ class Snippet {
   // device), or force-loads the core and runs its VULKAN_Init_Ext2 once per VkDevice, then runs the snippet's own
   // NVSDK_NGX_VULKAN_Init_Ext2 with the loader's exports (the research probe's exact call). A snippet is bound to one API and one device.
   [[nodiscard]] NVSDK_NGX_Result BindVulkan(const VulkanBinding& binding);
-  // The vkDestroyDevice detour, before the device goes: shut down the core's initialisation on a device Uplift initialised it on (the core's
+  // The vkDestroyDevice detour, before the device goes: shut down the core's initialisation on a device Nexus initialised it on (the core's
   // two-argument Shutdown1), and forget the device (a new VkDevice at the same address is a new device). Nothing for any other device.
   static void ForgetVulkanDevice(VkDevice device);
-  // NR's context on `device` is torn down, NR unloaded, the device still held: shut down the core's initialisation on it if Uplift initialised it
-  // (the core's two-argument Shutdown1), so nothing of the core's outlives the device. Nothing for a device Uplift did not initialise it on.
+  // NR's context on `device` is torn down, NR unloaded, the device still held: shut down the core's initialisation on it if Nexus initialised it
+  // (the core's two-argument Shutdown1), so nothing of the core's outlives the device. Nothing for a device Nexus did not initialise it on.
   static void ShutdownD3D12Core(ID3D12Device* device);
-  // Snippet Shutdown1, identity restore, FreeLibrary. A core that Uplift
+  // Snippet Shutdown1, identity restore, FreeLibrary. A core that Nexus
   // initialised stays loaded and initialised for the device's lifetime.
   void Unload();
   // Device-lost path: restores the IAT and log-callback slots to their
@@ -179,7 +179,7 @@ class Snippet {
   // NGX core (parameter provider).
   HMODULE core_module_ = nullptr;
   std::filesystem::path core_path_;
-  bool core_initialized_by_uplift_ = false;
+  bool core_initialized_by_nexus_ = false;
   void* allocate_parameters_ = nullptr;
   void* destroy_parameters_ = nullptr;
 
@@ -188,4 +188,4 @@ class Snippet {
   void* stats_callback_ = nullptr;
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

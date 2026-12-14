@@ -73,7 +73,7 @@
 #include "addon/reshade_vk_host.hpp"
 #include "addon/swapchain_selector.hpp"
 #include "addon/swapchain_usage.hpp"
-#include "addon/uplift_catch.hpp"
+#include "addon/nexus_catch.hpp"
 #include "addon/vk_dlss_context.hpp"
 #include "addon/vk_route.hpp"
 #include "xmx/hook.hpp"
@@ -107,24 +107,24 @@
 #include "vk/format.hpp"
 #include "vk/loader.hpp"
 
-// The name ReShade shows in its Add-ons list. The log lines keep their "[Uplift]" prefix (addon/log_bridge.cpp).
-extern "C" __declspec(dllexport) const char* NAME = uplift::addon::host::ADDON_NAME;
-extern "C" __declspec(dllexport) const char* DESCRIPTION = uplift::addon::host::ADDON_DESCRIPTION;
+// The name ReShade shows in its Add-ons list. The log lines keep their "[Nexus]" prefix (addon/log_bridge.cpp).
+extern "C" __declspec(dllexport) const char* NAME = nexus::addon::host::ADDON_NAME;
+extern "C" __declspec(dllexport) const char* DESCRIPTION = nexus::addon::host::ADDON_DESCRIPTION;
 
 namespace {
 
-namespace addon = uplift::addon;
-namespace bridge = uplift::bridge;
-namespace client = uplift::client;
-namespace color = uplift::color;
-namespace gl = uplift::gl;
-namespace ngx_hooks = uplift::ngx_hooks;
-namespace nr = uplift::nr;
-namespace state = uplift::state;
-namespace ui = uplift::ui;
-namespace vk = uplift::vk;
+namespace addon = nexus::addon;
+namespace bridge = nexus::bridge;
+namespace client = nexus::client;
+namespace color = nexus::color;
+namespace gl = nexus::gl;
+namespace ngx_hooks = nexus::ngx_hooks;
+namespace nr = nexus::nr;
+namespace state = nexus::state;
+namespace ui = nexus::ui;
+namespace vk = nexus::vk;
 namespace api = reshade::api;
-using uplift::text::BeforeFgNote;
+using nexus::text::BeforeFgNote;
 
 // create_device(vulkan) hands each instance's API version to the device hook: ReShade appends VK_KHR_push_descriptor itself to the
 // devices of an instance older than Vulkan's core push descriptors, and NGX's device additions must know whether it will.
@@ -136,7 +136,7 @@ constexpr std::chrono::milliseconds MAPPED_RUNTIME_RECHECK_MS{1000};
 constexpr uint64_t BEFORE_FG_TRACE_INITIAL_PRESENTS = 2u;
 constexpr uint64_t BEFORE_FG_TRACE_INTERVAL = 240u;
 
-constexpr std::string_view UPLIFT_VERSION = UPLIFT_VERSION_TEXT;  // project(VERSION) in CMakeLists.txt
+constexpr std::string_view NEXUS_VERSION = NEXUS_VERSION_TEXT;  // project(VERSION) in CMakeLists.txt
 // 1.1.6: ReShade's own definition for games whose depth is upside down (ReShade.fxh). DLSS works on the same camera images as that depth, so its motion
 // vectors are upside down against the back buffer too: the Present path flips them while it is set.
 constexpr char DEPTH_UPSIDE_DOWN_DEFINE[] = "RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN";
@@ -173,12 +173,12 @@ constexpr char VULKAN_NATIVE_STOPPED_WARN_LINE[] =
 constexpr char VULKAN_NATIVE_CREATE_FAILED_WARN_LINE[] =
     "Vulkan: NGX could not create NR's feature on the game's device ({}); NR at Present uses the Direct3D 12 route for the rest of this session";
 constexpr char VULKAN_D3D12_CREATE_FAILED_WARN_LINE[] =
-    "Vulkan: NGX could not create NR's feature on the private Direct3D 12 device ({}); NR at Present uses Uplift's helper process for the rest of this "
+    "Vulkan: NGX could not create NR's feature on the private Direct3D 12 device ({}); NR at Present uses Nexus's helper process for the rest of this "
     "session";
 // The native route's reason while VulkanNativeNr is 0.
 constexpr std::string_view VULKAN_NATIVE_OFF_REASON =
-    "native Vulkan NR is off (VulkanNativeNr = 0: Uplift sets it after a start or a device loss with native NR went wrong; press Clear latch, or set "
-    "VulkanNativeNr=1 under [Uplift], and restart the game to try again)";
+    "native Vulkan NR is off (VulkanNativeNr = 0: Nexus sets it after a start or a device loss with native NR went wrong; press Clear latch, or set "
+    "VulkanNativeNr=1 under [Nexus], and restart the game to try again)";
 
 struct DeviceEntry {
   addon::SwapchainSelector selector;
@@ -213,20 +213,20 @@ struct DeviceEntry {
   api::effect_runtime* runtime = nullptr;
   api::resource back_buffer = {0u};
   api::effect_technique marker = {0u};
-  // Launchpad's technique and the Uplift technique are both enabled (Setup's Launchpad option); set at each present.
+  // Launchpad's technique and the Nexus technique are both enabled (Setup's Launchpad option); set at each present.
   bool launchpad_ready = false;
   bool lumenite_ready = false;      // the same for Lumenite's Kernel (Setup's Lumenite option)
-  bool uplift_mv_lumenite = false;  // Uplift.fx writes Lumenite's vectors into UPLIFT_MV (the links' state; the readouts name it)
-  addon::UpliftMvSource uplift_mv_source = addon::UpliftMvSource::NONE;  // 1.2.1: the source Uplift.fx is compiled with (MotionLinkStep::compiled)
+  bool nexus_mv_lumenite = false;  // Nexus.fx writes Lumenite's vectors into NEXUS_MV (the links' state; the readouts name it)
+  addon::NexusMvSource nexus_mv_source = addon::NexusMvSource::NONE;  // 1.2.1: the source Nexus.fx is compiled with (MotionLinkStep::compiled)
   // The device's API: d3d11, d3d10, vulkan and opengl are set together at every present, from the device's first one on.
   bool d3d11 = false;     // A D3D11 device; its NR runs through d3d11_bridge
-  // The automatic UPLIFT_USE_LAUNCHPAD link and UPLIFT_USE_LUMENITE's, with Setup's "ready" for each, for `link_runtime`.
+  // The automatic NEXUS_USE_LAUNCHPAD link and NEXUS_USE_LUMENITE's, with Setup's "ready" for each, for `link_runtime`.
   // Reset when that runtime is destroyed (a reinit too) or changes, or (the links) when its preset changes.
   addon::MotionLinks motion_links;
   api::effect_runtime* link_runtime = nullptr;
   std::string link_preset_path;
   bool d3d10 = false;  // A D3D10 device; its NR runs through d3d10_bridge
-  // A Direct3D 9 device's clients and helper-side state. Its NR runs in gitc-uplift-helper64.exe through the front
+  // A Direct3D 9 device's clients and helper-side state. Its NR runs in XY-Nexus-helper64.exe through the front
   // both add-ons share; no context and no bridge exist for it. A Vulkan device's on the helper route (its bridge and bridged context are torn down
   // first; its native context may still run a DLSS placement).
   addon::HelperDevice helper;
@@ -287,7 +287,7 @@ struct DeviceEntry {
   uint32_t diagnostic_frames = 0u;    // DiagnosticRemoveDevice: presents with NR applied on the current private device
   std::vector<std::unique_ptr<bridge::VkBridge>> retiring_vk;
   // A Direct3D 11 device's DLSS stages. `d3d11_watch_counted`: NgxBridge::NoteD3D11Watch's flag (the hooks watch its evaluates while
-  // its bridge's context exists and NR is on or not yet released). `foreign_dlss`: its game's DLSS ran on a Direct3D 12 device Uplift cannot reach (logged
+  // its bridge's context exists and NR is on or not yet released). `foreign_dlss`: its game's DLSS ran on a Direct3D 12 device Nexus cannot reach (logged
   // once). `present_motion_logged`: "copied for Present" was logged since the ring was last released.
   bool d3d11_watch_counted = false;
   bool foreign_dlss = false;
@@ -406,7 +406,7 @@ class AddonRouting final : public addon::NgxRouting {
 };
 
 struct AddonState {
-  uplift::smooth_motion::Runtime smooth_motion;
+  nexus::smooth_motion::Runtime smooth_motion;
   std::string smooth_motion_logged_status;
   addon::SmoothMotionProfile smooth_motion_profile;
   std::shared_mutex mutex;
@@ -475,9 +475,9 @@ struct AddonState {
   // Made in AddonInit. Hosts every Direct3D 9 device (and the helper they share); Direct3D 10, 11 and 12 never touch it. Also every Vulkan
   // device whose NR at Present takes the helper route.
   std::optional<addon::HelperFront> front;
-  // ReShade raises the Vulkan create events Uplift's native NR relies on (6.8 or newer); decided at AddonInit.
+  // ReShade raises the Vulkan create events Nexus's native NR relies on (6.8 or newer); decided at AddonInit.
   bool reshade_vulkan_events = false;
-  // The tokens of a stale VkListState that init_command_list replaced. init_command_list may run inside Uplift's
+  // The tokens of a stale VkListState that init_command_list replaced. init_command_list may run inside Nexus's
   // own work (a command buffer the NR runtime allocates under the add-on's lock), so it never takes that lock: the tokens wait here, under a leaf
   // lock of their own, and the device's next present recycles them.
   std::mutex vk_orphans_mutex;
@@ -520,7 +520,7 @@ void ApplyProcessSettings(AddonState& state) {
   const auto& settings = state.settings;
   addon::InstallLogBridge(settings.log_level);
   const bool wants_xmx = settings.xmx_generator && !addon::PanelFgOff(settings);
-  uplift::xmx::SetEnabled(wants_xmx);
+  nexus::xmx::SetEnabled(wants_xmx);
   // The NGX runtime reads it when the snippet next loads.
   SetEnvironmentVariableW(L"__NGX_SHOW_INDICATOR", (settings.show_nv_indicator ? L"1024" : nullptr));
 }
@@ -545,7 +545,7 @@ void PushFgRuntimeChoices(const ui::Settings& settings) {
   const uint32_t multiplier = FgMultiplierChoice(settings.fg_multiplier);
   addon::slfg::SetPanelFgOff(multiplier == 1u);
   addon::slfg::SetXmxMode(settings.xmx_generator && multiplier != 1u);
-  // Upstream 1.8.6 (e4d4aad): XmxJitter=0 under [Uplift] restores the pre-1.8.6 behaviour (the
+  // Upstream 1.8.6 (e4d4aad): XmxJitter=0 under [Nexus] restores the pre-1.8.6 behaviour (the
   // multi-frame model is asked with the jittered-motion flag it refuses and Intel's 2x model runs
   // instead). Read once per process: the choice applies at game start, like upstream's
   // DynamicMaxMultiplier, and the panel has no switch for it on either side.
@@ -555,7 +555,7 @@ void PushFgRuntimeChoices(const ui::Settings& settings) {
     if (!reshade::get_config_value(nullptr, ui::CONFIG_SECTION, "XmxJitter", value, &size)) return true;
     return std::strcmp(value, "0") != 0;
   }();
-  uplift::xmx::SetJitterStrip(xmx_jitter_strip);
+  nexus::xmx::SetJitterStrip(xmx_jitter_strip);
   addon::slfg::SetForceMultiplier(multiplier == 1u ? 0u : multiplier);
   addon::slfg::SetDynamicMfg(settings.dynamic_mfg && !settings.xmx_generator, settings.dynamic_mfg_target_fps);
   addon::reflex::SetDesired(static_cast<addon::reflex::ReflexModeOverride>(static_cast<uint32_t>(settings.reflex_mode)),
@@ -583,7 +583,7 @@ void LogSmoothMotionError(const AddonState& state) {
 }
 
 void RequestSmoothMotion(AddonState& state) {
-  const auto mode = static_cast<uplift::smooth_motion::Mode>(state.settings.smooth_motion_mode);
+  const auto mode = static_cast<nexus::smooth_motion::Mode>(state.settings.smooth_motion_mode);
   state.smooth_motion_profile.Request(state.game_exe_path, mode, state.config);
   LogSmoothMotionError(state);
 }
@@ -626,7 +626,7 @@ void SaveAndApply(AddonState* state) {
     // add-on scheduled for DllMain loading forever.
     if (found != enabled) reshade::set_config_value(nullptr, "ADDON", "LoadFromDllMain", entries.data(), entries.size());
   }
-  uplift::fg_host::Configure(state->settings.add_frame_generation, state->addon_directory);
+  nexus::fg_host::Configure(state->settings.add_frame_generation, state->addon_directory);
   if (state->settings.add_frame_generation) StartPresentationObservation();
   state->poller.Seen(state->settings.enabled);
   ApplyProcessSettings(*state);
@@ -675,7 +675,7 @@ void PollHooks() {
   addon::streamline::Poll();
 }
 
-// This thread's earlier ExecuteCommandLists calls have returned by its next Uplift event,
+// This thread's earlier ExecuteCommandLists calls have returned by its next Nexus event,
 // so one Signal per queue now follows them. `later_call`: the event is an execute_command_list for a list that proves a later call.
 void StampThisThread(bool later_call = false) {
   api::device* const device = std::exchange(t_unstamped_device, nullptr);
@@ -695,7 +695,7 @@ void DropTokens(api::device* device, std::span<const uint64_t> tokens) {
 
 // The first time `context` reports a
 // fresh trip -- from a present, an evaluate, or a teardown, wherever the removal is first seen --
-// persists it synchronously (a marker file of Uplift's own, flushed to disk before this returns:
+// persists it synchronously (a marker file of Nexus's own, flushed to disk before this returns:
 // ReShade's ini cache alone would not survive a crash right after the removal) and locks the DLSS
 // placements off for the rest of this process, on every device, including one the game creates
 // afterward. Call sites already hold the add-on's lock. The cheap accessor keeps the common (untripped)
@@ -778,7 +778,7 @@ void AddonRouting::OnNativeNrEvaluate(const void* device, ID3D12GraphicsCommandL
     addon::ReshadeDlssFrameHost host(list_state);
     context->OnNativeNrEvaluate(frame, host, std::chrono::steady_clock::now(), ui::NativeNrMode::AFTER);
   }
-  // Keep observing while Uplift is off so re-enabling starts at the right stage.
+  // Keep observing while Nexus is off so re-enabling starts at the right stage.
   context->MarkNativeNrPassthrough(frame);
   NoteLatchIfTripped(g_state, context);
 }
@@ -802,7 +802,7 @@ bool AddonRouting::IsOwnCode(const void* address) {
              == FALSE) {
     return false;
   }
-  return module == g_state->self_module || nr::IsUpliftRuntimeModule(module);
+  return module == g_state->self_module || nr::IsNexusRuntimeModule(module);
 }
 
 void AddonRouting::OnMainEvaluate(const void* device, ID3D12GraphicsCommandList* list, const ngx_hooks::DlssFrame& frame) {
@@ -847,7 +847,7 @@ void AddonRouting::ColorSwapRejected(const void* device, ID3D12GraphicsCommandLi
 }
 
 // A tracked command buffer names its device without the add-on's lock; only CreateFeature1's VkDevice for an untracked
-// buffer looks the device up under it (a game's create, never Uplift's own: NgxBridge returns before this for those).
+// buffer looks the device up under it (a game's create, never Nexus's own: NgxBridge returns before this for those).
 const void* AddonRouting::DeviceOfVk(ID3D12GraphicsCommandList* list, VkDevice vk_device) {
   if (const addon::VkListState* const list_state = addon::FindVkListState(nr::VkListOf(list))) return list_state->device;
   if (vk_device == VK_NULL_HANDLE) return nullptr;
@@ -884,7 +884,7 @@ void AddonRouting::OnMainEvaluateVk(const void* device, ID3D12GraphicsCommandLis
   NoteLatchIfTripped(g_state, context);  // a loss first seen by an evaluate still decides the latch here
   static std::atomic<bool> binds_logged = false;
   if (const uint32_t binds = std::exchange(t_dlss_compute_binds, 0u); g_dlss_binds_watched.load(std::memory_order_relaxed) && !binds_logged.exchange(true)) {
-    nr::Logf(nr::LogLevel::INFO, "Vulkan: the game's DLSS evaluate bound {} compute pipeline(s) of its own (the game binds its state again after DLSS; Uplift replays none on Vulkan)", binds);
+    nr::Logf(nr::LogLevel::INFO, "Vulkan: the game's DLSS evaluate bound {} compute pipeline(s) of its own (the game binds its state again after DLSS; Nexus replays none on Vulkan)", binds);
   }
 }
 
@@ -925,10 +925,10 @@ void AddonRouting::EndVulkanEvaluate(ID3D12GraphicsCommandList* list) {
 
 // The game's NVSDK_NGX_VULKAN_Shutdown1 for `vk_device` (Streamline's slShutdown, before the game destroys the device), on the game's
 // thread before the core's own runs. Native NR on that device makes its last NGX calls here (after a wait of at most 2 s for its recordings, events only),
-// so none comes after the core's; the lock is released when this returns, before the original runs. The vkDestroyDevice detour then frees only Uplift's
+// so none comes after the core's; the lock is released when this returns, before the original runs. The vkDestroyDevice detour then frees only Nexus's
 // own Vulkan objects.
 void AddonRouting::BeforeCoreShutdownVk(VkDevice vk_device) {
-  // Never when Uplift's own locked code reached the core's Shutdown1 on this thread (it would wait for itself), nor once the
+  // Never when Nexus's own locked code reached the core's Shutdown1 on this thread (it would wait for itself), nor once the
   // process is ending (a thread ExitProcess ended may have held the lock). The NR work such a path does is its own (a teardown, a Session's unload).
   if (t_holds_lock_for_nr || g_process_exiting.load(std::memory_order_acquire)) return;
   const std::unique_lock lock(g_state->mutex);
@@ -944,12 +944,12 @@ void AddonRouting::BeforeCoreShutdownVk(VkDevice vk_device) {
 // The game's NVSDK_NGX_D3D12_Shutdown1 for `device` (a DLSS settings change that re-initialises NGX, or Streamline's slShutdown
 // at exit), on the game's thread before the core's own runs. Native NR on the game's device makes its last NGX calls here (after a wait of at most 2 s for
 // its submitted work, fences only) and is held off until the game's DLSS is created there again; the lock is released when this returns, before the
-// original runs. A device without Uplift's mark (a bridge's private one, any other) returns before the lock. The same guards as the Vulkan twin's.
+// original runs. A device without Nexus's mark (a bridge's private one, any other) returns before the lock. The same guards as the Vulkan twin's.
 void AddonRouting::BeforeCoreShutdownD3D12(ID3D12Device* device) {
   if (t_holds_lock_for_nr || g_process_exiting.load(std::memory_order_acquire)) return;
   api::device* owner = nullptr;
   UINT size = sizeof(owner);
-  if (FAILED(device->GetPrivateData(addon::UPLIFT_RESHADE_DEVICE_GUID, &size, &owner)) || size != sizeof(owner) || owner == nullptr) return;
+  if (FAILED(device->GetPrivateData(addon::NEXUS_RESHADE_DEVICE_GUID, &size, &owner)) || size != sizeof(owner) || owner == nullptr) return;
   const std::unique_lock lock(g_state->mutex);
   const HoldsLockForNr holds;  // the Session's unload reaches the snippet's Shutdown1 on this thread
   const auto found = g_state->devices.find(owner);
@@ -1004,7 +1004,7 @@ std::string_view D3D11DlssReason(const AddonState& state, const DeviceEntry& ent
   return {};
 }
 
-// DiagnosticRemoveDevice at a Direct3D 11 DLSS stage removes Uplift's private device inside the game's frame, right after a hand-off
+// DiagnosticRemoveDevice at a Direct3D 11 DLSS stage removes Nexus's private device inside the game's frame, right after a hand-off
 // queued the game's wait on it, so the e2e case proves the game's queue is released. The present-time removal skips such a device.
 // The removal happens with both queues at rest, only waiting, as the never-hang proof means it. On
 // the removal frame the private queue is first held by a gate fence nobody signals, queued ahead of the hand-off's own work, so NR's kernels do not run, and
@@ -1039,14 +1039,14 @@ void DiagnosticRemoveMidFrame(const AddonState& state, DeviceEntry& entry, const
       !entry.strikes.Stopped() && private_device != nullptr && SUCCEEDED(private_device->QueryInterface(IID_PPV_ARGS(&removable)))) {
     const bool game_waiting = entry.d3d11_bridge->DiagnosticWaitForGameSignal(static_cast<DWORD>(DIAGNOSTIC_GAME_WAIT.count()));
     nr::Logf(nr::LogLevel::WARN,
-             "Diagnostic (DiagnosticRemoveDevice = {}): removing Uplift's own private Direct3D 12 device inside the game's frame (its queue held ahead of "
+             "Diagnostic (DiagnosticRemoveDevice = {}): removing Nexus's own private Direct3D 12 device inside the game's frame (its queue held ahead of "
              "NR's work; the game's queue {})",
-             state.settings.diagnostic_remove_device, (game_waiting ? "at its wait" : std::format(uplift::text::GAME_QUEUE_NOT_WAITING_LINE, DIAGNOSTIC_GAME_WAIT.count())));
+             state.settings.diagnostic_remove_device, (game_waiting ? "at its wait" : std::format(nexus::text::GAME_QUEUE_NOT_WAITING_LINE, DIAGNOSTIC_GAME_WAIT.count())));
     removable->RemoveDevice();
     return;
   }
   gate->Signal(1u);
-  nr::Log(nr::LogLevel::WARN, "Diagnostic (DiagnosticRemoveDevice): Uplift's private device could not be removed on this frame; its queue is released");
+  nr::Log(nr::LogLevel::WARN, "Diagnostic (DiagnosticRemoveDevice): Nexus's private device could not be removed on this frame; its queue is released");
 }
 
 const void* AddonRouting::DeviceOfD3D11(ID3D12GraphicsCommandList* list) {
@@ -1144,7 +1144,7 @@ void AddonRouting::LogFirstEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommand
       const void* const owner = addon::D3D11ContextOwner(nr::D3D11ContextOf(list), &deferred);
       device = (deferred ? "a deferred context (passed through)"
                 : owner != nullptr ? "the game's device"
-                                   : "an immediate context (Uplift has not marked its device yet: NR has not been on)");
+                                   : "an immediate context (Nexus has not marked its device yet: NR has not been on)");
     } else if (api == ngx_hooks::NgxApi::D3D12) {
       device = (addon::FindListState(list) != nullptr ? "a device ReShade tracks" : "a device ReShade does not track (a mod's own?)");
     }
@@ -1240,7 +1240,7 @@ uint32_t RunOrWarnOnce(AddonState* state, DeviceEntry& entry, ReshadeFrameHost* 
 // HUD-less (design §5): what a Direct3D 12 Present of `entry` needs to use the game's HUD-less image. Nullopt unless UICorrection is On
 // (Off makes nothing), or when the composer cannot be made.
 std::optional<addon::HudPresentD3D12> HudPresentFor(AddonState& state, DeviceEntry& entry, ID3D12Device* native_device, bool use_wanted, bool inputs_only = false) {
-  // A native NR route owns this interval; ordinary Present cannot use a HUD-less Uplift target.
+  // A native NR route owns this interval; ordinary Present cannot use a HUD-less Nexus target.
   use_wanted = use_wanted && !(entry.context && entry.context->NativeNrReservesFrame());
   if (!use_wanted || native_device == nullptr) {
     entry.hud_settle.Admit(addon::HudReason::CORRECTION_OFF);
@@ -1280,9 +1280,9 @@ void NoteHudPresent(DeviceEntry& entry, bool wanted, addon::HudReason reason, bo
   if (!wanted || (!used && reason == addon::HudReason::NOT_READ)) {
     entry.hud_note.clear();  // not Before FG: the placement's own note stands
   } else if (used) {
-    entry.hud_note = uplift::text::HUDLESS_UI_CORRECTION_USED;
+    entry.hud_note = nexus::text::HUDLESS_UI_CORRECTION_USED;
   } else {
-    entry.hud_note = std::vformat(uplift::text::HUDLESS_UI_CORRECTION_UNUSABLE, std::make_format_args(why));
+    entry.hud_note = std::vformat(nexus::text::HUDLESS_UI_CORRECTION_UNUSABLE, std::make_format_args(why));
   }
 }
 
@@ -1296,7 +1296,7 @@ void RunOrdinaryD3D12(AddonState& state, DeviceEntry& entry, D3D12_RESOURCE_STAT
 // One Vulkan image as the bridge describes it, from ReShade's description (shared with the helper front).
 using addon::VulkanImageInfo;
 
-// The bridge's shared UPLIFT_MASK goes (the effect stopped, or NR is off). Called with the add-on's lock held.
+// The bridge's shared NEXUS_MASK goes (the effect stopped, or NR is off). Called with the add-on's lock held.
 void ReleaseBridgeMask(DeviceEntry& entry, api::device* device) {
   if (entry.d3d11_bridge) {
     entry.d3d11_bridge->ReleaseMask();
@@ -1347,10 +1347,10 @@ void NoteNativePresentFrame(api::device* device) {
   }
 }
 
-// NR at `point` natively on a Vulkan device's own VkDevice (the native route), in a command buffer of Uplift's own submitted to the effect
-// runtime's queue (ReShade's immediate command list is never recorded into, only flushed before Uplift submits). `usage`: the
+// NR at `point` natively on a Vulkan device's own VkDevice (the native route), in a command buffer of Nexus's own submitted to the effect
+// runtime's queue (ReShade's immediate command list is never recorded into, only flushed before Nexus submits). `usage`: the
 // back buffer's state in the calling event (PRESENT at the present event, RENDER_TARGET in the effects), as RunBridged's. `launchpad`: this frame's
-// UPLIFT_MV (the Uplift technique's event); none elsewhere. With the add-on's lock held; a second present queue is ordered against the effect
+// NEXUS_MV (the Nexus technique's event); none elsewhere. With the add-on's lock held; a second present queue is ordered against the effect
 // queue by a timeline semaphore, and only a device without timeline semaphores waits for it on the CPU (capped).
 void RunNative(DeviceEntry& entry, api::device* device, addon::TriggerPoint point, vk::Usage usage, api::resource_view launchpad = {0u}) {
   if (point == addon::TriggerPoint::NONE || !entry.vk_dlss || !entry.vk_dlss->FrameReady() || entry.queue == nullptr) return;
@@ -1360,14 +1360,14 @@ void RunNative(DeviceEntry& entry, api::device* device, addon::TriggerPoint poin
       .queue = addon::VulkanHandleOf<VkQueue>(queue->get_native()),
       .flush_effects = [queue] { queue->flush_immediate_command_list(); },
   };
-  // As in RunBridged, Uplift's submission is ordered after the game's frame only on the effect queue, so a second present queue is ordered
+  // As in RunBridged, Nexus's submission is ordered after the game's frame only on the effect queue, so a second present queue is ordered
   // against it by a timeline semaphore (a device without timeline semaphores falls back to a CPU wait capped at 2 s; a timeout skips this frame's NR).
   std::optional<addon::ReshadeVkHost> present_host;
   addon::ReshadeVkHost effect_host(device, queue, native.QueueSubmit());
   if (entry.present_queue != nullptr && entry.present_queue != queue) {
     if (!entry.vk_second_queue_logged) {
       entry.vk_second_queue_logged = true;
-      nr::Log(nr::LogLevel::INFO, "Vulkan: the game presents from another queue than ReShade's effects; Uplift waits for it on the CPU before NR");
+      nr::Log(nr::LogLevel::INFO, "Vulkan: the game presents from another queue than ReShade's effects; Nexus waits for it on the CPU before NR");
     }
     present_host.emplace(device, entry.present_queue, native.QueueSubmit());
     queues.flush_present_queue = [&present_host](VkFence fence) { return present_host->FlushWithFence(fence); };
@@ -1440,7 +1440,7 @@ void FreeRetiredVulkanBridges(DeviceEntry& entry, api::device* device, std::vect
 
 // NR at `point` for a bridged device. Copies and hand-offs wrap DeviceContext::Run on the private device, with the add-on's lock held. Nothing here waits
 // on the CPU for the GPU, except a Vulkan device's capped waits (VkBridge::WAIT_CAP_MS: the present queue, and the CPU-ordered path's). `launchpad_motion`: this
-// frame's UPLIFT_MV handle, from the Uplift technique's event; 0 elsewhere. `entry_state`: the Vulkan back buffer's
+// frame's NEXUS_MV handle, from the Nexus technique's event; 0 elsewhere. `entry_state`: the Vulkan back buffer's
 // state in the calling event (PRESENT at the present point, RENDER_TARGET in the effects); unused elsewhere. `frame`: an OpenGL device's frame, FB0 at the
 // present point and ReShade's intermediate (the event's rtv resource) at the technique and after the effects; unused elsewhere.
 void RunBridged(DeviceEntry& entry, api::device* device, addon::TriggerPoint point, uint64_t launchpad_motion, vk::Usage entry_state,
@@ -1462,7 +1462,7 @@ void RunBridged(DeviceEntry& entry, api::device* device, addon::TriggerPoint poi
   if (entry.vk_bridge) {
     const PFN_vkQueueSubmit submit = entry.vk_bridge->VulkanDevice().vkQueueSubmit;
     addon::ReshadeVkHost host(device, entry.queue, submit);
-    // The game presents from a queue other than the effect runtime's. Uplift's submissions are ordered after the game's frame
+    // The game presents from a queue other than the effect runtime's. Nexus's submissions are ordered after the game's frame
     // only by submission order on the runtime's queue, so the bridge flushes the present queue and waits for it on the CPU (2 s; a timeout skips this
     // frame's NR) inside Run, once per frame, after its own skip checks and before the copy in.
     std::optional<addon::ReshadeVkHost> present_host;
@@ -1470,17 +1470,17 @@ void RunBridged(DeviceEntry& entry, api::device* device, addon::TriggerPoint poi
       if (!entry.vk_second_queue_logged) {
         entry.vk_second_queue_logged = true;
         nr::Log(nr::LogLevel::INFO,
-                "Vulkan: the game presents from another queue than ReShade's effects; Uplift waits for it on the CPU before NR");
+                "Vulkan: the game presents from another queue than ReShade's effects; Nexus waits for it on the CPU before NR");
       }
       entry.vk_bridge->NoteSecondQueue();
       present_host.emplace(device, entry.present_queue, submit);
     }
     // DLSS's motion vectors copied in the game's frame for this present, when the native context made one (Auto's order: DLSS first);
-    // otherwise the Uplift technique's UPLIFT_MV, as before.
+    // otherwise the Nexus technique's NEXUS_MV, as before.
     uint64_t dlss_motion_age = 0u;
     const vk::NrImage dlss_motion = (entry.vk_dlss ? entry.vk_dlss->PresentMotion(dlss_motion_age,
         outer_host ? outer_host->Queue() : (entry.queue ? addon::VulkanHandleOf<VkQueue>(entry.queue->get_native()) : VK_NULL_HANDLE),
-        entry.context->PresentFoveated() ? 0u : uplift::sources::PRESENT_MOTION_MAX_AGE) : vk::NrImage{});
+        entry.context->PresentFoveated() ? 0u : nexus::sources::PRESENT_MOTION_MAX_AGE) : vk::NrImage{});
     const bool motion_is_dlss = (dlss_motion.image != VK_NULL_HANDLE);
     const vk::ImageInfo motion = (motion_is_dlss ? vk::ImageInfo{.image = dlss_motion.image,
                                                                  .size = {dlss_motion.ngx.Resource.ImageViewInfo.Width, dlss_motion.ngx.Resource.ImageViewInfo.Height},
@@ -1522,11 +1522,11 @@ void RunBridged(DeviceEntry& entry, api::device* device, addon::TriggerPoint poi
                             reinterpret_cast<ID3D11Resource*>(launchpad_motion), record,
                             /*dlss_motion=*/(entry.context->CurrentPlacement() == addon::Placement::PRESENT
                                              || entry.context->RunsAt(addon::Stage::PRESENT)),  // split chain: a later group at Present too
-                            entry.context->PresentFoveated() ? 0u : uplift::sources::PRESENT_MOTION_MAX_AGE);
+                            entry.context->PresentFoveated() ? 0u : nexus::sources::PRESENT_MOTION_MAX_AGE);
   }
 }
 
-// A retained UPLIFT_MASK variable does not prove that an enabled effect still writes it; MaskEffectRunning checks the writer.
+// A retained NEXUS_MASK variable does not prove that an enabled effect still writes it; MaskEffectRunning checks the writer.
 using addon::MaskEffectRunning;
 
 void OnInitCommandQueue(api::command_queue* queue) {
@@ -1536,7 +1536,7 @@ void OnInitCommandQueue(api::command_queue* queue) {
     if (graphics != api::device_api::vulkan && graphics != api::device_api::d3d12) return;
     const std::unique_lock lock(g_state->queue_mutex);
     g_state->queues[queue->get_native()] = {queue, queue->get_device()};
-  } UPLIFT_CATCH("before_fg_queue", )
+  } NEXUS_CATCH("before_fg_queue", )
 }
 
 void OnDestroyCommandQueue(api::command_queue* queue) {
@@ -1577,7 +1577,7 @@ void OnDestroyCommandQueue(api::command_queue* queue) {
       g_state->claim.Forget(device);
     }
   }
-  UPLIFT_CATCH("destroy_command_queue", )
+  NEXUS_CATCH("destroy_command_queue", )
 }
 
 IUnknown* ReflexDevice(api::device* device) {
@@ -1590,7 +1590,7 @@ IUnknown* ReflexDevice(api::device* device) {
 
 void OnDestroyDevice(api::device* device) {
   try {
-    if (device->get_api() == api::device_api::d3d12) uplift::fg_host::ForgetDevice(reinterpret_cast<ID3D12Device*>(device->get_native()));
+    if (device->get_api() == api::device_api::d3d12) nexus::fg_host::ForgetDevice(reinterpret_cast<ID3D12Device*>(device->get_native()));
     if (device->get_api() == api::device_api::d3d12) g_state->hud_tags.Clear();  // HUD-less: no reference outlives the device
     // A D3D11 device's bridge goes after the lock. It releases the private device ReShade
     // returned, whose destroy_device comes back into this handler on this thread.
@@ -1649,8 +1649,8 @@ void OnDestroyDevice(api::device* device) {
         NoteLatchIfTripped(g_state, found->second.context.get());
       }
       if (device->get_api() == api::device_api::d3d12) {
-        // Uplift's mark goes with the ReShade device (ReShade removes its own the same way, after this event); a no-op on a device never marked.
-        reinterpret_cast<ID3D12Device*>(device->get_native())->SetPrivateData(addon::UPLIFT_RESHADE_DEVICE_GUID, 0u, nullptr);
+        // Nexus's mark goes with the ReShade device (ReShade removes its own the same way, after this event); a no-op on a device never marked.
+        reinterpret_cast<ID3D12Device*>(device->get_native())->SetPrivateData(addon::NEXUS_RESHADE_DEVICE_GUID, 0u, nullptr);
       }
       if (device->get_api() == api::device_api::d3d11) {
         addon::MarkD3D11Device(reinterpret_cast<ID3D11Device*>(device->get_native()), nullptr);  // the mark goes with the ReShade device
@@ -1666,7 +1666,7 @@ void OnDestroyDevice(api::device* device) {
         found->second.vk_bridge->FreeVulkan(host);
       }
       if (found != g_state->devices.end() && found->second.gl_bridge) {
-        // On OpenGL, ReShade makes the share group's last context current only for its own teardown, so Uplift makes no GL call here at all: its
+        // On OpenGL, ReShade makes the share group's last context current only for its own teardown, so Nexus makes no GL call here at all: its
         // names die with the share group. After Stop and Teardown, as the D3D bridges.
         found->second.gl_bridge->ForgetGl();
       }
@@ -1703,11 +1703,11 @@ void OnDestroyDevice(api::device* device) {
       g_state->bridge.DeviceDestroyed(device);  // A device recreated at this address does not start as "DLSS seen"
     }
   }
-  UPLIFT_CATCH("destroy_device", )
+  NEXUS_CATCH("destroy_device", )
 }
 
-// The add-on's lock is taken by a Vulkan command-list event only for a buffer that holds Uplift tokens, which only a game
-// buffer the NGX detour recorded in can (Uplift's own work and the NR runtime's never get one), so no event Uplift's own Vulkan calls raise under
+// The add-on's lock is taken by a Vulkan command-list event only for a buffer that holds Nexus tokens, which only a game
+// buffer the NGX detour recorded in can (Nexus's own work and the NR runtime's never get one), so no event Nexus's own Vulkan calls raise under
 // that lock ever waits for it. init_command_list never takes it.
 addon::VkDlssContext* VkContextOf(const void* device) {
   const auto found = g_state->devices.find(static_cast<api::device*>(const_cast<void*>(device)));
@@ -1731,7 +1731,7 @@ void OnInitCommandList(api::command_list* cmd_list) {
     PollHooks();
     addon::CreateListState(cmd_list);
   }
-  UPLIFT_CATCH("init_command_list", )
+  NEXUS_CATCH("init_command_list", )
 }
 void OnDestroyCommandList(api::command_list* cmd_list) {
   try {
@@ -1756,7 +1756,7 @@ void OnDestroyCommandList(api::command_list* cmd_list) {
       DropTokens(device, unsubmitted);
     }
   }
-  UPLIFT_CATCH("destroy_command_list", )
+  NEXUS_CATCH("destroy_command_list", )
 }
 
 void OnResetCommandList(api::command_list* cmd_list) {
@@ -1795,7 +1795,7 @@ void OnResetCommandList(api::command_list* cmd_list) {
     list_state->shadow.OnReset(addon::TrackingEpoch());  // 0 while tracking is off: unknown until the next Reset
     list_state->reset_epoch = g_state->submit_epochs.AtReset();
   }
-  UPLIFT_CATCH("reset_command_list", )
+  NEXUS_CATCH("reset_command_list", )
 }
 
 void OnExecuteCommandList(api::command_queue* queue, api::command_list* cmd_list) {
@@ -1845,7 +1845,7 @@ void OnExecuteCommandList(api::command_queue* queue, api::command_list* cmd_list
     list_state->tokens.clear();
     list_state->executed = true;
   }
-  UPLIFT_CATCH("execute_command_list", )
+  NEXUS_CATCH("execute_command_list", )
 }
 
 // HUD-less (design §2): the tag hooks' reports. HudTags takes only its own lock and never throws.
@@ -1870,11 +1870,11 @@ void BeforeFgCreated(IDXGISwapChain* chain, IUnknown* device, void* inner) noexc
       nr::Logf(nr::LogLevel::INFO, "Before FG trace: game-facing DX12 swapchain={} creation queue={} ReShade swapchain={}",
                static_cast<void*>(chain), static_cast<void*>(queue.Get()), inner);
     }
-  } UPLIFT_CATCH("before_fg_create", )
+  } NEXUS_CATCH("before_fg_create", )
 }
 
 void BeforeFgRetry(IDXGISwapChain* chain) noexcept {
-  try { if (auto route = addon::BeforeFgDx12::Find(chain)) route->Retry(); } UPLIFT_CATCH("before_fg_retry", )
+  try { if (auto route = addon::BeforeFgDx12::Find(chain)) route->Retry(); } NEXUS_CATCH("before_fg_retry", )
 }
 
 void BeforeFgDxgi(IDXGISwapChain* chain, UINT flags, const DXGI_PRESENT_PARAMETERS* parameters) noexcept {
@@ -1959,7 +1959,7 @@ void BeforeFgDxgi(IDXGISwapChain* chain, UINT flags, const DXGI_PRESENT_PARAMETE
     if (FAILED(chain->QueryInterface(IID_PPV_ARGS(&current)))) return;
     nr::Logf(nr::LogLevel::INFO, "Before FG trace: outer DXGI swapchain={} index={} flags={:#x} calls={} ReShade events={} NR Present passes={}",
              static_cast<void*>(chain), current->GetCurrentBackBufferIndex(), flags, *real, present_counts.reshade.load(), present_counts.nr_passes.load());
-  } UPLIFT_CATCH("before_fg_dxgi", )
+  } NEXUS_CATCH("before_fg_dxgi", )
 }
 
 VkImageUsageFlags BeforeFgVkUsage(VkDevice device, const VkSwapchainCreateInfoKHR& info) noexcept {
@@ -1979,7 +1979,7 @@ VkImageUsageFlags BeforeFgVkUsage(VkDevice device, const VkSwapchainCreateInfoKH
     constexpr VkImageUsageFlags needed = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (!capabilities || capabilities(record->physical, info.surface, &caps) != VK_SUCCESS || (caps.supportedUsageFlags & needed) != needed) return 0u;
     return needed;
-  } UPLIFT_CATCH("before_fg_vk_usage", 0u)
+  } NEXUS_CATCH("before_fg_vk_usage", 0u)
 }
 
 void BeforeFgVkCreated(VkDevice device, VkSwapchainKHR chain, const VkSwapchainCreateInfoKHR& info, void* inner) noexcept {
@@ -1992,16 +1992,16 @@ void BeforeFgVkCreated(VkDevice device, VkSwapchainKHR chain, const VkSwapchainC
       nr::Logf(nr::LogLevel::INFO, "Before FG trace: Vulkan application swapchain={} ReShade swapchain={} format={} usage={:#x} size={}x{}",
                reinterpret_cast<void*>(chain), inner, static_cast<int>(info.imageFormat), info.imageUsage, info.imageExtent.width, info.imageExtent.height);
     }
-  } UPLIFT_CATCH("before_fg_vk_create", )
+  } NEXUS_CATCH("before_fg_vk_create", )
 }
 void BeforeFgVkImages(VkDevice device, VkSwapchainKHR chain, uint32_t count, const VkImage* images) noexcept {
-  try { const std::unique_lock lock(g_state->mutex); g_state->before_fg_vk.Images(device, chain, count, images); } UPLIFT_CATCH("before_fg_vk_images", )
+  try { const std::unique_lock lock(g_state->mutex); g_state->before_fg_vk.Images(device, chain, count, images); } NEXUS_CATCH("before_fg_vk_images", )
 }
 void BeforeFgVkDestroyed(VkDevice device, VkSwapchainKHR chain) noexcept {
-  try { const std::unique_lock lock(g_state->mutex); g_state->before_fg_vk.Destroyed(device, chain); } UPLIFT_CATCH("before_fg_vk_destroy", )
+  try { const std::unique_lock lock(g_state->mutex); g_state->before_fg_vk.Destroyed(device, chain); } NEXUS_CATCH("before_fg_vk_destroy", )
 }
 void BeforeFgVkAcquired(VkDevice device, VkSwapchainKHR chain, uint32_t index) noexcept {
-  try { const std::unique_lock lock(g_state->mutex); g_state->before_fg_vk.Acquired(device, chain, index); } UPLIFT_CATCH("before_fg_vk_acquire", )
+  try { const std::unique_lock lock(g_state->mutex); g_state->before_fg_vk.Acquired(device, chain, index); } NEXUS_CATCH("before_fg_vk_acquire", )
 }
 
 addon::BeforeFgVk::Result RecordOuterVulkanBridge(DeviceEntry& entry, api::device* device, api::command_queue* game_queue, VkQueue queue,
@@ -2014,7 +2014,7 @@ addon::BeforeFgVk::Result RecordOuterVulkanBridge(DeviceEntry& entry, api::devic
   const auto bridge_host = g_state->before_fg_vk.BridgeHost(queue, frame);
   if (!bridge_host.host) return {.reason = bridge_host.reason};
   auto* host = bridge_host.host;
-  if (!host->BeginFrame({app.pWaitSemaphores, app.waitSemaphoreCount})) return {.reason = uplift::text::REAL_FRAME_VK_RECORDING_LINE};
+  if (!host->BeginFrame({app.pWaitSemaphores, app.waitSemaphoreCount})) return {.reason = nexus::text::REAL_FRAME_VK_RECORDING_LINE};
   const auto record = [&]() -> addon::BeforeFgVk::Result {
     struct FinishRelay {
       vk::PresentRelayHost& host;
@@ -2039,7 +2039,7 @@ addon::BeforeFgVk::Result RecordOuterVulkanBridge(DeviceEntry& entry, api::devic
       g_state->front->Present(entry.helper, helper_frame);
       return {.passes = static_cast<uint32_t>(entry.helper.present_passes - before), .image = reinterpret_cast<uint64_t>(frame.image.image)};
     }
-    if (!entry.vk_bridge || !entry.context || !entry.before_fg.outer_config) return {.reason = uplift::text::VK_BRIDGE_NOT_READY_LINE};
+    if (!entry.vk_bridge || !entry.context || !entry.before_fg.outer_config) return {.reason = nexus::text::VK_BRIDGE_NOT_READY_LINE};
     const addon::BeforeFgFrame& outer = *entry.before_fg.outer_config;
     if (entry.vk_dlss && entry.before_fg.native_config) {
       const addon::VkPresentFrame native_frame{.back_buffer = frame.record_image, .color_space = frame.space,
@@ -2058,7 +2058,7 @@ addon::BeforeFgVk::Result RecordOuterVulkanBridge(DeviceEntry& entry, api::devic
     return {.passes = passes, .image = reinterpret_cast<uint64_t>(frame.image.image)};
   };
   const auto result = record();
-  return host->Valid() ? result : addon::BeforeFgVk::Result{.reason = uplift::text::VK_COPYBACK_RECORDING_LINE};
+  return host->Valid() ? result : addon::BeforeFgVk::Result{.reason = nexus::text::VK_COPYBACK_RECORDING_LINE};
 }
 
 void ReleaseUnclaimedOuterTick(const addon::streamline::VkForward* forward) noexcept {
@@ -2067,7 +2067,7 @@ void ReleaseUnclaimedOuterTick(const addon::streamline::VkForward* forward) noex
     for (auto& [device, entry] : g_state->devices) {
       if (entry.before_fg.outer_tick == forward) entry.before_fg.outer_tick = nullptr;
     }
-  } UPLIFT_CATCH("before_fg_tick_release", )
+  } NEXUS_CATCH("before_fg_tick_release", )
 }
 
 void BeforeFgVk(VkQueue queue, const VkPresentInfoKHR* info, addon::streamline::VkForward* forwarded) noexcept {
@@ -2165,14 +2165,14 @@ void BeforeFgVk(VkQueue queue, const VkPresentInfoKHR* info, addon::streamline::
                reinterpret_cast<void*>(queue), reinterpret_cast<void*>(info->pSwapchains[index]), info->pImageIndices[index],
                info->waitSemaphoreCount, *real, present_counts.reshade.load(), present_counts.nr_passes.load());
     }
-  } UPLIFT_CATCH("before_fg_vk", )
+  } NEXUS_CATCH("before_fg_vk", )
 }
 
 void BeforeFgResized(IDXGISwapChain* chain, UINT count, IUnknown* const* queues, void* inner) noexcept {
   try {
     g_state->hud_tags.Clear();
     if (auto route = addon::BeforeFgDx12::Find(chain)) route->Resize(count, queues, inner);
-  } UPLIFT_CATCH("before_fg_resize", )
+  } NEXUS_CATCH("before_fg_resize", )
 }
 
 void StartPresentationObservation() {
@@ -2184,14 +2184,14 @@ void StartPresentationObservation() {
                                                                                  .sl_shutdown = BeforeFgSlShutdown, .diagnostic_dxgi = BeforeFgTrace()})) {
         nr::Log(nr::LogLevel::INFO, "Before FG: observing Streamline and ReShade presentation");
       } else {
-        nr::Log(nr::LogLevel::WARN, uplift::text::BeforeFgNoteLine(BeforeFgNote::HOOKS_UNAVAILABLE));
+        nr::Log(nr::LogLevel::WARN, nexus::text::BeforeFgNoteLine(BeforeFgNote::HOOKS_UNAVAILABLE));
       }
     });
 }
 
 void BeforeFgInitDevice(api::device* device) {
   try {
-    if (t_holds_lock_for_nr) return;  // Uplift's private D3D12 device.
+    if (t_holds_lock_for_nr) return;  // Nexus's private D3D12 device.
     const auto graphics = device->get_api();
     if (graphics != api::device_api::d3d11 && graphics != api::device_api::d3d12 && graphics != api::device_api::vulkan) return;
     {
@@ -2200,12 +2200,12 @@ void BeforeFgInitDevice(api::device* device) {
     }
     if (graphics == api::device_api::d3d11) return;
     if (graphics == api::device_api::d3d12) {
-      uplift::fg_host::PrepareHost();
+      nexus::fg_host::PrepareHost();
       addon::streamline::Poll();
       addon::ObserveNativeColorAllocations(reinterpret_cast<ID3D12Device*>(device->get_native()));
     }
     if (!addon::streamline::PresentationStarted()) StartPresentationObservation();
-  } UPLIFT_CATCH("before_fg_init_device", )
+  } NEXUS_CATCH("before_fg_init_device", )
 }
 
 void BeforeFgDestroyChain(api::swapchain* chain, bool resize) noexcept {
@@ -2220,15 +2220,15 @@ void BeforeFgDestroyChain(api::swapchain* chain, bool resize) noexcept {
     if (found == g_state->devices.end() || found->second.selector.Primary() != chain) return;
     found->second.before_fg.Reset();
     lock.unlock();
-    if (!resize && graphics == api::device_api::d3d12) uplift::fg_host::ForgetSwapchain();
-  } UPLIFT_CATCH("before_fg_destroy", )
+    if (!resize && graphics == api::device_api::d3d12) nexus::fg_host::ForgetSwapchain();
+  } NEXUS_CATCH("before_fg_destroy", )
 }
 
 void BeforeFgInitChain(api::swapchain* chain, bool /*resize*/) { addon::streamline::NoteReshadeSwapchain(chain); }
 
 bool BeforeFgMaskConflicts(DeviceEntry& entry) {
   if (entry.runtime && entry.runtime->get_effects_state()) {
-    const auto variable = entry.runtime->find_texture_variable(nullptr, uplift::text::UPLIFT_MASK_TEXTURE);
+    const auto variable = entry.runtime->find_texture_variable(nullptr, nexus::text::NEXUS_MASK_TEXTURE);
     return variable.handle && MaskEffectRunning(entry.runtime, variable);
   }
   return false;
@@ -2268,7 +2268,7 @@ std::optional<std::filesystem::path> LocateSnippetPath(AddonState& state) {
   if (!configured_path && !configured.empty() && !state.warned_invalid_snippet_path) {
     state.warned_invalid_snippet_path = true;
     nr::Log(nr::LogLevel::WARN,
-            "SnippetPath is not valid UTF-8; searching next to gitc-uplift.addon64 and the game instead");
+            "SnippetPath is not valid UTF-8; searching next to XY-Nexus.addon64 and the game instead");
   }
   return addon::LocateSnippet({
       .configured = configured_path.value_or(std::filesystem::path()),
@@ -2280,7 +2280,7 @@ std::optional<std::filesystem::path> LocateSnippetPath(AddonState& state) {
 void NoteStaticBlock(AddonState& state, DeviceEntry& entry, const std::optional<std::filesystem::path>& snippet) {
   const std::string& configured = state.settings.snippet_path;
   if (const std::optional<std::wstring> host = addon::FindConflictingHost(addon::LoadedModuleFileNames())) {
-    entry.static_block = std::format("{} is loaded and runs NR too; remove it from the add-on folder to use Uplift",
+    entry.static_block = std::format("{} is loaded and runs NR too; remove it from the add-on folder to use Nexus",
                                      addon::Utf8FromPath(*host));
     entry.block_stage = ui::CardStage::CONFLICTS;
     // NR can never load while the other host stays loaded, so the deferred SHA-256 below must not
@@ -2288,7 +2288,7 @@ void NoteStaticBlock(AddonState& state, DeviceEntry& entry, const std::optional<
     entry.snippet_path.clear();
   } else if (!snippet) {
     entry.static_block =
-        (configured.empty() ? "nvngx_dlssnr.dll not found next to gitc-uplift.addon64 or the game; copy it there or set Runtime path"
+        (configured.empty() ? "nvngx_dlssnr.dll not found next to XY-Nexus.addon64 or the game; copy it there or set Runtime path"
                             : std::format("Runtime path not found: {}", configured));
     entry.block_stage = ui::CardStage::RUNTIME;
   }
@@ -2323,14 +2323,14 @@ std::string BlockedReason(AddonState& state, DeviceEntry& entry) {
       entry.runtime_in_game_folder = !state.game_directory.empty()
           && std::filesystem::equivalent(entry.mapped_runtime.same_file.parent_path(), state.game_directory, same_error) && !same_error;
       if (entry.runtime_in_game_folder) return std::string(ui::RUNTIME_COPY_BODY);
-      return std::format("{} ({})", uplift::text::RUNTIME_MAPPED_ELSEWHERE_LINE, addon::Utf8FromPath(entry.mapped_runtime.same_file));
+      return std::format("{} ({})", nexus::text::RUNTIME_MAPPED_ELSEWHERE_LINE, addon::Utf8FromPath(entry.mapped_runtime.same_file));
     }
   }
   if (state.settings.foreign_nr != ui::ForeignNrMode::YIELD) return {};
   std::string_view foreign;
   if (!ui::UsesNativeNrRouting(state.settings.native_nr_mode)) {
     const auto last_evaluated = state.bridge.Registry().LastEvaluated(ngx_hooks::FeatureKind::NEURAL_RENDERING);
-    if (last_evaluated && now - *last_evaluated < addon::FOREIGN_NR_IDLE_MS) foreign = uplift::text::FOREIGN_NR_EVALUATING_LINE;
+    if (last_evaluated && now - *last_evaluated < addon::FOREIGN_NR_IDLE_MS) foreign = nexus::text::FOREIGN_NR_EVALUATING_LINE;
   }
   if (foreign.empty() && addon::IsEnvironmentMarkerSet(addon::RENODX_NR_MARKER)) {
     foreign = "RenoDX DLSS5 is running NR in this game";
@@ -2338,13 +2338,13 @@ std::string BlockedReason(AddonState& state, DeviceEntry& entry) {
   return foreign.empty() ? std::string() : std::format("{} (ForeignNr = Yield)", foreign);
 }
 
-// Whether an UPLIFT_MASK is running on this device. Looked up once per present, by the first path
-// that needs it. A declared UPLIFT_MASK variable also needs a technique of its effect still enabled.
+// Whether an NEXUS_MASK is running on this device. Looked up once per present, by the first path
+// that needs it. A declared NEXUS_MASK variable also needs a technique of its effect still enabled.
 bool MaskRunning(DeviceEntry& entry, std::optional<bool>& mask_lookup) {
   if (!mask_lookup) {
     const api::effect_texture_variable variable =
         (entry.runtime != nullptr && entry.runtime->get_effects_state())
-            ? entry.runtime->find_texture_variable(nullptr, uplift::text::UPLIFT_MASK_TEXTURE)
+            ? entry.runtime->find_texture_variable(nullptr, nexus::text::NEXUS_MASK_TEXTURE)
             : api::effect_texture_variable{0u};
     mask_lookup = variable.handle != 0u && MaskEffectRunning(entry.runtime, variable);
   }
@@ -2388,7 +2388,7 @@ class VkDeviceRouter {
   [[nodiscard]] bool NoteNativeFacts();
   // The route, the DLSS stages, the helper's part and the one owner of NR on this device.
   void ChooseRoute();
-  // The present through the helper front, as gitc-uplift.addon32 hosts it for a 32-bit Vulkan device (the client, the helper's FRAME, NR at the
+  // The present through the helper front, as XY-Nexus.addon32 hosts it for a 32-bit Vulkan device (the client, the helper's FRAME, NR at the
   // present point; the effect events reach the front through FindFrameEntry). Two claims: the helper serves one device (`helper_claim`, shared with the
   // Direct3D 9 devices), and the in-process one keeps the helper's NR from running next to this device's native context at a DLSS placement (which takes
   // it once the helper has drained). `route_wants_nr` false drains the helper's NR.
@@ -2403,7 +2403,7 @@ class VkDeviceRouter {
   void EnsureNativeContext();
   // The native context's per-present work. True when OnPresent returns (NR ran natively at Present, or natively alone).
   [[nodiscard]] bool RunNativeContext();
-  // NR at Present in Uplift's helper process.
+  // NR at Present in Nexus's helper process.
   void RunHelperRoute();
 
   // OnPresent's locals, bound once.
@@ -2454,11 +2454,11 @@ bool VkDeviceRouter::NoteNativeFacts() {
     std::string needs = [&]() -> std::string {
       if (!state.hooks.Started()) return "NGX hooks";
       if (!state.reshade_vulkan_events) return "ReShade 6.8";
-      if (const std::string error = vk::DeviceHook::NativeHooksError(); !error.empty()) return std::format("Uplift's Vulkan hooks ({})", error);
+      if (const std::string error = vk::DeviceHook::NativeHooksError(); !error.empty()) return std::format("Nexus's Vulkan hooks ({})", error);
       const std::optional<vk::DeviceRecord> record = vk::DeviceHook::Find(vk_device);
-      if (!record) return "a device Uplift saw being created";
+      if (!record) return "a device Nexus saw being created";
       if (!record->ngx_ready) return std::format("a device with NGX's extensions (this one lacks {})", record->ngx_missing);
-      if (record->instance == VK_NULL_HANDLE) return "the game's Vulkan instance, which Uplift did not see";
+      if (record->instance == VK_NULL_HANDLE) return "the game's Vulkan instance, which Nexus did not see";
       if (!record->storage_extended_supported) return "a driver whose storage images include RG16F (shaderStorageImageExtendedFormats)";
       return {};
     }();
@@ -2467,7 +2467,7 @@ bool VkDeviceRouter::NoteNativeFacts() {
     }
   }
   // A creation failure on the game's device keeps NR at Present on the Direct3D 12 route for the rest of the session (logged once, with NGX's
-  // result; no retry ping-pong between the routes). A context without Uplift's own command buffers cannot run NR at Present at all.
+  // result; no retry ping-pong between the routes). A context without Nexus's own command buffers cannot run NR at Present at all.
   if (entry.vk_dlss && !entry.vk_native_block) {
     if (std::optional<addon::VkNativeBlock> block = entry.vk_dlss->PresentBlock(); block && block->cause == addon::VkNativeBlock::Cause::CREATE_FAILURE) {
       nr::Logf(nr::LogLevel::WARN, VULKAN_NATIVE_CREATE_FAILED_WARN_LINE, block->detail);
@@ -2485,7 +2485,7 @@ bool VkDeviceRouter::NoteNativeFacts() {
     state.settings.vulkan_native_nr = false;
     state.vk_native_off = std::string(VULKAN_NATIVE_OFF_REASON);
     state.latch_save_pending = true;  // saved on this present thread, below
-    nr::Logf(nr::LogLevel::WARN, uplift::text::VK_PRESENT_DEVICE_LOST_LINE, addon::VkDlssContext::DLSS_LATCH_WINDOW.count());
+    nr::Logf(nr::LogLevel::WARN, nexus::text::VK_PRESENT_DEVICE_LOST_LINE, addon::VkDlssContext::DLSS_LATCH_WINDOW.count());
   }
   // No route starts on a device its native context saw lost (the native runtime was left mapped there): NR stays off on it, as the loss's
   // own message says. Only the latch's save, and the native marker's clear, still happen. The same for any native NR that
@@ -2615,13 +2615,13 @@ bool VkDeviceRouter::LeaveHelper() {
       if (!entry.helper_drain_since) {
         entry.helper_drain_since = now;
       } else if (now - *entry.helper_drain_since > HELPER_DRAIN_WARN && !std::exchange(entry.helper_drain_warned, true)) {
-        nr::Logf(nr::LogLevel::WARN, uplift::text::NR_DRAIN_TIMEOUT_LINE, HELPER_DRAIN_WARN.count());
+        nr::Logf(nr::LogLevel::WARN, nexus::text::NR_DRAIN_TIMEOUT_LINE, HELPER_DRAIN_WARN.count());
       }
       PresentThroughHelper(false);
       if (!native_at_dlss_stage) return true;
     } else {
       if (entry.helper_drain_since) {
-        nr::Logf(nr::LogLevel::INFO, "Vulkan: Uplift's helper process released NR {} ms after NR moved away from it",
+        nr::Logf(nr::LogLevel::INFO, "Vulkan: Nexus's helper process released NR {} ms after NR moved away from it",
                  std::chrono::duration_cast<std::chrono::milliseconds>(now - *entry.helper_drain_since).count());
       }
       entry.helper_drain_since.reset();
@@ -2634,7 +2634,7 @@ bool VkDeviceRouter::LeaveHelper() {
       state.claim.Forget(device);
       entry.helper = {};
       if (native_at_dlss_stage) {
-        nr::Log(nr::LogLevel::INFO, "Vulkan: NR runs at a DLSS stage natively; Uplift's helper process waits until the placement is Present again");
+        nr::Log(nr::LogLevel::INFO, "Vulkan: NR runs at a DLSS stage natively; Nexus's helper process waits until the placement is Present again");
       } else {
         nr::Logf(nr::LogLevel::INFO, "Vulkan: the helper route is gone; NR at Present starts {}",
                  (native_route ? "natively on the game's device" : "on a private Direct3D 12 device"));
@@ -2651,7 +2651,7 @@ void VkDeviceRouter::StopBridgeOffRoute() {
     // their fences), so two NR runtimes never coexist: the bridged context's Teardown unloads NR synchronously, and the claim is free after it. The
     // same holds before NR runs in the helper, so the helper's NR never runs next to this one.
     StopBridge(entry, (native_route ? "The Vulkan bridge stopped: NR at Present runs natively on the game's device"
-                                    : "The Vulkan bridge stopped: NR at Present runs in Uplift's helper process"));
+                                    : "The Vulkan bridge stopped: NR at Present runs in Nexus's helper process"));
     if (entry.context) {
       entry.context->Teardown();
       entry.context.reset();
@@ -2667,7 +2667,7 @@ void VkDeviceRouter::StopBridgeOffRoute() {
     entry.retry_pending = false;
     entry.diagnostic_retry_in = 0u;
     nr::Logf(nr::LogLevel::INFO, "Vulkan: the Direct3D 12 route is gone; NR at Present starts {}",
-             (native_route ? "natively on the game's device" : "in Uplift's helper process"));
+             (native_route ? "natively on the game's device" : "in Nexus's helper process"));
   }
 }
 
@@ -2786,7 +2786,7 @@ bool VkDeviceRouter::RunNativeContext() {
       {.settings = &state.settings, .settings_generation = state.settings_generation});
   addon::FrameFacts native_facts = addon::BuildFrameFacts(
       state.settings,
-      {.ngx_frame_generation = addon::BeforeFgConfigCount(before_fg_facts), .nr_allowed = native_allowed, .uplift_mv_lumenite = entry.uplift_mv_lumenite});
+      {.ngx_frame_generation = addon::BeforeFgConfigCount(before_fg_facts), .nr_allowed = native_allowed, .nexus_mv_lumenite = entry.nexus_mv_lumenite});
   native_facts.present_motion_copy = present_motion_wanted;
   if (replace_late_motion) {
     native_facts.motion_at_dlss_stage = native_settings.motion_vectors;
@@ -2858,7 +2858,7 @@ bool VkDeviceRouter::RunNativeContext() {
     if (native_before_fg.state == addon::BeforeFgState::ARM_OUTER) return true;
     if (entry.queue != nullptr && native.NrState() != nr::SessionState::OFF) {
       // As in the bridge's BeginFrame, the present event comes before ReShade records its effects, so this barrier leads the
-      // immediate list. It orders the game's whole frame on this queue before the effects, which a trigger inside them flushes early (before Uplift submits)
+      // immediate list. It orders the game's whole frame on this queue before the effects, which a trigger inside them flushes early (before Nexus submits)
       // without the game's present semaphores. ReShade's API only: nothing raw goes into its immediate list.
       addon::ReshadeVkHost host(device, entry.queue, native.QueueSubmit());
       if (host.Valid()) {
@@ -2884,7 +2884,7 @@ bool VkDeviceRouter::RunNativeContext() {
 }
 
 void VkDeviceRouter::RunHelperRoute() {
-  // NR at Present runs in gitc-uplift-helper64.exe (a clean process: the KytyPS5 emulator reserves the address space NVIDIA's CUDA kernels need in
+  // NR at Present runs in XY-Nexus-helper64.exe (a clean process: the KytyPS5 emulator reserves the address space NVIDIA's CUDA kernels need in
   // this one), and no bridge or Direct3D 12 core exists here. The native context, if any, still runs a DLSS placement.
   entry.helper.route_reason = route.reason;
   FreeRetiredVulkanBridges(entry, device, &vk_after_unlock);
@@ -2955,14 +2955,14 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
     addon::host::PollEnabled(state, now);
     // Collect tags for Before FG correction, including the forced-Off case while the game still requests FG.
     state.bridge.SetHideHudless(state.settings.hide_hudless);
-    const bool fg_reads_uplift = state.fg_input.FrameGenerationReads(now);
+    const bool fg_reads_nexus = state.fg_input.FrameGenerationReads(now);
     const bool game_requests_fg = addon::slfg::GameRequestsFrameGeneration();
     const bool panel_off_correction = addon::PanelFgOffBeforeCorrection(state.settings, game_requests_fg);
     const bool correction_on = state.settings.ui_correction == ui::UiCorrection::ON;
-    state.hud_tags.SetStoring(correction_on && (fg_reads_uplift || panel_off_correction));
+    state.hud_tags.SetStoring(correction_on && (fg_reads_nexus || panel_off_correction));
 
     DeviceEntry& entry = state.devices[device];
-    if (!panel_off_correction && (!correction_on || !fg_reads_uplift)) {
+    if (!panel_off_correction && (!correction_on || !fg_reads_nexus)) {
       state.before_fg_vk.ReleaseHud(state.fg_input.Presents());
       if (entry.hud_composer) {
         entry.hud_composer->Release(state.fg_input.Presents());
@@ -2975,7 +2975,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
     entry.vulkan = vulkan;
     entry.opengl = opengl;
     if (d3d9) {
-      state.front->NotePresent(entry.helper, device, state.settings);  // before the selector, as gitc-uplift.addon32 does
+      state.front->NotePresent(entry.helper, device, state.settings);  // before the selector, as XY-Nexus.addon32 does
     }
     if (vulkan) {
       addon::host::CountVulkanPresent(entry, device);
@@ -2985,18 +2985,18 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
       // Pin ReShade before installing any callback that survives add-on unload.
       if (state.settings.smooth_motion_mode == 0u || addon::host::PinReshade(reshade::internal::get_reshade_module_handle()))
         state.smooth_motion.Apply(reinterpret_cast<void*>(swapchain->get_native()),
-                                 static_cast<uplift::smooth_motion::Mode>(state.settings.smooth_motion_mode),
-                                 vulkan ? uplift::smooth_motion::Api::VULKAN :
-                                 device_api == api::device_api::d3d12 ? uplift::smooth_motion::Api::DX12 : uplift::smooth_motion::Api::DX11);
+                                 static_cast<nexus::smooth_motion::Mode>(state.settings.smooth_motion_mode),
+                                 vulkan ? nexus::smooth_motion::Api::VULKAN :
+                                 device_api == api::device_api::d3d12 ? nexus::smooth_motion::Api::DX12 : nexus::smooth_motion::Api::DX11);
       if (state.smooth_motion_logged_status != state.smooth_motion.Status()) {
         state.smooth_motion_logged_status = state.smooth_motion.Status();
         nr::Logf(nr::LogLevel::INFO, "{}", state.smooth_motion_logged_status);
       }
     }
-    if (device_api == api::device_api::d3d12) uplift::fg_host::ObservePrimaryPresent(BeforeFgTrace());
+    if (device_api == api::device_api::d3d12) nexus::fg_host::ObservePrimaryPresent(BeforeFgTrace());
     reflex.device = ReflexDevice(device);
     reflex.choices = addon::reflex::Desired();
-    if (!panel_off_correction && (!correction_on || !fg_reads_uplift)) entry.hud_note.clear();
+    if (!panel_off_correction && (!correction_on || !fg_reads_nexus)) entry.hud_note.clear();
     const bool outer_ticked = entry.before_fg.TakeOuterTick();
     if (addon::streamline::Installed() && (device_api == api::device_api::d3d12 || vulkan)) {
       ++entry.before_fg.activity.reshade;
@@ -3094,7 +3094,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
     }
     const addon::RenderedMarker early_marker = addon::TakeEarlyMarker(entry.motion_links, entry.runtime, entry.marker);
     if (d3d9) {
-      // A Direct3D 9 device's NR runs in gitc-uplift-helper64.exe (next to this add-on), through the front both
+      // A Direct3D 9 device's NR runs in XY-Nexus-helper64.exe (next to this add-on), through the front both
       // add-ons share: its client, the helper's FRAME, and NR at the present point. No context and no bridge exist for it.
       if (entry.helper.rejected) return;
       const bool nr_allowed = state.helper_claim.Update(device, state.settings.enabled, false, state.front->NrLoaded(device));
@@ -3151,7 +3151,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
           // can be made in this process, so there is no Retry now.
           nr::Log(nr::LogLevel::WARN, std::string(ui::PRIVATE_DEVICE_STOPPED_FINAL_REASON));
         } else {
-          nr::Logf(nr::LogLevel::INFO, "NR stopped on this device ({} of {} this session): Retry now in Uplift's panel starts it again on a new private "
+          nr::Logf(nr::LogLevel::INFO, "NR stopped on this device ({} of {} this session): Retry now in Nexus's panel starts it again on a new private "
                    "Direct3D 12 device", entry.strikes.Stops(), addon::BridgeStrikes::LIMIT);
           if (state.settings.diagnostic_remove_device != 0u) {
             entry.diagnostic_retry_in = DIAGNOSTIC_RETRY_PRESENTS;
@@ -3222,7 +3222,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
             if (!functions->seen) {
               const std::scoped_lock error_lock(state.vk_hook_error_mutex);
               if (!state.vk_hook_error.empty()) {
-                functions->record.not_adjusted = std::format("Uplift's vkCreateDevice hook could not be installed ({})", state.vk_hook_error);
+                functions->record.not_adjusted = std::format("Nexus's vkCreateDevice hook could not be installed ({})", state.vk_hook_error);
               }
             }
             entry.vk_bridge = bridge::VkBridge::Create(*functions, luid, &release_after_unlock, &error);
@@ -3236,7 +3236,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
         native_device = (entry.vk_bridge ? entry.vk_bridge->Device() : nullptr);
         if (native_device == nullptr) {
           entry.rejected = true;
-          entry.message = std::format("Uplift could not start on this Vulkan device: {}", error);
+          entry.message = std::format("Nexus could not start on this Vulkan device: {}", error);
           nr::Log(nr::LogLevel::ERR, entry.message);
           return;
         }
@@ -3265,7 +3265,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
         native_device = (entry.gl_bridge ? entry.gl_bridge->Device() : nullptr);
         if (native_device == nullptr) {
           entry.rejected = true;
-          entry.message = std::format("Uplift could not start on this OpenGL context: {}", error);
+          entry.message = std::format("Nexus could not start on this OpenGL context: {}", error);
           nr::Log(nr::LogLevel::ERR, entry.message);
           return;
         }
@@ -3285,7 +3285,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
         }
         if (native_device == nullptr) {
           entry.rejected = true;
-          entry.message = std::format("Uplift could not start on this Direct3D {} device: {}", (entry.d3d10 ? 10 : 11), error);
+          entry.message = std::format("Nexus could not start on this Direct3D {} device: {}", (entry.d3d10 ? 10 : 11), error);
           nr::Log(nr::LogLevel::ERR, entry.message);
           return;
         }
@@ -3293,7 +3293,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
         native_device = reinterpret_cast<ID3D12Device*>(device->get_native());
         if (!addon::IsNvidiaDevice(native_device)) {
           entry.rejected = true;
-          entry.message = uplift::text::NVIDIA_GPU_REQUIRED_LINE;
+          entry.message = nexus::text::NVIDIA_GPU_REQUIRED_LINE;
           nr::Log(nr::LogLevel::WARN, entry.message);
           return;
         }
@@ -3321,7 +3321,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
             entry.vk_d3d12_block = addon::VkD3d12Block{addon::VkD3d12Block::Cause::START_FAILED, error};  // NR at Present goes on to the helper from the next present
           }
         }
-        entry.message = std::format("Uplift could not start on this device: {}", error);
+        entry.message = std::format("Nexus could not start on this device: {}", error);
         nr::Log(nr::LogLevel::ERR, entry.message);
         return;
       }
@@ -3335,7 +3335,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
       if (!Bridged(entry)) {
         // The mark the game's NGX shutdown finds this device by (BeforeCoreShutdownD3D12), whichever pointer the game hands NGX.
         api::device* const owner = device;
-        native_device->SetPrivateData(addon::UPLIFT_RESHADE_DEVICE_GUID, sizeof(owner), &owner);
+        native_device->SetPrivateData(addon::NEXUS_RESHADE_DEVICE_GUID, sizeof(owner), &owner);
         // A context made after the game shut NGX down here (its last one ended with its present queue) starts held, or abandoned.
         entry.context->SeedCoreHold(entry.core_hold);
       }
@@ -3367,7 +3367,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
             entry.heartbeat.Note(entry.context->NrRecordings(), entry.context->LatestMotionSource(), now)) {
       LogHeartbeat(entry, device, "NR running:", *figures);
     }
-    // DiagnosticRemoveDevice (hidden, diagnostic only): Uplift's own private device is removed once NR has run that many frames on it (never the
+    // DiagnosticRemoveDevice (hidden, diagnostic only): Nexus's own private device is removed once NR has run that many frames on it (never the
     // game's: Bridged only), so Retry now and the 2-strike rule can be tested without a real hang.
     if (state.settings.diagnostic_remove_device != 0u && Bridged(entry) && before.nr_applied && !entry.strikes.Stopped()
         && !(entry.d3d11 && addon::IsDlssStage(entry.context->CurrentPlacement()))  // DiagnosticRemoveMidFrame's
@@ -3375,14 +3375,14 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
       Microsoft::WRL::ComPtr<ID3D12Device5> removable;
       if (ID3D12Device* const private_device = PrivateDevice(entry);
           private_device != nullptr && SUCCEEDED(private_device->QueryInterface(IID_PPV_ARGS(&removable)))) {
-        nr::Logf(nr::LogLevel::WARN, "Diagnostic (DiagnosticRemoveDevice = {}): removing Uplift's own private Direct3D 12 device",
+        nr::Logf(nr::LogLevel::WARN, "Diagnostic (DiagnosticRemoveDevice = {}): removing Nexus's own private Direct3D 12 device",
                  state.settings.diagnostic_remove_device);
         removable->RemoveDevice();
       }
     }
     const bool nr_allowed =
         state.claim.Update(device, settings.enabled, before.dlss_seen, before.session.state != nr::SessionState::OFF);
-    // Without a running UPLIFT_MASK there is no mask to bind; the copy is released (and the native context's too, in the Vulkan block
+    // Without a running NEXUS_MASK there is no mask to bind; the copy is released (and the native context's too, in the Vulkan block
     // above, which a device whose bridge never started reaches alone).
     if (!MaskRunning(entry, mask_lookup)) {
       entry.context->PrepareMaskCopy(nullptr);
@@ -3395,7 +3395,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
     addon::FrameSettings frame_settings = addon::BuildFrameSettings(
         {.settings = &settings, .settings_generation = state.settings_generation});
     addon::FrameFacts frame_facts = addon::BuildFrameFacts(
-        settings, {.ngx_frame_generation = addon::BeforeFgConfigCount(before_fg_facts), .nr_allowed = nr_allowed, .uplift_mv_lumenite = entry.uplift_mv_lumenite});
+        settings, {.ngx_frame_generation = addon::BeforeFgConfigCount(before_fg_facts), .nr_allowed = nr_allowed, .nexus_mv_lumenite = entry.nexus_mv_lumenite});
     if (entry.vk_bridge) {
       frame_settings.source = addon::VkPresentSource(frame_settings.source);
     }
@@ -3458,7 +3458,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
         addon::ReshadeVkHost host(device, entry.queue, entry.vk_bridge->VulkanDevice().vkQueueSubmit);
         frame = entry.vk_bridge->BeginFrame(host, VulkanImageInfo(device, entry.back_buffer), settings.enabled, running, now);
       } else if (entry.gl_bridge) {
-        // FB0 at the present event is what NR runs on unless the Uplift technique is in the preset, where it is ReShade's single-sampled intermediate
+        // FB0 at the present event is what NR runs on unless the Nexus technique is in the preset, where it is ReShade's single-sampled intermediate
         // (and MSAA is no problem: `at_present` decides). The GL names that waited for a valid host are deleted here, with the runtime's context current.
         addon::ReshadeGlHost host(entry.gl_bridge->Gl(), entry.queue, entry.present_queue);
         frame = entry.gl_bridge->BeginFrame(host, addon::GlImageInfo(device, entry.back_buffer), entry.marker.handle == 0u || frame_facts.marker_rendered_early, settings.enabled, running, now);
@@ -3523,7 +3523,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
         : entry.context->BeginFrame(frame_queue, frame_settings, frame_facts, target, entry.marker.handle != 0u, now);
     if (device_api == api::device_api::d3d12 && !Bridged(entry)) {
       const auto detected = entry.context->ObservedFrameGeneration();
-      uplift::fg_host::ObserveFrameGeneration(detected.active,
+      nexus::fg_host::ObserveFrameGeneration(detected.active,
           detected.from_ngx || (entry.context->HasFrameGenerationSamples()
               && state.bridge.Registry().UpscalerLive(device, ngx_hooks::NgxApi::D3D12)), now);
     }
@@ -3599,7 +3599,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
                           && state.settings.source != ui::PlacementSource::PRESENT
                           && state.dlss_unavailable_reason.empty() && !vk_dlss_stages_off);
   }
-  UPLIFT_CATCH("present", )
+  NEXUS_CATCH("present", )
 }
 
 // 1.1.6: NR before effects, when FrameTrigger waits for it here: after every add-on's present event (RenoDX's swap chain proxy draws over the back buffer in
@@ -3609,7 +3609,7 @@ void OnBeginEffects(api::effect_runtime* runtime, api::command_list* cmd_list, a
     const std::unique_lock lock(g_state->mutex);
     DeviceEntry* const entry = FindFrameEntry(g_state, runtime, cmd_list);
     // A Direct3D 9 device keeps NR in the present event. So does a Vulkan device on the helper route (the helper replays the trigger point the
-    // front reached; the front passes it no begin-effects wait, as in gitc-uplift.addon32).
+    // front reached; the front passes it no begin-effects wait, as in XY-Nexus.addon32).
     if (entry == nullptr || entry->helper.HasClient()) return;
     // ReShade renders into the back buffer, or into its own copy written back after the effects (an X8 or multisampled back buffer), which would paint over
     // NR's result: such a frame keeps NR in the present event. OpenGL's copy is the frame NR runs on, as at the technique.
@@ -3625,7 +3625,7 @@ void OnBeginEffects(api::effect_runtime* runtime, api::command_list* cmd_list, a
     }
     RunOrdinaryD3D12(*g_state, *entry, D3D12_RESOURCE_STATE_RENDER_TARGET, point);
   }
-  UPLIFT_CATCH("begin_effects", )
+  NEXUS_CATCH("begin_effects", )
 }
 
 void OnRenderTechnique(api::effect_runtime* runtime, api::effect_technique technique, api::command_list* cmd_list,
@@ -3640,20 +3640,20 @@ void OnRenderTechnique(api::effect_runtime* runtime, api::effect_technique techn
       g_state->front->Technique(entry->helper, runtime, is_marker, rtv.handle, g_state->settings);  // A Direct3D 9 device; a helper-route Vulkan one
       return;
     }
-    // At the Uplift technique, the UPLIFT_MV its pass just wrote, while LaunchPad runs, or Lumenite's Kernel,
-    // whose vectors Uplift.fx writes into the same UPLIFT_MV.
+    // At the Nexus technique, the NEXUS_MV its pass just wrote, while LaunchPad runs, or Lumenite's Kernel,
+    // whose vectors Nexus.fx writes into the same NEXUS_MV.
     // The same lookup, API-neutral, so the bridged branch below (D3D11 and D3D10) can use it too.
     api::resource launchpad = {0u};
-    api::resource_view launchpad_view = {0u};  // native NR at Present samples UPLIFT_MV through ReShade's own view
+    api::resource_view launchpad_view = {0u};  // native NR at Present samples NEXUS_MV through ReShade's own view
     if (is_marker) {
-      // 1.2.1: only while the technique of the source Uplift.fx is compiled with is on; the other one's being on says nothing about UPLIFT_MV, which
+      // 1.2.1: only while the technique of the source Nexus.fx is compiled with is on; the other one's being on says nothing about NEXUS_MV, which
       // then holds the compiled source's last vectors, frozen (a reload that re-applied a preset).
       const api::effect_technique launchpad_technique = runtime->find_technique(nullptr, addon::LAUNCHPAD_TECHNIQUE);
       const api::effect_technique lumenite_technique = runtime->find_technique(nullptr, addon::LUMENITE_TECHNIQUE);
-      const bool source_on = addon::UpliftMvValid(entry->uplift_mv_source,
+      const bool source_on = addon::NexusMvValid(entry->nexus_mv_source,
                                                   (launchpad_technique.handle != 0u && runtime->get_technique_state(launchpad_technique)),
                                                   (lumenite_technique.handle != 0u && runtime->get_technique_state(lumenite_technique)));
-      const api::effect_texture_variable motion = runtime->find_texture_variable(nullptr, uplift::text::UPLIFT_MOTION_TEXTURE);
+      const api::effect_texture_variable motion = runtime->find_texture_variable(nullptr, nexus::text::NEXUS_MOTION_TEXTURE);
       if (source_on && motion.handle != 0u) {
         api::resource_view view_srgb = {0u};
         runtime->get_texture_binding(motion, &launchpad_view, &view_srgb);
@@ -3667,8 +3667,8 @@ void OnRenderTechnique(api::effect_runtime* runtime, api::effect_technique techn
       return;
     }
     if (Bridged(*entry)) {
-      // UPLIFT_MV crosses only when MotionVectors can use it (a 32 MiB copy at 4K otherwise).
-      const bool launchpad_wanted = addon::MotionUsesUpliftMv(g_state->settings.motion_vectors);  // Auto, Launchpad or Lumenite
+      // NEXUS_MV crosses only when MotionVectors can use it (a 32 MiB copy at 4K otherwise).
+      const bool launchpad_wanted = addon::MotionUsesNexusMv(g_state->settings.motion_vectors);  // Auto, Launchpad or Lumenite
       // An OpenGL device's frame here is ReShade's intermediate, the event's rtv, not FB0 (which still holds the game's pre-effects frame).
       RunBridged(*entry, runtime->get_device(), entry->context->OnTechnique(is_marker), (launchpad_wanted ? launchpad.handle : 0u),
                  vk::Usage::RENDER_TARGET, (entry->opengl ? runtime->get_device()->get_resource_from_view(rtv) : api::resource{0u}));
@@ -3678,7 +3678,7 @@ void OnRenderTechnique(api::effect_runtime* runtime, api::effect_technique techn
     RunOrWarnOnce(g_state, *entry, &host, D3D12_RESOURCE_STATE_RENDER_TARGET, entry->context->OnTechnique(is_marker),
                   reinterpret_cast<ID3D12Resource*>(launchpad.handle));
   }
-  UPLIFT_CATCH("render_technique", )
+  NEXUS_CATCH("render_technique", )
 }
 
 void OnFinishEffects(api::effect_runtime* runtime, api::command_list* cmd_list, api::resource_view /*rtv*/,
@@ -3686,7 +3686,7 @@ void OnFinishEffects(api::effect_runtime* runtime, api::command_list* cmd_list, 
   try {
     const std::unique_lock lock(g_state->mutex);
     DeviceEntry* const entry = FindFrameEntry(g_state, runtime, cmd_list);
-    // A Vulkan device whose native context runs NR at a DLSS placement (or natively at Present) takes UPLIFT_MASK on the game's
+    // A Vulkan device whose native context runs NR at a DLSS placement (or natively at Present) takes NEXUS_MASK on the game's
     // own device. FindFrameEntry needs a bridged context or native Present, so the entry is looked up here, for this copy alone.
     DeviceEntry* native = nullptr;
     if (const auto found = g_state->devices.find(runtime->get_device()); found != g_state->devices.end()) {
@@ -3703,9 +3703,9 @@ void OnFinishEffects(api::effect_runtime* runtime, api::command_list* cmd_list, 
       return;
     }
     if (const auto found = g_state->devices.find(runtime->get_device()); found != g_state->devices.end() && found->second.before_fg.outer_owns_frame) return;
-    // This frame's UPLIFT_MASK, copied now that the effects have run, on this same list,
-    // into Uplift's own texture; every placement binds that copy from the next recording on.
-    const api::effect_texture_variable variable = runtime->find_texture_variable(nullptr, uplift::text::UPLIFT_MASK_TEXTURE);
+    // This frame's NEXUS_MASK, copied now that the effects have run, on this same list,
+    // into Nexus's own texture; every placement binds that copy from the next recording on.
+    const api::effect_texture_variable variable = runtime->find_texture_variable(nullptr, nexus::text::NEXUS_MASK_TEXTURE);
     if (variable.handle == 0u) return;
     DeviceEntry& masked = (native != nullptr ? *native : *entry);
     // The variable can still exist, with its last content, after every technique of its
@@ -3749,7 +3749,7 @@ void OnFinishEffects(api::effect_runtime* runtime, api::command_list* cmd_list, 
     }
     if (!entry->context) return;  // native Present whose context stopped (a loss): no copy anywhere
     if (Bridged(*entry)) {
-      // UPLIFT_MASK crosses in the bridge's shared mask; the next bridged recording copies it
+      // NEXUS_MASK crosses in the bridge's shared mask; the next bridged recording copies it
       // into NR's own. Only while NR runs, as PrepareMaskCopy gates the D3D12 copy.
       if (entry->context->NrState() != nr::SessionState::ACTIVE) {
         return;
@@ -3782,7 +3782,7 @@ void OnFinishEffects(api::effect_runtime* runtime, api::command_list* cmd_list, 
     // ReShade keeps effect textures in shader_resource between techniques (its runtime.cpp, read-only), so the
     // barriers above name its real state.
   }
-  UPLIFT_CATCH("finish_effects", )
+  NEXUS_CATCH("finish_effects", )
 }
 
 void OnReshadePresent(api::effect_runtime* runtime) {
@@ -3827,7 +3827,7 @@ void OnReshadePresent(api::effect_runtime* runtime) {
     }
     SaveAndApply(&state);
   }
-  UPLIFT_CATCH("reshade_present", )
+  NEXUS_CATCH("reshade_present", )
 }
 
 // Why the DLSS stages cannot run on a Vulkan device: the session's reason, what native NR lacks here, or the native context's
@@ -3854,7 +3854,7 @@ void FillVulkanRoute(const AddonState& state, const DeviceEntry& entry, ui::Over
       break;
     case addon::VkNrRoute::HELPER:
       running = ui::VulkanNrMode::HELPER;
-      running_on = "Uplift's helper process";
+      running_on = "Nexus's helper process";
       break;
   }
   view->vulkan_nr_running = running;
@@ -3937,11 +3937,11 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
     }
     const auto now = std::chrono::steady_clock::now();
     ui::OverlayView view = {.status_line = "OFF", .last_key_pressed = runtime->last_key_pressed()};
-    view.game_owns_fg = uplift::fg_host::GameOwnsFrameGeneration();
+    view.game_owns_fg = nexus::fg_host::GameOwnsFrameGeneration();
     if (state.settings.smooth_motion_mode != 0u) {
       view.smooth_motion_line = ui::Localize(state.settings.language,
           (runtime->get_device()->get_api() == api::device_api::d3d11 || runtime->get_device()->get_api() == api::device_api::d3d12 || runtime->get_device()->get_api() == api::device_api::vulkan)
-              ? state.smooth_motion.Status() : std::string("Smooth Motion: Uplift live control for this API is not implemented yet"));
+              ? state.smooth_motion.Status() : std::string("Smooth Motion: Nexus live control for this API is not implemented yet"));
     }
     if (state.smooth_motion_profile.Pending()) {
       view.smooth_motion_line = ui::Localize(state.settings.language, "Smooth Motion: saving NVIDIA profile");
@@ -3949,7 +3949,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
       view.smooth_motion_line = ui::Localize(state.settings.language, "Smooth Motion: DRS sync failed") +
                                 std::format(" ({})", error);
     }
-    if (state.settings.add_frame_generation || view.game_owns_fg) view.added_fg_line = ui::Localize(state.settings.language, uplift::fg_host::Status());
+    if (state.settings.add_frame_generation || view.game_owns_fg) view.added_fg_line = ui::Localize(state.settings.language, nexus::fg_host::Status());
     const auto found = state.devices.find(runtime->get_device());
     const api::device_api overlay_device_api = runtime->get_device()->get_api();
     // On Vulkan, Before upscaling and After DLSS are explicit choices, offered where native NR can run.
@@ -3970,7 +3970,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
     if (overlay_device_api != api::device_api::d3d12 && overlay_device_api != api::device_api::d3d11
         && overlay_device_api != api::device_api::d3d10 && overlay_device_api != api::device_api::d3d9
         && overlay_device_api != api::device_api::vulkan && overlay_device_api != api::device_api::opengl) {
-      view.card = ui::BuildStatusCard({.device_problem = "Uplift supports Direct3D 9, 10, 11 and 12, Vulkan and OpenGL games only"});
+      view.card = ui::BuildStatusCard({.device_problem = "Nexus supports Direct3D 9, 10, 11 and 12, Vulkan and OpenGL games only"});
       view.dlss_unavailable = state.dlss_unavailable_reason;
       view.keep_faces_unavailable = std::string(ui::KeepFacesUnavailable({.nr_runs = false}));
     } else if (overlay_device_api == api::device_api::d3d9) {
@@ -3983,7 +3983,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
       view.card = ui::BuildStatusCard({.device_problem = "Waiting for the game's first frame"});
       view.dlss_unavailable = state.dlss_unavailable_reason;
     } else if (HelperView(found->second)) {
-      // NR at Present runs in Uplift's helper process: the helper front's lines, card and Setup, as for a Direct3D 9 device. The DLSS
+      // NR at Present runs in Nexus's helper process: the helper front's lines, card and Setup, as for a Direct3D 9 device. The DLSS
       // stages (and DLSS's vectors, which never reach the helper) are greyed on this route, with why.
       view.dlss_unavailable = VulkanDlssReason(state, found->second);
       view.vulkan_stages_off = found->second.vk_stages_off;  // the stages alone; DLSS's vectors get their own reason (HelperFront)
@@ -4042,7 +4042,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
       // Split chain: as FrameFacts::split_capable, the native Vulkan context's included.
       facts.split_capable = addon::SplitCapable(Bridged(entry), entry.d3d11,
                                                 (entry.vulkan && native_view && state.settings.vulkan_nr == ui::VulkanNrMode::NATIVE && entry.vk_stages_off.empty()));
-      facts.uplift_mv_lumenite = entry.uplift_mv_lumenite;
+      facts.nexus_mv_lumenite = entry.nexus_mv_lumenite;
       facts.match_game_readable = (!Bridged(entry) || entry.d3d11 || native_view);  // the bridges never see the game's DLSS create (Direct3D 11's context reads it)
       // At Present on Vulkan a DLSS stage reads it when it can run here, so Match game waits for one (temporary).
       facts.match_game_at_dlss_stages = (entry.vulkan && !native_view && view.dlss_unavailable.empty());
@@ -4110,19 +4110,19 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
             .grace_remaining = status.session.grace_remaining,
         });
         view.details_backend = facts.api;
-        view.lumenite_motion = entry.uplift_mv_lumenite;
+        view.lumenite_motion = entry.nexus_mv_lumenite;
         if (Bridged(entry) && !entry.vulkan) view.details_backend = std::format("{} (Direct3D 12 bridge)", facts.api);
         // Split chain: the chain's groups while it is split, and why a stored "Runs at" does not run as stored (the working card's note too).
         view.chain_note = status.chain_note;
         view.details_note = status.chain_note;
         facts.chain_note = view.chain_note;
         view.ui_correction_note = status.ui_correction_note;
-        // HUD-less: while frame generation reads Uplift's output (Before FG), the note says what UI correction does there.
+        // HUD-less: while frame generation reads Nexus's output (Before FG), the note says what UI correction does there.
         if (!entry.hud_note.empty()) {
           view.ui_correction_note = entry.hud_note;
         } else if (state.settings.ui_correction != ui::UiCorrection::ON
             && (addon::PanelFgOff(state.settings) || state.fg_input.FrameGenerationReads(now))) {
-          view.ui_correction_note = std::string(uplift::text::HUDLESS_UI_CORRECTION_NOT_ON);
+          view.ui_correction_note = std::string(nexus::text::HUDLESS_UI_CORRECTION_NOT_ON);
         }
         view.keep_faces_unavailable = std::string(ui::KeepFacesUnavailable({.gpu_ready = status.keep_faces_supported}));
         view.frame_generation_line = ui::FormatFrameGenerationLine(
@@ -4179,7 +4179,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
           view.reflex_live_line = ui::FormatReflexLive(reflex.known, reflex.mode, reflex.fps_cap,
                                                       reflex.rejected, reflex.unavailable);
           if (state.settings.xmx_generator && !addon::PanelFgOff(state.settings)) {
-            const uplift::xmx::Status xmx = uplift::xmx::Snapshot();
+            const nexus::xmx::Status xmx = nexus::xmx::Snapshot();
             view.xmx_live_line = ui::FormatXmxLive({.generation = xmx.generating,
                                                     .hooked = xmx.hooked,
                                                     .evaluating = xmx.evaluating,
@@ -4197,7 +4197,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
         view.intermediate_bytes = status.intermediate_bytes;
         if (entry.vk_bridge) {
           if (!native_view) {
-            // A Vulkan bridge's shared surfaces count as Uplift's while the panel shows the bridge, not the native context.
+            // A Vulkan bridge's shared surfaces count as Nexus's while the panel shows the bridge, not the native context.
             view.intermediate_bytes += entry.vk_bridge->SharedBytes();
             // And so do the four copies of DLSS's motion vectors the native context holds on the game's device while it makes them.
             if (const uint64_t copies = (entry.vk_dlss ? entry.vk_dlss->HeldBytes() : 0u); copies > 0u) {
@@ -4205,7 +4205,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
             }
           }
         } else if (const bridge::PrivateDeviceBridge* const private_bridge = entry.ActiveBridge()) {
-          // The bridge's shared textures count as Uplift's (on Direct3D 10 the relay's keyed ones too).
+          // The bridge's shared textures count as Nexus's (on Direct3D 10 the relay's keyed ones too).
           view.intermediate_bytes += private_bridge->SharedBytes();
         }
         view.runtime_bytes = status.session.runtime_bytes;
@@ -4298,13 +4298,13 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
       if (view.frame_generation_active) {
         const auto last = state.fg_input.Last(std::chrono::steady_clock::now());
         if (!state.hooks.Started() && entry.before_fg.activity.passes != 0u) {
-          view.hudless_line = std::string(uplift::text::HUDLESS_HOOKS_OFF);
+          view.hudless_line = std::string(nexus::text::HUDLESS_HOOKS_OFF);
           view.hudless_on_card = true;
         } else if (last.recent) {
           view.hudless_line = addon::HudlessLine(last.action, last.reason);
           // The working card says so only where NR changed what frame generation reads: not for an image NR never touched, or a game with none.
           view.hudless_on_card = (last.action != addon::HudlessAction::LEAVE
-                                  || (last.reason != uplift::text::HUDLESS_NOT_CHANGED && last.reason != uplift::text::HUDLESS_NO_IMAGE));
+                                  || (last.reason != nexus::text::HUDLESS_NOT_CHANGED && last.reason != nexus::text::HUDLESS_NO_IMAGE));
         }
       }
     }
@@ -4379,7 +4379,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
       }
     }
   }
-  UPLIFT_CATCH("draw_overlay", )
+  NEXUS_CATCH("draw_overlay", )
 }
 
 // DeviceHook's vkDestroyDevice callback, on the game's thread before ReShade's own vkDestroyDevice (inside the detour's try), so
@@ -4403,7 +4403,7 @@ void OnVulkanDeviceDestroyed(VkDevice vk_device) {
 }
 
 // Compute pipelines NVIDIA's DLSS binds inside its own Vulkan evaluate, seen through
-// ReShade's layer. NGX's and Streamline's contract makes the game bind its own state again after DLSS, and Uplift replays none on Vulkan:
+// ReShade's layer. NGX's and Streamline's contract makes the game bind its own state again after DLSS, and Nexus replays none on Vulkan:
 // this records, once in the log, whether DLSS-SR itself disturbs the compute bind point. Lock-free: one TLS read for every other bind.
 void OnVulkanBindPipeline(api::command_list* /*cmd_list*/, api::pipeline_stage stages, api::pipeline /*pipeline*/) {
   if (!ngx_hooks::InsideVulkanEvaluate() || (static_cast<uint32_t>(stages) & state::PIPELINE_STAGE_COMPUTE) == 0u) return;
@@ -4411,21 +4411,21 @@ void OnVulkanBindPipeline(api::command_list* /*cmd_list*/, api::pipeline_stage s
 }
 
 bool KeepsAddonRegistered() {
-  return g_state->hooks.Started() || vk::DeviceHook::Installed() || addon::streamline::Installed() || addon::reflex::HookInstalled() || uplift::smooth_motion::Installed();
+  return g_state->hooks.Started() || vk::DeviceHook::Installed() || addon::streamline::Installed() || addon::reflex::HookInstalled() || nexus::smooth_motion::Installed();
 }
 
 }  // namespace
 
 // ReShade calls this after loading the add-on, outside the loader lock (v6.0.0's add-on loader), so
 // MinHook and the module enumeration can run here. A second call comes when ReShade reloads a pinned
-// Uplift after the last device went away: everything is still registered, so it only reports success.
+// Nexus after the last device went away: everything is still registered, so it only reports success.
 extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE reshade_module) {
   // With the hooks running the module is pinned, so a second call here only
   // means "still registered, report success" (below). Without them, AddonUninit fully unregisters
   // once the last device goes away, so a later call on the same loaded module must register again --
   // g_state != nullptr alone must not short-circuit that.
   // The Vulkan device hook pins the module too, whatever the NGX hooks did.
-  // That holds only while ReShade is pinned as well; it then still lists Uplift with every event and overlay, and registering
+  // That holds only while ReShade is pinned as well; it then still lists Nexus with every event and overlay, and registering
   // the module a second time would even be refused (ReShadeRegisterAddon takes a module once). Without the pin (best effort: it does not fail in
   // practice) this call registers again below, as a first one: a ReShade that stayed loaded refuses that with two ERROR lines and keeps the first
   // registration, and one that really unloaded starts empty and takes it.
@@ -4447,11 +4447,11 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   g_state->addon_directory = addon::host::ModulePath(addon_module).parent_path();
   const auto diagnostic = g_state->config.Get("DiagnosticBeforeFG");
   g_state->diagnostic_before_fg = diagnostic && ui::ParseBoolSetting(*diagnostic).value_or(false);
-  const std::filesystem::path state_directory = addon::UpliftStateDirectory();
+  const std::filesystem::path state_directory = addon::NexusStateDirectory();
   ApplyProcessSettings(*g_state);
   // The live DLSS preset swap's gate (SaveAndApply keeps both current): the ini may carry choices already.
   PushPresetGates(*g_state, g_state->settings);
-  uplift::fg_host::Configure(g_state->settings.add_frame_generation, g_state->addon_directory);
+  nexus::fg_host::Configure(g_state->settings.add_frame_generation, g_state->addon_directory);
   if (g_state->settings.add_frame_generation) StartPresentationObservation();
   addon::EnsureFgPresetHook();  // the watchdog waits for nvapi64.dll, before any NvAPI caller
   addon::slfg::EnsureSlFgHooks();  // share the feature hook; later exports are caught by GetProcAddress
@@ -4460,7 +4460,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
 
   addon::SetNvfp4AssetsDirectory(g_state->addon_directory);
   g_state->game_directory = g_state->game_exe_path.parent_path();
-  // NGX data and the crash markers all share the same UPLIFT_STATE_DIR override.
+  // NGX data and the crash markers all share the same NEXUS_STATE_DIR override.
   g_state->ngx_data_directory = state_directory / L"ngx";
 
   // Read before DlssUnavailableReason decides whether a DLSS placement
@@ -4471,9 +4471,9 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
     g_state->settings.dlss_placement_blocked = true;
   }
 
-  // Direct3D 9 devices run NR in gitc-uplift-helper64.exe, which lies next to this add-on; the front is the one
-  // gitc-uplift.addon32 uses. The 9Ex pending marker is checked here, before the settings text the helper reads is made.
-  g_state->front.emplace("gitc-uplift.addon64", g_state->addon_directory, g_state->game_directory, state_directory, g_state->game_exe_path);
+  // Direct3D 9 devices run NR in XY-Nexus-helper64.exe, which lies next to this add-on; the front is the one
+  // XY-Nexus.addon32 uses. The 9Ex pending marker is checked here, before the settings text the helper reads is made.
+  g_state->front.emplace("XY-Nexus.addon64", g_state->addon_directory, g_state->game_directory, state_directory, g_state->game_exe_path);
   if (std::optional<std::string> warning = g_state->front->CheckExMarker(&g_state->settings, &g_state->config)) {
     warnings.push_back(std::move(*warning));
   }
@@ -4529,7 +4529,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   // Native Vulkan NR is torn down in the vkDestroyDevice detour, before ReShade drops the device.
   vk::DeviceHook::SetDestroyCallback(&OnVulkanDeviceDestroyed);
   addon::host::InstallDeviceHookWithoutVulkanEvents(*g_state, reshade_vulkan_events, &warnings);
-  // Uplift is pinned now (the NGX hooks, the detour), so ReShade's module is too.
+  // Nexus is pinned now (the NGX hooks, the detour), so ReShade's module is too.
   if (hooks_started || vk::DeviceHook::Installed()) {
     addon::host::PinReshade(reshade_module);
   }
@@ -4576,9 +4576,9 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
     g_state->tracking_registered = true;
   }
   // No register_overlay: the panel is its own window (reshade_overlay above). A tab in ReShade's strip would draw the
-  // same rows a second time and leave "GITC Uplift" in the strip ReShade shows for every add-on.
+  // same rows a second time and leave "XY Nexus" in the strip ReShade shows for every add-on.
 
-  nr::Logf(nr::LogLevel::INFO, "Uplift {} registered (build {}, ReShade API {}, Dear ImGui {}, ReShade {})", UPLIFT_VERSION, UPLIFT_BUILD_ID,
+  nr::Logf(nr::LogLevel::INFO, "Nexus {} registered (build {}, ReShade API {}, Dear ImGui {}, ReShade {})", NEXUS_VERSION, NEXUS_BUILD_ID,
            RESHADE_API_VERSION, IMGUI_VERSION_NUM,
            (reshade_version ? addon::FormatModuleVersion(*reshade_version) : std::string("of unknown version")));
   nr::Logf(nr::LogLevel::INFO, "DLSS placements: {}",
@@ -4596,7 +4596,7 @@ extern "C" __declspec(dllexport) void AddonUninit(HMODULE addon_module, HMODULE 
     const std::unique_lock lock(g_state->mutex);
     g_state->smooth_motion_profile.Drain(g_state->game_exe_path, g_state->config);
   }
-  // With the NGX hooks running Uplift is pinned: its detours and events live as long as the process,
+  // With the NGX hooks running Nexus is pinned: its detours and events live as long as the process,
   // so it stays registered (ReShade 6.5.1+ keeps it; older versions keep its events, not its tab).
   // The Vulkan, Streamline and Reflex hooks also keep their detours and events for the process.
   if (KeepsAddonRegistered()) return;
@@ -4616,7 +4616,7 @@ __declspec(noinline) void PrepareFrameGenerationImports(HMODULE module) {
   if (n && n < std::size(path)) {
     if (wchar_t* slash = wcsrchr(path, L'\\')) {
       slash[1] = L'\0';
-      if (wcscat_s(path, L"ReShade.ini") == 0 && GetPrivateProfileIntW(L"Uplift", L"AddFrameGeneration", 0, path) != 0)
+      if (wcscat_s(path, L"ReShade.ini") == 0 && GetPrivateProfileIntW(L"Nexus", L"AddFrameGeneration", 0, path) != 0)
         addon::streamline::PrepareEarlyImports(module);
     }
   }

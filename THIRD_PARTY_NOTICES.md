@@ -16,7 +16,7 @@ weight loader) and the hook in `src/addon/nvfp4_hook.cpp` derive from the NVFP4 
 v0.9.0 (https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass). That work is licensed under the
 GNU General Public License v3.0. Its full licence is retained in `LICENSES/NVFP4-GPL-3.0.txt`.
 The trained weight files are not committed: the user supplies them in
-`gitc-uplift.addon64`'s directory under `nvfp4/`. Source: https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass
+`XY-Nexus.addon64`'s directory under `nvfp4/`. Source: https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass
 
 ## openNR (MIT) — Copyright (c) 2026 Carlos Lopez Jr.
 Snippet loading, caller-identity spoof and NGX parameter-provider logic in `src/nr/snippet.cpp`
@@ -51,7 +51,7 @@ MFG Unlocker DLL into `third_party/_deps/mfgunlocker/` (ignored by git), and
 the DLL against published SHA-256 checksums and every program against that release's manifest.
 The matching source contracts validate CUDA parameters, layer geometry and kernel identities.
 `release-info.json` and the build's `xmx-inputs/input-provenance.json` record the exact release,
-commit and payload digests. Do not redistribute `gitc-uplift.addon64`.
+commit and payload digests. Do not redistribute `XY-Nexus.addon64`.
 
 No Intel XeSS SDK binary, model weights or tensors are included. The mode uses the `libxess_fg.dll`
 and `libxell.dll` the user supplies beside the add-on. Intel and XeSS are trademarks of Intel
@@ -76,7 +76,7 @@ the XeFG/XeLL types the XMX generator drives.
 
 ## ReShade add-on API headers (BSD-3-Clause) — Copyright (C) 2014 Patrick Mours
 `include/` of https://github.com/crosire/reshade at tag v6.8.0, fetched into `third_party/_deps/reshade/` at build
-time. The API is header-only, so its inline code is compiled into `gitc-uplift.addon64` and `gitc-uplift.addon32`. Not redistributed as source.
+time. The API is header-only, so its inline code is compiled into `XY-Nexus.addon64` and `XY-Nexus.addon32`. Not redistributed as source.
 
 ## Dear ImGui (MIT) — Copyright (c) 2014-2023 Omar Cornut
 `imgui.h` and the `imconfig.h` it includes, at the revision ReShade v6.8.0 pins, sparse-fetched into
@@ -91,7 +91,7 @@ Source: https://bottosson.github.io/posts/oklab/
 ## MinHook (BSD-2-Clause) — Copyright (C) 2009-2017 Tsuda Kageyu; Hacker Disassembler Engine 32/64 C — Copyright (c) 2008-2009 Vyacheslav Patkov
 `include/` and `src/` of https://github.com/TsudaKageyu/minhook at commit 8fda4f5481fed5797dc2651cd91e238e9b3928c6 (the
 commit ReShade v6.8.0's `deps/minhook` submodule records), fetched into `third_party/_deps/minhook/` at build time and
-compiled into `gitc-uplift.addon64` and `gitc-uplift.addon32`. Its licence, reproduced in full:
+compiled into `XY-Nexus.addon64` and `XY-Nexus.addon32`. Its licence, reproduced in full:
 
 ```text
 MinHook - The Minimalistic API Hooking Library for x64/x86

@@ -23,7 +23,7 @@
 #include "vk/interop.hpp"
 #include "vk/loader.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 // The game API's name in the Vulkan bridge's texts ("The Vulkan bridge stopped: ...").
 inline constexpr std::string_view VK_BRIDGE_LABEL = "Vulkan";
@@ -64,19 +64,19 @@ class VkBridge final : public PrivateDeviceBridge {
   // surfaces are retired. `enabled` false forgets failed shares.
   // While `running` and the frame has no problem, the opening global barrier is recorded here, into the runtime queue's
   // immediate list, in the present event and so before ReShade records its effects: everything the game submitted on that queue finishes before
-  // the effects (which Uplift's early flushes submit without the game's present semaphores) and before the copy in.
+  // the effects (which Nexus's early flushes submit without the game's present semaphores) and before the copy in.
   BridgeFrame BeginFrame(vk::GameHost& host, const VkImageInfo& back_buffer, bool enabled, bool running, std::chrono::steady_clock::time_point now);
   // One bridged recording. True when NR's result reached `back_buffer`. Nothing runs after the latch, while the ring is busy (which includes a
   // CPU-ordered recording of an earlier frame still in flight after its 2 s wait ran out: both count in BusySkips), without a shared copy, or without an
-  // immediate command list. `entry_state`: the back buffer's state in the calling event. `motion`: this frame's UPLIFT_MV (RG16F; image null: none), or,
+  // immediate command list. `entry_state`: the back buffer's state in the calling event. `motion`: this frame's NEXUS_MV (RG16F; image null: none), or,
   // with `motion_is_dlss`, DLSS's vectors copied in the game's frame (RG16F at the motion region's own size, SHADER_READ_ONLY_OPTIMAL):
   // the private device binds them as DLSS's copied vectors (the full subrect, a scale of (1, 1)).
-  // `present_host`: when the game presents from a queue other than the one Uplift records on: that queue is flushed and waited for
+  // `present_host`: when the game presents from a queue other than the one Nexus records on: that queue is flushed and waited for
   // on the CPU (2 s), once per frame (BeginFrame starts a frame), after the skip checks above and before the first thing that could submit work (the
   // copy in, or a motion share's retire fence, which flushes the immediate list); false (this frame goes without NR) when that timed out or failed.
   bool Run(vk::GameHost& host, const VkImageInfo& back_buffer, vk::Usage entry_state, const VkImageInfo& motion, const Recorder& record,
            vk::GameHost* present_host = nullptr, bool motion_is_dlss = false);
-  // At the end of the effects: UPLIFT_MASK into the shared mask, for the next Run's targets.mask.
+  // At the end of the effects: NEXUS_MASK into the shared mask, for the next Run's targets.mask.
   void CopyMask(vk::GameHost& host, const VkImageInfo& mask);
   void ReleaseMask(vk::GameHost& host);
   // As D3D11Bridge::Stop: no new wait is ever queued again, and both fences are signalled from the CPU up to the highest value a
@@ -174,4 +174,4 @@ class VkBridge final : public PrivateDeviceBridge {
   std::string latch_;                // set once: the bridge stopped for the session
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

@@ -1,5 +1,5 @@
-#ifndef UPLIFT_LOOK_COMMON_HLSLI
-#define UPLIFT_LOOK_COMMON_HLSLI
+#ifndef NEXUS_LOOK_COMMON_HLSLI
+#define NEXUS_LOOK_COMMON_HLSLI
 
 #include "change_common.hlsli"
 
@@ -161,4 +161,4 @@ float PeakAround(Texture2D<float> peaks, uint2 image, uint level, uint2 pixel) {
              max(peaks.Load(int3(base + int2(first.x, last.y), 0)), peaks.Load(int3(base + last, 0))));
 }
 
-#endif  // UPLIFT_LOOK_COMMON_HLSLI
+#endif  // NEXUS_LOOK_COMMON_HLSLI

@@ -3,7 +3,7 @@
 #include "addon/reshade_api.hpp"
 #include "client/d3d12_client.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // client::D3D12Host on ReShade's API, on the present queue's immediate command list (on Direct3D 12 the effect runtime's queue is the game's
 // own, so the present event's and the effect events' queues are the same). Barriers and copies are command_list::barrier and copy_resource, which record
@@ -26,4 +26,4 @@ class ReshadeD3D12Host final : public client::D3D12Host {
   reshade::api::command_list* list_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

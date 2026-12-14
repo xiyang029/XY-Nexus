@@ -20,7 +20,7 @@
 #include "addon/frame_rate.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon::slfg {
+namespace nexus::addon::slfg {
 namespace {
 
 // ---- The Streamline ABI this file speaks (sl_dlss_g.h, the pinned SDK's own headers) ----
@@ -981,4 +981,4 @@ void RefreshFromPanel() {
   LogSlResult(PanelFgOffWanted() ? "FG multiplier Off: live replay" : "live game-request replay", result);
 }
 
-}  // namespace uplift::addon::slfg
+}  // namespace nexus::addon::slfg

@@ -1,6 +1,6 @@
 #include "addon/before_fg_device.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 using text::BeforeFgNote;
 
@@ -163,4 +163,4 @@ void DrainBeforeFgHelper(BeforeFgDevice& device, bool early_active) {
   device.outer_owns_frame = false;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

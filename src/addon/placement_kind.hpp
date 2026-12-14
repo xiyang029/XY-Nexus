@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Where NR runs. In its own header so the 32-bit add-on, which has no NGX headers, can read the 64-bit helper's placement (ipc::Status::placement).
 enum class Placement : uint8_t {
@@ -17,4 +17,4 @@ enum class Placement : uint8_t {
   return placement == Placement::AFTER_DLSS || placement == Placement::BEFORE_UPSCALING;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

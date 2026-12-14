@@ -20,7 +20,7 @@
 #include "ipc/protocol.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
 // A 32-bit Direct3D 10 device's frames use bridge::KeyedRelay and D3D11Client, with FENCED transport to the helper.
 // Keyed mutexes stay within the game process; cross-process synchronisation uses shared fences. The game side uses native copy,
@@ -53,11 +53,11 @@ class D3D10Client {
   // The FRAME reply's news, D3D11Client::Apply's: True when the transport changed (the relay device could not open the helper's fences:
   // the caller DETACHes and ATTACHes afresh with Kind()). Then flushes the relay.
   bool Apply(const ipc::Reply& reply, NrLink& link);
-  // One RUN: the back buffer (and `motion`, this frame's UPLIFT_MV, FENCED only) into the keyed textures, D3D11Client::Run
+  // One RUN: the back buffer (and `motion`, this frame's NEXUS_MV, FENCED only) into the keyed textures, D3D11Client::Run
   // on the relay's side, the keys back, and NR's result into `back_buffer` when it wrote. True when NR's result reached `back_buffer`.
   bool Run(ID3D10Resource* back_buffer, ID3D10Resource* motion, addon::TriggerPoint point, NrLink& link);
   [[nodiscard]] bool LastRunSent() const { return run_sent_; }  // the last Run put a RUN on the wire
-  // At the end of the effects: UPLIFT_MASK through a keyed mask into the D3D11 client's shared mask (FENCED only). A mask the helper could
+  // At the end of the effects: NEXUS_MASK through a keyed mask into the D3D11 client's shared mask (FENCED only). A mask the helper could
   // not share is not handed over again until NR is re-enabled.
   void CopyMask(ID3D10Resource* mask, NrLink& link);
   void ReleaseMask();
@@ -95,7 +95,7 @@ class D3D10Client {
   Keyed color_;
   Keyed mask_;
   Keyed motion_;
-  bridge::MotionShareKeep motion_keep_;  // the run of recordings without UPLIFT_MV while motion_ is held
+  bridge::MotionShareKeep motion_keep_;  // the run of recordings without NEXUS_MV while motion_ is held
   std::optional<ShareFailure> color_failure_;
   std::optional<ShareFailure> mask_failure_;
   std::optional<ShareFailure> motion_failure_;
@@ -103,4 +103,4 @@ class D3D10Client {
   bool run_sent_ = false;
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

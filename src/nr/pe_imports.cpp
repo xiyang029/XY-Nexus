@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstring>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 void** FindImportAddress(HMODULE module, const char* import_name) {
   if (module == nullptr || import_name == nullptr) return nullptr;
@@ -60,4 +60,4 @@ void** FindImportAddress(HMODULE module, const char* import_name) {
   return nullptr;
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

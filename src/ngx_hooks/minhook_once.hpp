@@ -5,7 +5,7 @@
 #include <array>
 #include <cstddef>
 
-namespace uplift::hooks {
+namespace nexus::hooks {
 
 #if defined(_WIN64)
 // How many jumps BehindPatch follows beyond the code a hot-patch leads to, and so how many places it can name.
@@ -27,7 +27,7 @@ void HoldMinHook();
 [[nodiscard]] MH_STATUS ReleaseMinHook();
 
 #if defined(_WIN64)
-// Another tool's patch on a function, as a hook of Uplift's should meet it: the tool may check its patch on every call (MFG Unlocker does, and refuses
+// Another tool's patch on a function, as a hook of Nexus's should meet it: the tool may check its patch on every call (MFG Unlocker does, and refuses
 // the call when it changed), so no byte of the patch may change while anything behind it can be hooked.
 struct ToolPatch {
   std::array<void*, BEHIND_PATCH_PLACES> code = {};  // where to hook, in the order to try; null past the last, all null without a patch
@@ -47,4 +47,4 @@ struct ToolPatch {
 [[nodiscard]] ToolPatch BehindPatch(const void* entry);
 #endif
 
-}  // namespace uplift::hooks
+}  // namespace nexus::hooks

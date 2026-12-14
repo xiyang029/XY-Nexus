@@ -6,7 +6,7 @@
 #include "addon/fg_input.hpp"
 #include "ui/overlay.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // HUD-less (design §1, §5): the one place a Present-stage recording reports. Every route calls these, so each Present drops
 // its image's replacement before NR can note again, and only an image NR actually changed is noted.
@@ -23,4 +23,4 @@ void ReportPresentPasses(ui::OverlayView::Activity& activity, FgInput& input, ui
 // `counts`: see FgInput::Drop.
 void DropPresented(FgInput& input, uint64_t back_buffer, bool counts = true) noexcept;
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

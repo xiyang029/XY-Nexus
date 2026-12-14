@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
-// HUD-less (design §1): which backbuffer images Uplift's NR changed before frame generation, and what DLSS-G's
+// HUD-less (design §1): which backbuffer images Nexus's NR changed before frame generation, and what DLSS-G's
 // evaluate does with the game's HUD-less image for each. No graphics calls: images are compared by their native
 // handles (ID3D12Resource* or VkImage).
 
@@ -51,7 +51,7 @@ class FgInput {
   void Note(uint64_t image, std::chrono::steady_clock::time_point now, Replacement replacement = {}, HudInputs inputs = {});
   // At DLSS-G's evaluate: `backbuffer` is DLSSG.Backbuffer, `game_hudless` and `game_opacity` the block's images.
   FgDecision Decide(uint64_t backbuffer, uint64_t game_hudless, uint64_t game_opacity, bool hide, std::chrono::steady_clock::time_point now);
-  // DLSS-G was seen reading an image Uplift's NR changed within the limit.
+  // DLSS-G was seen reading an image Nexus's NR changed within the limit.
   bool FrameGenerationReads(std::chrono::steady_clock::time_point now) const noexcept;
   // Any image noted within the limit: the evaluate's first, lock-free test.
   bool AnyRecent(std::chrono::steady_clock::time_point now) const noexcept;
@@ -99,4 +99,4 @@ class FgInput {
 // "used", "hidden (reason)" or "left as it is (reason)": Details' value and the INFO line's.
 std::string HudlessLine(HudlessAction action, std::string_view reason);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

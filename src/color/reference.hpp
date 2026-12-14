@@ -5,7 +5,7 @@
 
 #include "color/encoding.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
 // CPU reference of shaders/color_common.hlsli. It is the oracle the GPU tests compare against,
 // so every function here has a same-named HLSL twin with the same maths.
@@ -97,4 +97,4 @@ struct GovernorSettings {
 [[nodiscard]] ExposureState GovernExposure(ExposureState previous, float anchor, float frame_seconds, bool snap,
                                            const GovernorSettings& settings);
 
-}  // namespace uplift::color
+}  // namespace nexus::color

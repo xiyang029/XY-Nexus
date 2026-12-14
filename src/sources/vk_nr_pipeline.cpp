@@ -17,7 +17,7 @@
 #include "nr/vk_handles.hpp"
 #include "sources/pipeline_rules.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 namespace {
 
 constexpr uint64_t MODEL_BYTES_PER_PIXEL = 8u;   // RGBA16F
@@ -397,7 +397,7 @@ void VkNrPipeline::ReleaseIntermediates() {
 }
 
 void VkNrPipeline::RetirePresent() {
-  // Used in Uplift's own command buffers on ReShade's queue alone, which no completion token covers.
+  // Used in Nexus's own command buffers on ReShade's queue alone, which no completion token covers.
   RetireReshadeImage(present_.staging, present_.last_use);
   RetireReshadeImage(present_.color, present_.last_use);
   RetireReshadeImage(present_.stand_in, present_.last_use);
@@ -983,7 +983,7 @@ PipelineResult VkNrPipeline::RecordAfterDlssImpl(VkCommandBuffer buffer, const V
   NoteMeterBasis(part.slice.stage, target.encoding, input_scale);
   const ExposureChoice exposure = ChooseExposure(target.encoding, target.exposure, target.exposure_factor);
 
-  // 1. The opening barrier: DLSS's write of the Output (and whatever else the game recorded before) is visible to Uplift's reads and writes, and A, B, the
+  // 1. The opening barrier: DLSS's write of the Output (and whatever else the game recorded before) is visible to Nexus's reads and writes, and A, B, the
   // change field, the zero motion and the look's surfaces move UNDEFINED -> GENERAL (their contents are rewritten in full every recording).
   const std::array<const vk::NrImage*, 9> opened = {&set_->intermediates.a, &set_->intermediates.b, &set_->intermediates.zero_motion, &set_->intermediates.change,
                                                     &set_->intermediates.canvas_motion, &set_->faces.twin,
@@ -1083,7 +1083,7 @@ PipelineResult VkNrPipeline::RecordAfterDlssImpl(VkCommandBuffer buffer, const V
   }
 
   // 5. Compose the change field in place, with the original pixel read from the Output itself, then the closing barrier: whatever the
-  // game does next sees Uplift's writes, whatever source stage its own barrier names.
+  // game does next sees Nexus's writes, whatever source stage its own barrier names.
   if (!color_.RecordDecode(buffer, slot,
                            {.target = output.ImageView,
                             .target_format = output.Format,
@@ -1204,7 +1204,7 @@ PipelineResult VkNrPipeline::RecordPreSr(VkCommandBuffer buffer, const VkDlssTar
                                                      &set_->faces.atlas, &set_->faces.fill};
   OpenRecording(buffer, opened, true);
 
-  // 2. Encode the region straight from the game's Color, resampled and mirror-padded when needed; no Uplift copy of it, and no
+  // 2. Encode the region straight from the game's Color, resampled and mirror-padded when needed; no Nexus copy of it, and no
   // transition of it.
   const MotionSource motion_source = (use_zero_motion ? MotionSource::NONE : MotionSource::DIRECT);
   const color::VkEncodePass encode = {
@@ -1442,7 +1442,7 @@ bool VkNrPipeline::ConvertLaunchpadMotion(VkCommandBuffer buffer, const VkPresen
   present_.launchpad_last_use = slot_marks_[slot];
   next_slot_ = (slot + 1u) % color::VkColorPipeline::RING_SLOTS;
   // Its contents are rewritten in full: UNDEFINED -> GENERAL, the copy, then handed to NGX in SHADER_READ_ONLY_OPTIMAL as a game's own vectors are.
-  // UPLIFT_MV holds back-buffer pixels: times MotionScale, and times image / region into the work image's pixels (Resolution below Full), as Direct3D 12's.
+  // NEXUS_MV holds back-buffer pixels: times MotionScale, and times image / region into the work image's pixels (Resolution below Full), as Direct3D 12's.
   const std::array<const vk::NrImage*, 1> opened = {&present_.launchpad};
   OpenRecording(buffer, opened, false);
   const bool recorded = color_.RecordMotion(buffer, slot,
@@ -1669,4 +1669,4 @@ PipelineResult VkNrPipeline::RecordPresent(VkCommandBuffer buffer, const VkPrese
   return result;
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

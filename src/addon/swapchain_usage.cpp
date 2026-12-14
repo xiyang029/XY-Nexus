@@ -7,11 +7,11 @@
 #include <cstdint>
 
 #include "addon/reshade_api.hpp"
-#include "addon/uplift_catch.hpp"
+#include "addon/nexus_catch.hpp"
 #include "nr/log.hpp"
 #include "vk/frame.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 namespace api = reshade::api;
@@ -22,7 +22,7 @@ std::atomic<bool> g_fullscreen_skip_logged{false};
 std::atomic<bool> g_d3d9ex_requested{false};  // 1.1.5: NoteD3D9ExRequested
 std::atomic<bool> g_d3d9ex_windowed_logged{false};
 
-// Vulkan only, and no Uplift lock, ever (Plan 10 C-1): ReShade raises this inside vkCreateSwapchainKHR, and other APIs' swap chains pass through
+// Vulkan only, and no Nexus lock, ever (Plan 10 C-1): ReShade raises this inside vkCreateSwapchainKHR, and other APIs' swap chains pass through
 // it too. Returning true makes ReShade rebuild the create info from `desc`; the round trip keeps every other field and every unmapped usage bit
 // (vulkan_hooks_swapchain.cpp:220-255, vulkan_impl_type_convert.cpp:860-910), except for a swap chain that asks for exclusive fullscreen (below).
 bool OnCreateSwapchain(api::device_api device_api, api::swapchain_desc& desc, void* /*hwnd*/) {
@@ -36,7 +36,7 @@ bool OnCreateSwapchain(api::device_api device_api, api::swapchain_desc& desc, vo
       desc.fullscreen_refresh_rate = 0.f;
       if (!g_d3d9ex_windowed_logged.exchange(true, std::memory_order_relaxed)) {
         nr::Log(nr::LogLevel::INFO,
-                "Direct3D 9Ex: the game asks for exclusive fullscreen, which ReShade cannot create as a Direct3D 9Ex device; Uplift runs it as a "
+                "Direct3D 9Ex: the game asks for exclusive fullscreen, which ReShade cannot create as a Direct3D 9Ex device; Nexus runs it as a "
                 "window of the same size instead (borderless)");
       }
       return true;
@@ -58,7 +58,7 @@ bool OnCreateSwapchain(api::device_api device_api, api::swapchain_desc& desc, vo
     }
     return true;
   }
-  UPLIFT_CATCH("create_swapchain", false)
+  NEXUS_CATCH("create_swapchain", false)
 }
 
 }  // namespace
@@ -72,4 +72,4 @@ void RegisterCreateSwapchainEvent(bool desc_has_fullscreen_state) {
   reshade::register_event<reshade::addon_event::create_swapchain>(&OnCreateSwapchain);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

@@ -10,7 +10,7 @@
 #include "text/timeout_messages.hpp"
 #include "vk/format.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -111,7 +111,7 @@ void VkBridge::LatchVulkan(std::string_view failure) {
 
 void VkBridge::NoteTimeout(uint32_t* consecutive, std::string_view what) {
   if (++*consecutive >= MAX_CONSECUTIVE_TIMEOUTS) {
-    LatchVulkan(uplift::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
+    LatchVulkan(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
   }
 }
 
@@ -154,7 +154,7 @@ BridgeFrame VkBridge::BeginFrame(vk::GameHost& host, const VkImageInfo& back_buf
       Retire(host, &color_);
       std::string failure;
       if (CreateShared(back_buffer.size, shared_format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, format->bytes_per_pixel,
-                       L"Uplift shared back buffer", &color_, &failure)) {
+                       L"Nexus shared back buffer", &color_, &failure)) {
         color_failure_.reset();
       } else {
         color_failure_ = ShareFailure{.size = back_buffer.size, .format = back_buffer.format, .cause = std::move(failure)};
@@ -175,7 +175,7 @@ BridgeFrame VkBridge::BeginFrame(vk::GameHost& host, const VkImageInfo& back_buf
   if (!problem_.empty()) return {.size = back_buffer.size, .format = back_buffer.format, .problem = problem_};
   if (running && host.Valid()) {
     // The present event comes before ReShade records its effects, so this barrier leads the immediate list. It orders
-    // the game's whole frame on this queue before the effects (Uplift's Signal flushes them without the game's present semaphores) and before
+    // the game's whole frame on this queue before the effects (Nexus's Signal flushes them without the game's present semaphores) and before
     // the copy in, at every trigger point.
     vk::RecordOpeningBarrier(host);
   }
@@ -259,7 +259,7 @@ bool VkBridge::Run(vk::GameHost& host, const VkImageInfo& back_buffer, vk::Usage
         return false;
     }
   }
-  // LaunchPad's UPLIFT_MV, or DLSS's copied vectors, shared like the mask (the shared-texture flags). Kept through a run of up to MOTION_KEEP_PRESENTS
+  // LaunchPad's NEXUS_MV, or DLSS's copied vectors, shared like the mask (the shared-texture flags). Kept through a run of up to MOTION_KEEP_PRESENTS
   // recordings without one, and retired past it; a kept share is not copied into, bound or stamped, so it holds only its last use.
   ID3D12Resource* motion12 = nullptr;
   if (motion.image != VK_NULL_HANDLE && motion.format == DXGI_FORMAT_R16G16_FLOAT && motion.samples == 1u) {
@@ -268,13 +268,13 @@ bool VkBridge::Run(vk::GameHost& host, const VkImageInfo& back_buffer, vk::Usage
       if (!(motion_failure_ && motion_failure_->Matches(motion.size, DXGI_FORMAT_R16G16_FLOAT))) {
         std::string failure;
         if (CreateShared(motion.size, DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS,
-                         4u, L"Uplift shared motion", &motion_, &failure)) {
+                         4u, L"Nexus shared motion", &motion_, &failure)) {
           motion_failure_.reset();
         } else {
           // Logged once: not retried for this size.
           motion_failure_ = ShareFailure{.size = motion.size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = failure};
           nr::Logf(nr::LogLevel::WARN, "{} could not be shared with the private Direct3D 12 device ({}); NR runs without {} motion",
-                   (motion_is_dlss ? "DLSS's motion vectors" : uplift::text::UPLIFT_MOTION_TEXTURE), failure, (motion_is_dlss ? "DLSS's" : "LaunchPad's"));
+                   (motion_is_dlss ? "DLSS's motion vectors" : nexus::text::NEXUS_MOTION_TEXTURE), failure, (motion_is_dlss ? "DLSS's" : "LaunchPad's"));
         }
       }
     }
@@ -436,10 +436,10 @@ void VkBridge::CopyMask(vk::GameHost& host, const VkImageInfo& mask) {
     if (mask_failure_ && mask_failure_->Matches(mask.size, format->view_format)) return;
     std::string failure;
     if (!CreateShared(mask.size, format->view_format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS,
-                      format->bytes_per_pixel, L"Uplift shared mask", &mask_, &failure)) {
+                      format->bytes_per_pixel, L"Nexus shared mask", &mask_, &failure)) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = mask.size, .format = format->view_format, .cause = failure};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with the private Direct3D 12 device (DXGI_FORMAT {}, {})",
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with the private Direct3D 12 device (DXGI_FORMAT {}, {})",
                static_cast<int>(format->view_format), failure);
       return;
     }
@@ -517,4 +517,4 @@ std::string VkBridge::StatusLine(std::string_view route_reason) const {
   return line;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

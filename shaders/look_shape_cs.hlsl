@@ -27,16 +27,16 @@ cbuffer ShapeConstants : register(b0) {
   float max_color;
 };
 
-static const uint SHAPE_FLAG_SDR = UPLIFT_SHAPE_FLAG_SDR;
-static const uint SHAPE_FLAG_STABILIZED = UPLIFT_SHAPE_FLAG_STABILIZED;  // t2 holds this frame's stabilised levels
-static const uint SHAPE_FLAG_DETAIL = UPLIFT_SHAPE_FLAG_DETAIL;      // t4 holds this frame's stabilised fine band
+static const uint SHAPE_FLAG_SDR = NEXUS_SHAPE_FLAG_SDR;
+static const uint SHAPE_FLAG_STABILIZED = NEXUS_SHAPE_FLAG_STABILIZED;  // t2 holds this frame's stabilised levels
+static const uint SHAPE_FLAG_DETAIL = NEXUS_SHAPE_FLAG_DETAIL;      // t4 holds this frame's stabilised fine band
 
 Texture2D<float4> gauss_atlas : register(t0);
 Texture2D<float> peak_atlas : register(t1);
 Texture2D<float4> history_atlas : register(t2);
 Texture2D<float2> basis_texture : register(t3);
 Texture2D<float4> detail_texture : register(t4);
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> change_texture : register(u0);
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> change_texture : register(u0);
 
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID) {
@@ -47,7 +47,7 @@ void main(uint3 id : SV_DispatchThreadID) {
   float4 stable_low = low;
   if ((flags & SHAPE_FLAG_STABILIZED) != 0u) {
     stable_low = LowPass(history_atlas, image, levels, low_level, id.xy, true,
-                         (flags & UPLIFT_SHAPE_FLAG_PACKED_HISTORY) != 0u);
+                         (flags & NEXUS_SHAPE_FLAG_PACKED_HISTORY) != 0u);
   }
   float4 high = float4(change.xyz - low.xyz, 0.f);
   if ((flags & SHAPE_FLAG_DETAIL) != 0u) {

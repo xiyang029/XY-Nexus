@@ -7,7 +7,7 @@
 #include "look/look_math.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
 // faces_cs.hlsl's identical constant layout in the D3D12 and Vulkan pipelines.
 [[nodiscard]] inline std::array<uint32_t, 16> FacesConstants(nr::Size size, uint32_t levels, uint32_t mode, uint32_t level,
@@ -18,4 +18,4 @@ namespace uplift::color {
           parameters.speck_radius, bits(parameters.fill_level), bits(parameters.fill_tolerance)};
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

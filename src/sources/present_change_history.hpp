@@ -2,7 +2,7 @@
 
 #include "sources/motion_source.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 struct ChangeStabilizeInput {
   bool reset;
@@ -36,4 +36,4 @@ class PresentChangeHistory {
   bool missed_ = false;
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

@@ -7,7 +7,7 @@
 #include "nr/d3d11_handles.hpp"
 #include "nr/keys.hpp"
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 namespace {
 
@@ -143,4 +143,4 @@ bool ResetMerger::Filter(bool game_reset, std::chrono::steady_clock::time_point 
   return true;
 }
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

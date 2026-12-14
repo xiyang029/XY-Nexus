@@ -14,7 +14,7 @@ struct ResourceTag;
 struct ViewportHandle;
 }
 
-namespace uplift::addon::streamline {
+namespace nexus::addon::streamline {
 
 // Borrowed pointers to VkForward are valid only while its forwarding scope is alive.
 // An unclaimed scope must complete release_tick, which takes the add-on lock, before it may destroy this object.
@@ -92,4 +92,4 @@ std::string_view ModeName(FgMode mode);
   return FrameGenerationActive(mode, detected || owns_frame);
 }
 
-}  // namespace uplift::addon::streamline
+}  // namespace nexus::addon::streamline

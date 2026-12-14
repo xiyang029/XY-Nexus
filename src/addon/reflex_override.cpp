@@ -16,7 +16,7 @@
 #include "ngx_hooks/minhook_once.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon::reflex {
+namespace nexus::addon::reflex {
 namespace {
 
 using SetSleepModeFn = decltype(&NvAPI_D3D_SetSleepMode);
@@ -280,4 +280,4 @@ LiveState ReadLiveState(IUnknown* device) noexcept try {
   return {};
 }
 
-}  // namespace uplift::addon::reflex
+}  // namespace nexus::addon::reflex

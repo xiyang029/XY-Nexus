@@ -26,7 +26,7 @@
 #include "nr/pe_imports.hpp"
 #include "nr/process_modules.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 namespace {
 
 using InitExt = NVSDK_NGX_Result(NVSDK_CONV*)(
@@ -65,19 +65,19 @@ using CoreVulkanShutdownFn = NVSDK_NGX_Result(NVSDK_CONV*)(VkDevice, uint32_t*);
 using CoreD3D12ShutdownFn = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12Device*, uint32_t*);
 // The loaded NGX core's module names, in the order a Vulkan binding adopts one.
 constexpr std::array<const wchar_t*, 2> CORE_MODULE_NAMES = {L"_nvngx.dll", L"nvngx.dll"};
-// The core's Shutdown1 for a Vulkan device Uplift initialised it on: its result and the initialisations left on that device.
-constexpr char CORE_VULKAN_SHUTDOWN_LINE[] = "NGX core VULKAN_Shutdown1 for a device Uplift initialised it on returned {:#010x} ({} left)";
-// The core's Shutdown1 for a Direct3D 12 device Uplift initialised it on: its result and the initialisations left on that device.
-constexpr char CORE_D3D12_SHUTDOWN_LINE[] = "NGX core D3D12_Shutdown1 for a device Uplift initialised it on returned {:#010x} ({} left)";
-// The core Uplift initialised a Direct3D 12 device on is no longer loaded when NR's context on it goes.
+// The core's Shutdown1 for a Vulkan device Nexus initialised it on: its result and the initialisations left on that device.
+constexpr char CORE_VULKAN_SHUTDOWN_LINE[] = "NGX core VULKAN_Shutdown1 for a device Nexus initialised it on returned {:#010x} ({} left)";
+// The core's Shutdown1 for a Direct3D 12 device Nexus initialised it on: its result and the initialisations left on that device.
+constexpr char CORE_D3D12_SHUTDOWN_LINE[] = "NGX core D3D12_Shutdown1 for a device Nexus initialised it on returned {:#010x} ({} left)";
+// The core Nexus initialised a Direct3D 12 device on is no longer loaded when NR's context on it goes.
 constexpr std::string_view CORE_D3D12_GONE_LINE = "NGX core already unloaded when NR left its Direct3D 12 device; no Shutdown1";
-// The core Uplift initialised a Vulkan device on is no longer loaded when the device goes.
+// The core Nexus initialised a Vulkan device on is no longer loaded when the device goes.
 constexpr std::string_view CORE_VULKAN_GONE_LINE = "NGX core already unloaded when its Vulkan device went; no Shutdown1";
 
-// Private data on a device whose NGX core Uplift initialised (force-loaded, or adopted for the D3D11
+// Private data on a device whose NGX core Nexus initialised (force-loaded, or adopted for the D3D11
 // bridge): the HMODULE of the core that initialised it, so the core is never initialised twice for one device and ShutdownD3D12Core shuts that
 // initialisation down with the same core.
-constexpr GUID UPLIFT_CORE_INIT_GUID = {0xfb71ea06, 0xb99c, 0x4d65, {0x9e, 0x59, 0x26, 0x19, 0x63, 0x62, 0x8b, 0x74}};
+constexpr GUID NEXUS_CORE_INIT_GUID = {0xfb71ea06, 0xb99c, 0x4d65, {0x9e, 0x59, 0x26, 0x19, 0x63, 0x62, 0x8b, 0x74}};
 
 // No header states either a log-callback offset or an image size: both figures were measured on the
 // shipped snippet images themselves (the NGX payload the driver drops beside the game), one pair
@@ -97,8 +97,8 @@ constexpr DWORD SNIPPET_310_9_16_FP16_IMAGE_SIZE = 0x10779000u;
 // The runtime's file name, which a copy in another folder keeps.
 constexpr wchar_t RUNTIME_FILE_NAME[] = L"nvngx_dlssnr.dll";
 
-// Another copy of the runtime is mapped from another file: Uplift loads its own beside it. Its file name, the game's copy, Uplift's copy.
-constexpr char OWN_COPY_LINE[] = "the game's copy of {} is mapped from {}; Uplift loads its own from {}";
+// Another copy of the runtime is mapped from another file: Nexus loads its own beside it. Its file name, the game's copy, Nexus's copy.
+constexpr char OWN_COPY_LINE[] = "the game's copy of {} is mapped from {}; Nexus loads its own from {}";
 
 struct ModuleReleaser {
   void operator()(HMODULE module) const { FreeLibrary(module); }
@@ -109,7 +109,7 @@ using ModuleReference = std::unique_ptr<std::remove_pointer_t<HMODULE>, ModuleRe
 
 // Every snippet export resolves its return address to a module and serves the
 // call only if that module's GetModuleFileNameW name contains "nvngx.dll".
-// Patching the snippet's import of that function makes Uplift's module answer
+// Patching the snippet's import of that function makes Nexus's module answer
 // "nvngx.dll". The snippet image, and so the slot, is process-wide: a non-null
 // slot means one Snippet holds the spoof.
 struct IdentitySpoof {
@@ -120,7 +120,7 @@ struct IdentitySpoof {
 
 IdentitySpoof identity_spoof;
 
-// The snippet's log-callback slot while Uplift's callback is patched in.
+// The snippet's log-callback slot while Nexus's callback is patched in.
 struct LogHook {
   void** slot = nullptr;
   void* original = nullptr;
@@ -131,8 +131,8 @@ LogHook log_hook;
 // Created-feature messages are emitted on the calling thread; worker logs cannot overwrite this call's evidence.
 thread_local std::string* created_network = nullptr;
 
-// The runtime modules this Uplift module mapped: the loaded Snippet's, and every module a
-// device loss abandoned. Read by IsUpliftRuntimeModule from game threads, hence the lock.
+// The runtime modules this Nexus module mapped: the loaded Snippet's, and every module a
+// device loss abandoned. Read by IsNexusRuntimeModule from game threads, hence the lock.
 struct OwnRuntimeModules {
   std::shared_mutex mutex;
   HMODULE live = nullptr;
@@ -143,7 +143,7 @@ OwnRuntimeModules own_runtime_modules;
 // Snippet::Load calls, counted for SnippetLoadCount.
 std::atomic<uint64_t> snippet_load_count{0u};
 
-// The Vulkan devices the NGX core was initialised for by Uplift, and the core module that initialised each, so a core is never initialised twice
+// The Vulkan devices the NGX core was initialised for by Nexus, and the core module that initialised each, so a core is never initialised twice
 // for one VkDevice and its initialisation is shut down when the device goes (the vkDestroyDevice detour): a new VkDevice at its address is a new device.
 struct VulkanCoreDevice {
   VkDevice device = VK_NULL_HANDLE;
@@ -179,13 +179,13 @@ static_assert(std::is_same_v<decltype(&SpoofedGetModuleFileNameW), decltype(&Get
               "SpoofedGetModuleFileNameW must match GetModuleFileNameW's signature");
 
 // A stale or self-referencing "original" must never be trusted as the
-// forward target: a leaked spoof from a prior Uplift instance can leave the
+// forward target: a leaked spoof from a prior Nexus instance can leave the
 // slot holding an address that no longer resolves to any loaded module (the
 // module that owned it was freed), or, if the add-on reloads at the same
 // base address, an address that is once again `&SpoofedGetModuleFileNameW`
 // in the *new* instance -- which would forward into itself forever. Refuse
 // both and forward to the real export instead.
-void* SafeOriginal(void* candidate, HMODULE uplift_module) {
+void* SafeOriginal(void* candidate, HMODULE nexus_module) {
   HMODULE resolved = nullptr;
   const BOOL resolved_ok = GetModuleHandleExW(
       GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -197,8 +197,8 @@ void* SafeOriginal(void* candidate, HMODULE uplift_module) {
     }
     return reinterpret_cast<void*>(&GetModuleFileNameW);
   }
-  if (resolved == uplift_module) {
-    Log(LogLevel::WARN, "the snippet's GetModuleFileNameW import already pointed at Uplift's own spoof "
+  if (resolved == nexus_module) {
+    Log(LogLevel::WARN, "the snippet's GetModuleFileNameW import already pointed at Nexus's own spoof "
                          "(a leaked prior instance); restoring the real export instead");
     return reinterpret_cast<void*>(&GetModuleFileNameW);
   }
@@ -206,7 +206,7 @@ void* SafeOriginal(void* candidate, HMODULE uplift_module) {
 }
 
 // NVIDIA calls this from the snippet's own worker threads as well as from
-// calls Uplift makes. It must never let a C++ exception unwind into NVIDIA
+// calls Nexus makes. It must never let a C++ exception unwind into NVIDIA
 // frames: on a snippet thread that reaches std::terminate with no useful
 // trail, and mid-unwind through a foreign frame it can leave a lock held or
 // state corrupted. Sinks may allocate (the default sink and ReShade
@@ -281,7 +281,7 @@ std::string ToUtf8(const std::filesystem::path& path) {
 
 }  // namespace
 
-bool IsUpliftRuntimeModule(HMODULE module) {
+bool IsNexusRuntimeModule(HMODULE module) {
   if (module == nullptr) return false;
   const std::shared_lock lock(own_runtime_modules.mutex);
   return module == own_runtime_modules.live
@@ -350,7 +350,7 @@ NVSDK_NGX_Result Snippet::Load(const SnippetConfig& config) {
   const MappedRuntimeDecision decision = DecideMappedRuntime(snippet_path, MappedRuntimeCopies(snippet_path));
   if (decision.rule == MappedRuntimeRule::SAME_FILE) {
     Logf(LogLevel::ERR,
-         "{} is already loaded in this game by another component, or stayed mapped after Uplift unloaded it; Uplift will "
+         "{} is already loaded in this game by another component, or stayed mapped after Nexus unloaded it; Nexus will "
          "not initialise it a second time (the loaded copy: {})",
          ToUtf8(snippet_path.filename()), ToUtf8(decision.same_file));
     return NVSDK_NGX_Result_FAIL_FeatureAlreadyExists;
@@ -420,7 +420,7 @@ NVSDK_NGX_Result Snippet::Load(const SnippetConfig& config) {
   if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                          reinterpret_cast<LPCWSTR>(&SpoofedGetModuleFileNameW), &caller)
       == FALSE) {
-    Log(LogLevel::ERR, "cannot resolve Uplift's own module for the caller-identity spoof");
+    Log(LogLevel::ERR, "cannot resolve Nexus's own module for the caller-identity spoof");
     return NVSDK_NGX_Result_FAIL_UnableToInitializeFeature;
   }
   // A stale or self-referencing slot value must never be trusted as the
@@ -571,11 +571,11 @@ void Snippet::ForgetVulkanDevice(VkDevice device) {
   {
     const std::scoped_lock lock(vulkan_core_devices.mutex);
     const auto found = std::ranges::find(vulkan_core_devices.devices, device, &VulkanCoreDevice::device);
-    if (found == vulkan_core_devices.devices.end()) return;  // Uplift never initialised the core for this device
+    if (found == vulkan_core_devices.devices.end()) return;  // Nexus never initialised the core for this device
     core = found->core;
     vulkan_core_devices.devices.erase(found);
   }
-  // Uplift's initialisation is shut down while the device and every layer on it are still whole, so nothing of the core's outlives the device:
+  // Nexus's initialisation is shut down while the device and every layer on it are still whole, so nothing of the core's outlives the device:
   // left initialised, the core's DLL detach at process exit called into the device after ReShade had freed it. The module is held for the call,
   // and skipped if it is already gone.
   HMODULE held = nullptr;
@@ -597,8 +597,8 @@ void Snippet::ShutdownD3D12Core(ID3D12Device* device) {
   if (device == nullptr) return;
   HMODULE core = nullptr;
   UINT core_size = sizeof(core);
-  if (FAILED(device->GetPrivateData(UPLIFT_CORE_INIT_GUID, &core_size, &core)) || core_size != sizeof(core)) return;  // Uplift never initialised it
-  device->SetPrivateData(UPLIFT_CORE_INIT_GUID, 0u, nullptr);  // forgotten first: a later context on this device initialises it again
+  if (FAILED(device->GetPrivateData(NEXUS_CORE_INIT_GUID, &core_size, &core)) || core_size != sizeof(core)) return;  // Nexus never initialised it
+  device->SetPrivateData(NEXUS_CORE_INIT_GUID, 0u, nullptr);  // forgotten first: a later context on this device initialises it again
   // As ForgetVulkanDevice: the core's own two-argument Shutdown1 for this device, the module held for the call and skipped if it is already gone.
   HMODULE held = nullptr;
   if (core == nullptr
@@ -631,7 +631,7 @@ void Snippet::Unload() {
   }
   if (state_ != SnippetState::UNLOADED) {
     // Restore both patches first: if another reference keeps the image mapped,
-    // it must not call into Uplift after Uplift unloads.
+    // it must not call into Nexus after Nexus unloads.
     RestorePatches();
     {
       const std::unique_lock lock(own_runtime_modules.mutex);
@@ -665,7 +665,7 @@ void Snippet::Unload() {
   vk_populate_parameters_ = nullptr;
   core_module_ = nullptr;
   core_path_.clear();
-  core_initialized_by_uplift_ = false;
+  core_initialized_by_nexus_ = false;
   allocate_parameters_ = nullptr;
   destroy_parameters_ = nullptr;
   stats_parameters_ = nullptr;
@@ -706,7 +706,7 @@ void Snippet::Abandon() {
   vk_populate_parameters_ = nullptr;
   core_module_ = nullptr;
   core_path_.clear();
-  core_initialized_by_uplift_ = false;
+  core_initialized_by_nexus_ = false;
   allocate_parameters_ = nullptr;
   destroy_parameters_ = nullptr;
   stats_parameters_ = nullptr;
@@ -725,7 +725,7 @@ void Snippet::Abandon() {
   }
   RestorePatches();
   if (was_bound && device != nullptr) {
-    // Releasing Uplift's own AddRef on the device is not a call into the
+    // Releasing Nexus's own AddRef on the device is not a call into the
     // snippet or NGX; skipping it would leak the device interface forever.
     device->Release();
   }
@@ -747,7 +747,7 @@ void Snippet::RestorePatches() {
       }
     } else {
       Logf(LogLevel::WARN,
-           "the snippet log-callback slot no longer holds Uplift's hook (foreign pointer {:#x}); leaving it alone",
+           "the snippet log-callback slot no longer holds Nexus's hook (foreign pointer {:#x}); leaving it alone",
            foreign);
     }
   }
@@ -765,7 +765,7 @@ void Snippet::RestorePatches() {
       }
     } else {
       Logf(LogLevel::WARN,
-           "the snippet's GetModuleFileNameW import no longer holds Uplift's spoof (foreign pointer {:#x}, "
+           "the snippet's GetModuleFileNameW import no longer holds Nexus's spoof (foreign pointer {:#x}, "
            "spec R4: another NR host); leaving it alone",
            foreign);
     }
@@ -858,7 +858,7 @@ bool Snippet::AttachCore(ID3D12Device* device) {
   const auto initialize_once = [&](CoreInit initialize, HMODULE core) {
     HMODULE marker = nullptr;
     UINT marker_size = sizeof(marker);
-    if (SUCCEEDED(device->GetPrivateData(UPLIFT_CORE_INIT_GUID, &marker_size, &marker))) return true;
+    if (SUCCEEDED(device->GetPrivateData(NEXUS_CORE_INIT_GUID, &marker_size, &marker))) return true;
     if (config_.application_data_path.empty()) {
       Log(LogLevel::ERR, "cannot initialise the NGX core: no application-data path is configured");
       return false;
@@ -877,7 +877,7 @@ bool Snippet::AttachCore(ID3D12Device* device) {
       Logf(LogLevel::ERR, "NGX core Init failed with {:#010x}", static_cast<uint32_t>(result));
       return false;
     }
-    device->SetPrivateData(UPLIFT_CORE_INIT_GUID, sizeof(core), &core);
+    device->SetPrivateData(NEXUS_CORE_INIT_GUID, sizeof(core), &core);
     return true;
   };
 
@@ -898,11 +898,11 @@ bool Snippet::AttachCore(ID3D12Device* device) {
     // A D3D11 game's core was initialised for its own D3D11 device only.
     const auto initialize = reinterpret_cast<CoreInit>(ResolveExport(core_module_, "NVSDK_NGX_D3D12_Init"));
     if (initialize == nullptr || !initialize_once(initialize, core_module_)) {
-      Log(LogLevel::ERR, "the game's NGX core could not be initialised for Uplift's private Direct3D 12 device");
+      Log(LogLevel::ERR, "the game's NGX core could not be initialised for Nexus's private Direct3D 12 device");
       ReleaseCore();
       return false;
     }
-    Log(LogLevel::INFO, "the game's NGX core is initialised for Uplift's private Direct3D 12 device");
+    Log(LogLevel::INFO, "the game's NGX core is initialised for Nexus's private Direct3D 12 device");
   }
 
   if (core_module_ == nullptr) {
@@ -934,7 +934,7 @@ bool Snippet::AttachCore(ID3D12Device* device) {
     core_module_ = core.release();
     allocate_parameters_ = allocate;
     destroy_parameters_ = destroy;
-    core_initialized_by_uplift_ = true;
+    core_initialized_by_nexus_ = true;
   }
 
   std::array<wchar_t, 32768u> module_path = {};
@@ -942,7 +942,7 @@ bool Snippet::AttachCore(ID3D12Device* device) {
   if (length != 0u && length < module_path.size()) {
     core_path_ = std::filesystem::path(module_path.data(), module_path.data() + length);
   }
-  Logf(LogLevel::INFO, "{} NGX core {}", (core_initialized_by_uplift_ ? "force-loaded" : "adopted the loaded"),
+  Logf(LogLevel::INFO, "{} NGX core {}", (core_initialized_by_nexus_ ? "force-loaded" : "adopted the loaded"),
        ToUtf8(core_path_));
   return true;
 }
@@ -1030,7 +1030,7 @@ bool Snippet::AttachVulkanCore(const VulkanBinding& binding) {
     core_module_ = core.release();
     allocate_parameters_ = allocate;
     destroy_parameters_ = destroy;
-    core_initialized_by_uplift_ = true;
+    core_initialized_by_nexus_ = true;
   }
 
   std::array<wchar_t, 32768u> module_path = {};
@@ -1038,17 +1038,17 @@ bool Snippet::AttachVulkanCore(const VulkanBinding& binding) {
   if (length != 0u && length < module_path.size()) {
     core_path_ = std::filesystem::path(module_path.data(), module_path.data() + length);
   }
-  Logf(LogLevel::INFO, "{} NGX core {}", (core_initialized_by_uplift_ ? "force-loaded" : "adopted the loaded"), ToUtf8(core_path_));
+  Logf(LogLevel::INFO, "{} NGX core {}", (core_initialized_by_nexus_ ? "force-loaded" : "adopted the loaded"), ToUtf8(core_path_));
   return true;
 }
 
 void Snippet::ReleaseCore() {
-  if (core_module_ != nullptr && !core_initialized_by_uplift_) {
+  if (core_module_ != nullptr && !core_initialized_by_nexus_) {
     FreeLibrary(core_module_);
   }
   core_module_ = nullptr;
   core_path_.clear();
-  core_initialized_by_uplift_ = false;
+  core_initialized_by_nexus_ = false;
   allocate_parameters_ = nullptr;
   destroy_parameters_ = nullptr;
 }
@@ -1081,4 +1081,4 @@ void Snippet::PrepareStats() {
   stats_callback_ = callback;
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

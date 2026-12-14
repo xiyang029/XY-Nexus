@@ -13,7 +13,7 @@ struct ResourceTag;
 struct ViewportHandle;
 }
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // HUD-less (design §2): Streamline's HUD-less and opacity tags, read only. The tag hooks forward every call unchanged
 // and then report it here.
@@ -116,4 +116,4 @@ class HudTags {
   Counts counts_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

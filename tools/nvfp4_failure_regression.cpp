@@ -13,7 +13,7 @@
 #include "nvfp4/NrNvfp4.cpp"
 
 namespace {
-using uplift::testing::Check;
+using nexus::testing::Check;
 inline void Hr(HRESULT value) { if (FAILED(value)) throw std::runtime_error("D3D12 failure: " + std::to_string(value)); }
 unsigned launches = 0;
 NvAPI_Status launchResult = NVAPI_OK;
@@ -382,7 +382,7 @@ void RemovedAllocator() {
     Hr(device.As(&removable));
     D3D12_COMMAND_QUEUE_DESC desc{};
     Hr(device->CreateCommandQueue(&desc, IID_PPV_ARGS(&queue)));
-    auto side = uplift::bridge::D3D12Side::OnGameQueue(queue.Get());
+    auto side = nexus::bridge::D3D12Side::OnGameQueue(queue.Get());
     Check(side && side->SlotFree(), "healthy allocator was refused");
     auto* commands = side->BeginList();
     Check(commands != nullptr, "healthy command list was refused");

@@ -2,13 +2,13 @@
 param([switch]$Rebuild)
 
 $ErrorActionPreference = 'Stop'
-$previewExe = Join-Path $PSScriptRoot 'build\ui-preview\uplift-ui-preview.exe'
+$previewExe = Join-Path $PSScriptRoot 'build\ui-preview\nexus-ui-preview.exe'
 
 if ($Rebuild -or -not (Test-Path -LiteralPath $previewExe -PathType Leaf)) {
-    $running = Get-Process -Name 'uplift-ui-preview' -ErrorAction SilentlyContinue |
+    $running = Get-Process -Name 'nexus-ui-preview' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -eq $previewExe }
     if ($running) {
-        throw 'Close the GITC Uplift UI Preview window before rebuilding.'
+        throw 'Close the XY Nexus UI Preview window before rebuilding.'
     }
 
     # The preview build launches the window on success.

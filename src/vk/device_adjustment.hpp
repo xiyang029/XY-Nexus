@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-namespace uplift::vk {
+namespace nexus::vk {
 
-// The pure part of Uplift's vkCreateDevice adjustment, shared by the hook-timing probe and production detour. No Vulkan call and no
+// The pure part of Nexus's vkCreateDevice adjustment, shared by the hook-timing probe and production detour. No Vulkan call and no
 // Vulkan header here, so it compiles and tests in both halves.
 struct DeviceAdjustmentInput {
   std::span<const char* const> enabled;    // the app's ppEnabledExtensionNames
@@ -47,4 +47,4 @@ struct DeviceAdjustment {
 // A Vulkan 1.2 struct also prevents chaining the core/KHR feature. EXT uses its own feature structure and keeps KHR disabled.
 [[nodiscard]] DeviceAdjustment BuildDeviceAdjustment(const DeviceAdjustmentInput& input);
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

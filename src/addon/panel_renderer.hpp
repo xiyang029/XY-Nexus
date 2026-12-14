@@ -6,7 +6,7 @@
 
 namespace reshade::api { struct effect_runtime; }
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The panel owns its ImGui context. ReShade receives only its clipped triangles
 // and a texture view for each draw command, not its fonts or widget state.
@@ -25,4 +25,4 @@ class PanelRenderer {
   std::map<reshade::api::effect_runtime*, Panel> panels_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

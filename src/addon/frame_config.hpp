@@ -12,7 +12,7 @@
 #include "state/compute_shadow.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // A route's drain at once (NR's owner moved away from it): its Session goes to OFF with no grace.
 inline constexpr std::chrono::milliseconds NO_GRACE{0};
@@ -93,7 +93,7 @@ struct FrameSettings {
   bool pre_upscale = false;  // NR before DLSS-SR upscales
   ui::NativeNrMode native_nr_mode = ui::NativeNrMode::OFF;
   sources::LookConfig look;  // the look stage, the colour fixes, UI correction, passes 2..10
-  bool launchpad_motion = true;       // MotionVectors Auto, Launchpad or Lumenite: the Present path may bind UPLIFT_MV
+  bool launchpad_motion = true;       // MotionVectors Auto, Launchpad or Lumenite: the Present path may bind NEXUS_MV
   uint64_t settings_generation = 0u;  // changes with every saved settings change; restarts the retry backoff
   // Passes 2..10's stored "Runs at" (Pass{n}Stage). Without FrameFacts::split_capable every pass runs at pass 1's stage.
   std::array<ui::PassStage, ui::MAX_PASSES - 1u> pass_stages = {};
@@ -116,7 +116,7 @@ struct FrameFacts {
   std::optional<bool> motion_at_dlss_stage;  // Preserve the game-stage choice when Before FG overrides only Present.
   uint32_t ngx_frame_generation = 0u;                        // live NGX FrameGeneration features (FeatureRegistry)
   bool nr_allowed = true;                                    // NrClaim lets this device load NR
-  bool uplift_mv_lumenite = false;    // UPLIFT_MV holds Lumenite's vectors (Uplift.fx compiled with UPLIFT_USE_LUMENITE): the readouts name it
+  bool nexus_mv_lumenite = false;    // NEXUS_MV holds Lumenite's vectors (Nexus.fx compiled with NEXUS_USE_LUMENITE): the readouts name it
   bool present_motion_copy = false;   // A native Vulkan context copies DLSS's motion vectors for the Present path (set by the add-on only)
   bool vulkan = false;                // a Vulkan device's bridged context, whose motion line must not name Direct3D 12 or Launchpad (set by the add-on only)
   uint64_t upscaler_creates = 0u;     // the game's DLSS creates on this device so far (FeatureRegistry::UpscalerCreates; set by the add-on only)
@@ -139,10 +139,10 @@ struct FrameFacts {
   friend bool operator==(const FrameFacts&, const FrameFacts&) = default;
 };
 
-// The name of what UPLIFT_MV holds, and why none arrived, for the motion readouts.
-inline std::string_view UpliftMvName(const FrameFacts& facts) { return (facts.uplift_mv_lumenite ? "Lumenite" : "Launchpad"); }
-inline std::string_view NoUpliftMvReason(const FrameFacts& facts) {
-  return (facts.uplift_mv_lumenite ? "no UPLIFT_MV this frame (Uplift.fx below Lumenite's Kernel)" : "no UPLIFT_MV this frame (Uplift.fx below Launchpad)");
+// The name of what NEXUS_MV holds, and why none arrived, for the motion readouts.
+inline std::string_view NexusMvName(const FrameFacts& facts) { return (facts.nexus_mv_lumenite ? "Lumenite" : "Launchpad"); }
+inline std::string_view NoNexusMvReason(const FrameFacts& facts) {
+  return (facts.nexus_mv_lumenite ? "no NEXUS_MV this frame (Nexus.fx below Lumenite's Kernel)" : "no NEXUS_MV this frame (Nexus.fx below Launchpad)");
 }
 
 // The committed settings for a Present, shared by the add-on and helper.
@@ -156,11 +156,11 @@ struct FrameSettingsInputs {
 struct FrameFactsInputs {
   uint32_t ngx_frame_generation = 0u;
   bool nr_allowed = true;
-  bool uplift_mv_lumenite = false;  // Uplift.fx writes Lumenite's vectors into UPLIFT_MV (the host's link knows)
+  bool nexus_mv_lumenite = false;  // Nexus.fx writes Lumenite's vectors into NEXUS_MV (the host's link knows)
 };
 [[nodiscard]] FrameFacts BuildFrameFacts(const ui::Settings& settings, const FrameFactsInputs& inputs);
 // The game-facing present the helper records for Before FG: it is game-facing and BEFORE_READY, effects are off, and Before FG's outer motion
 // inputs (BeforeFgMotion) apply.
 void ApplyGameFacingPresent(FrameSettings& frame_settings, FrameFacts& facts, const ui::Settings& settings);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

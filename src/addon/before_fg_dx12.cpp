@@ -4,7 +4,7 @@
 #include <algorithm>
 #include "text/before_fg_messages.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 using Microsoft::WRL::ComPtr;
 // Identifies the BeforeFgDx12 route stored on the game-facing swapchain by Attach() and read by Find().
@@ -105,21 +105,21 @@ BeforeFgDx12::Result BeforeFgDx12::Record(IDXGISwapChain* chain, ID3D12Device* d
                                            const FrameFacts& facts, color::ColorSpace space, std::chrono::steady_clock::time_point now,
                                            const HudPresentD3D12* hud, TakeResult taken) {
   std::lock_guard lock(mutex_);
-  if (retry_.exchange(false)) return {.reason = uplift::text::WAIT_SUCCESSFUL_PRESENT_LINE};
-  if (space == UNSUPPORTED_OUTER_SPACE && settings.encoding == color::Encoding::AUTO) return {.reason = uplift::text::OUTER_COLOR_SPACE_LINE};
+  if (retry_.exchange(false)) return {.reason = nexus::text::WAIT_SUCCESSFUL_PRESENT_LINE};
+  if (space == UNSUPPORTED_OUTER_SPACE && settings.encoding == color::Encoding::AUTO) return {.reason = nexus::text::OUTER_COLOR_SPACE_LINE};
   ComPtr<IDXGISwapChain3> chain3;
-  if (FAILED(chain->QueryInterface(IID_PPV_ARGS(&chain3)))) return {.reason = uplift::text::REAL_BACKBUFFER_UNKNOWN_LINE};
+  if (FAILED(chain->QueryInterface(IID_PPV_ARGS(&chain3)))) return {.reason = nexus::text::REAL_BACKBUFFER_UNKNOWN_LINE};
   const UINT index = chain3->GetCurrentBackBufferIndex();
   const size_t slot = queues_.size() == 1u ? 0u : index;
-  if (slot >= queues_.size() || !queues_[slot].native) return {.reason = uplift::text::REAL_BACKBUFFER_QUEUE_LINE};
+  if (slot >= queues_.size() || !queues_[slot].native) return {.reason = nexus::text::REAL_BACKBUFFER_QUEUE_LINE};
   auto& queue = queues_[slot];
   ComPtr<ID3D12Device> queue_device;
-  if (FAILED(queue.native->GetDevice(IID_PPV_ARGS(&queue_device))) || Native<ID3D12Device>(queue_device.Get()).Get() != device) return {.reason = uplift::text::OUTER_QUEUE_DEVICE_LINE};
+  if (FAILED(queue.native->GetDevice(IID_PPV_ARGS(&queue_device))) || Native<ID3D12Device>(queue_device.Get()).Get() != device) return {.reason = nexus::text::OUTER_QUEUE_DEVICE_LINE};
   ComPtr<ID3D12Resource> backbuffer;
-  if (FAILED(chain3->GetBuffer(index, IID_PPV_ARGS(&backbuffer)))) return {.reason = uplift::text::REAL_BACKBUFFER_UNAVAILABLE_LINE};
+  if (FAILED(chain3->GetBuffer(index, IID_PPV_ARGS(&backbuffer)))) return {.reason = nexus::text::REAL_BACKBUFFER_UNAVAILABLE_LINE};
   ComPtr<ID3D12Resource> native = Native<ID3D12Resource>(backbuffer.Get());
   ComPtr<ID3D12Device> buffer_device;
-  if (!native || FAILED(native->GetDevice(IID_PPV_ARGS(&buffer_device))) || Native<ID3D12Device>(buffer_device.Get()).Get() != device) return {.reason = uplift::text::OUTER_IMAGE_DEVICE_LINE};
+  if (!native || FAILED(native->GetDevice(IID_PPV_ARGS(&buffer_device))) || Native<ID3D12Device>(buffer_device.Get()).Get() != device) return {.reason = nexus::text::OUTER_IMAGE_DEVICE_LINE};
   if (!queue.ring) queue.ring = bridge::D3D12Side::OnGameQueue(queue.native.Get());
   // HUD-less (design §5): with use wanted the list is begun first, so the composer reserves N before
   // BeginFrame is given N. The caller has already consumed this primary Present's tags, including on validation failures.
@@ -156,18 +156,18 @@ BeforeFgDx12::Result BeforeFgDx12::Record(IDXGISwapChain* chain, ID3D12Device* d
   if (trigger == TriggerPoint::NONE || context.NrState() != nr::SessionState::ACTIVE) {
     context.CancelFrame();
     finish_hud(false);
-    if (hud_begun.n && !submit()) return {.reason = uplift::text::REAL_FRAME_SUBMISSION_LINE, .hud_reason = hud_begun.reason};
+    if (hud_begun.n && !submit()) return {.reason = nexus::text::REAL_FRAME_SUBMISSION_LINE, .hud_reason = hud_begun.reason};
     return {.hud_reason = hud_begun.reason};
   }
   if (!queue.ring) {
     context.CancelFrame();
-    return {.reason = uplift::text::REAL_FRAME_COMMAND_LIST_LINE, .hud_reason = hud_begun.reason};
+    return {.reason = nexus::text::REAL_FRAME_COMMAND_LIST_LINE, .hud_reason = hud_begun.reason};
   }
   if (!list) {
     list = queue.ring->BeginList();
     if (!list) {
       context.CancelFrame();
-      return {.reason = uplift::text::REAL_FRAME_RECORDING_BUSY_LINE, .hud_reason = hud_begun.reason};
+      return {.reason = nexus::text::REAL_FRAME_RECORDING_BUSY_LINE, .hud_reason = hud_begun.reason};
     }
     close.emplace(*queue.ring);
   }
@@ -175,7 +175,7 @@ BeforeFgDx12::Result BeforeFgDx12::Record(IDXGISwapChain* chain, ID3D12Device* d
   const auto result = context.Run(&host, D3D12_RESOURCE_STATE_PRESENT, trigger);
   const bool applied = finish_hud(result.nr_applied && result.passes_run != 0u, result.source_snapshot);
   const uint32_t passes = (applied ? result.passes_run : 0u);
-  if ((host.touched || hud_begun.n) && !submit()) return {.reason = uplift::text::REAL_FRAME_SUBMISSION_LINE, .hud_reason = hud_begun.reason};
+  if ((host.touched || hud_begun.n) && !submit()) return {.reason = nexus::text::REAL_FRAME_SUBMISSION_LINE, .hud_reason = hud_begun.reason};
   Result done = {.passes = passes, .reason = nr::SkipReasonText(result.reason), .image = reinterpret_cast<uint64_t>(native.Get()),
                  .hud_reason = hud_begun.reason};
   if (hud_begun.n && passes != 0u) {
@@ -193,4 +193,4 @@ uint64_t BeforeFgDx12::CurrentBackBuffer(IDXGISwapChain* chain) {
   return reinterpret_cast<uint64_t>(Native<ID3D12Resource>(backbuffer.Get()).Get());
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

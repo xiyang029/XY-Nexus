@@ -15,7 +15,7 @@
 #include "nr/log.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 
 constexpr bool HotkeyInUse(uint32_t key, uint32_t other_key, uint32_t third_key) {
   return key != 0u && (key == other_key || key == third_key);
@@ -23,7 +23,7 @@ constexpr bool HotkeyInUse(uint32_t key, uint32_t other_key, uint32_t third_key)
 
 using nr::MAX_PASSES;
 
-inline constexpr char CONFIG_SECTION[] = "Uplift";
+inline constexpr char CONFIG_SECTION[] = "Nexus";
 inline constexpr char ENABLED_KEY[] = "Enabled";  // the one key the add-on polls every present
 inline constexpr float SKIN_SAME_AS_STRUCTURE = -1.f;
 
@@ -49,7 +49,7 @@ enum class MotionVectorSource : uint32_t {
   DLSS = 1u,
   LAUNCHPAD = 2u,
   NONE = 3u,
-  LUMENITE = 4u,  // LumeniteFX's Kernel flow, through Uplift.fx's UPLIFT_MV as Launchpad's (stored last, shown after Launchpad)
+  LUMENITE = 4u,  // LumeniteFX's Kernel flow, through Nexus.fx's NEXUS_MV as Launchpad's (stored last, shown after Launchpad)
 };
 
 // The Source toggle the overlay draws, in pipeline order. `SourcePickOf`/`SetSourcePick`
@@ -143,7 +143,7 @@ enum class DepthDirection : uint32_t {
   INVERTED = 2u,
 };
 
-// What Uplift replays after recording on a game list.
+// What Nexus replays after recording on a game list.
 enum class StateRestore : uint32_t {
   FULL = 0u,
   MINIMAL = 1u,  // the descriptor heaps and root signature only
@@ -157,9 +157,9 @@ enum class NgxHooksMode : uint32_t {
 // One mode shared by the panel and the NativeNrMode INI choice.
 enum class NativeNrMode : uint8_t {
   OFF,
-  PARAMETERS,  // drive the game's own NR handle with Uplift's controls
-  AFTER,       // run Uplift immediately after the game-owned NR evaluate
-  REPLACE,     // run Uplift at the native NR call site and skip it on success
+  PARAMETERS,  // drive the game's own NR handle with Nexus's controls
+  AFTER,       // run Nexus immediately after the game-owned NR evaluate
+  REPLACE,     // run Nexus at the native NR call site and skip it on success
 };
 
 [[nodiscard]] constexpr bool UsesNativeNrRouting(NativeNrMode mode) {
@@ -172,7 +172,7 @@ enum class ForeignNrMode : uint32_t {
 };
 
 // Where NR at Present runs on a 64-bit Vulkan game. Native runs on the game's own VkDevice when it can (else Direct3D 12,
-// and the card says why); Direct3D 12 always uses the private Direct3D 12 device (the bridge). The chain goes on to Uplift's helper
+// and the card says why); Direct3D 12 always uses the private Direct3D 12 device (the bridge). The chain goes on to Nexus's helper
 // process when Direct3D 12 cannot run either; Helper starts there. NGX's device additions are made only when this is Native at AddonInit.
 enum class VulkanNrMode : uint32_t {
   NATIVE = 0u,
@@ -219,7 +219,7 @@ struct PassSettings {
   friend bool operator==(const PassSettings&, const PassSettings&) = default;
 };
 
-// Every setting persisted in ReShade.ini [Uplift], with their defaults.
+// Every setting persisted in ReShade.ini [Nexus], with their defaults.
 // ui/settings_schema.cpp describes each field once; load, save, sanitising and the overlay read it.
 struct Settings {
   Language language = Language::SIMPLIFIED_CHINESE;
@@ -341,13 +341,13 @@ struct Settings {
   bool near_black_guard = false;
   bool dlss_placement_blocked = false;       // hidden: the device-removal latch
   bool auto_retry = true;                    // retry a failed session on the backoff
-  // These settings can also be turned off manually. Remember which ones Uplift disabled after a failed start.
+  // These settings can also be turned off manually. Remember which ones Nexus disabled after a failed start.
   static constexpr uint32_t LATCH_D3D9EX = 1u, LATCH_VK_DEVICE = 2u, LATCH_VK_NGX = 4u;
   uint32_t startup_latches = 0u;
   bool use_d3d9ex = false;                   // ask ReShade for a Direct3D 9Ex device (Direct3D 9 games, 32- and 64-bit)
   bool adjust_vulkan_devices = true;         // hidden; 0 keeps the vkCreateDevice hook recording devices but adding nothing
   bool adjust_vulkan_devices_for_ngx = true;  // hidden; 0 keeps NGX's extensions and bufferDeviceAddress off the game's device (64-bit)
-  bool vulkan_native_nr = true;  // hidden; 0 keeps NR at Present off the native route (Uplift's latch after a crash or a device loss)
+  bool vulkan_native_nr = true;  // hidden; 0 keeps NR at Present off the native route (Nexus's latch after a crash or a device loss)
   uint32_t diagnostic_remove_device = 0u;    // hidden, diagnostic only (DiagnosticRemoveDevice); 0 = off
 
   friend bool operator==(const Settings&, const Settings&) = default;
@@ -388,7 +388,7 @@ struct SessionOptions {
   friend bool operator==(const SessionOptions&, const SessionOptions&) = default;
 };
 
-// The [Uplift] section of a config file; the add-on binds it to ReShade's config API.
+// The [Nexus] section of a config file; the add-on binds it to ReShade's config API.
 class ConfigStore {
  public:
   virtual ~ConfigStore() = default;
@@ -413,7 +413,7 @@ void SaveSettings(const Settings& settings, ConfigStore* store);
 [[nodiscard]] std::optional<nr::Controls> NativeNrParameterOverrides(const Settings& settings);
 [[nodiscard]] SessionOptions ToSessionOptions(const Settings& settings);
 
-// Re-reads `Enabled` at most once per period, so a tool that writes [Uplift] Enabled through
+// Re-reads `Enabled` at most once per period, so a tool that writes [Nexus] Enabled through
 // ReShade's config API toggles NR (used by the end-to-end test).
 class EnabledPoller {
  public:
@@ -429,4 +429,4 @@ class EnabledPoller {
   std::optional<bool> last_seen_;
 };
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

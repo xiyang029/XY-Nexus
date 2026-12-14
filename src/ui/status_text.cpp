@@ -8,7 +8,7 @@
 #include <format>
 #include <utility>
 
-namespace uplift::ui {
+namespace nexus::ui {
 namespace {
 constexpr char WORKING_TITLE[] = "NR is working";
 constexpr std::string_view GPU_STAGE_NAMES[] = {"Pre-DLSS", "After DLSS", "On Present"};
@@ -90,7 +90,7 @@ SetupView ResolveSetup(const SetupFacts& facts) {
   } else if (view.stage != SourcePick::PRESENT) {
     launchpad = {.why = "Launchpad feeds NR on the presented image only", .temporary = true};
   } else if (!facts.launchpad_ready) {
-    launchpad = {.why = "Enable Launchpad above Uplift and allow Launchpad motion in Uplift.fx.", .temporary = true};
+    launchpad = {.why = "Enable Launchpad above Nexus and allow Launchpad motion in Nexus.fx.", .temporary = true};
   }
   // Lumenite, as Launchpad.
   OptionState& lumenite = at(view.motion_options, MotionPick::LUMENITE);
@@ -101,7 +101,7 @@ SetupView ResolveSetup(const SetupFacts& facts) {
   } else if (view.stage != SourcePick::PRESENT) {
     lumenite = {.why = "Lumenite feeds NR on the presented image only", .temporary = true};
   } else if (!facts.lumenite_ready) {
-    lumenite = {.why = "Enable Lumenite Kernel above Uplift and allow Lumenite motion in Uplift.fx.", .temporary = true};
+    lumenite = {.why = "Enable Lumenite Kernel above Nexus and allow Lumenite motion in Nexus.fx.", .temporary = true};
   }
   if (facts.before_fg_late_effects) {
     launchpad = {.why = "Launchpad runs after frame generation", .temporary = true};
@@ -129,7 +129,7 @@ SetupView ResolveSetup(const SetupFacts& facts) {
   if (!facts.match_game_readable && facts.match_game_at_dlss_stages) {
     match_game = {.why = VULKAN_MATCH_GAME_REASON, .temporary = true};  // a DLSS stage here reads it
   } else if (!facts.match_game_readable) {
-    match_game = {.why = "Match game needs the game's DLSS render size, which Uplift cannot read here"};
+    match_game = {.why = "Match game needs the game's DLSS render size, which Nexus cannot read here"};
   } else if (!facts.dlss_seen) {
     match_game = {.why = DLSS_NOT_SEEN_REASON, .temporary = true};
   } else if (facts.dlss_off) {
@@ -255,18 +255,18 @@ SetupView ResolveSetup(const SetupFacts& facts) {
     if (motion_wish.temporary && view.stage != SourcePick::PRESENT) {
       add("Launchpad's vectors return when NR runs at Present; inside the game's frame NR uses the game's own.");
     } else if (motion_wish.temporary) {
-      add("Launchpad's vectors return when Launchpad and Uplift.fx's Uplift technique are on.");
-    } else if (selectable(motion_wish) && facts.launchpad_gap == MotionGap::NO_UPLIFT_MV) {
-      add("no UPLIFT_MV arrives: put Uplift.fx's Uplift technique below Launchpad.");
+      add("Launchpad's vectors return when Launchpad and Nexus.fx's Nexus technique are on.");
+    } else if (selectable(motion_wish) && facts.launchpad_gap == MotionGap::NO_NEXUS_MV) {
+      add("no NEXUS_MV arrives: put Nexus.fx's Nexus technique below Launchpad.");
     }
   }
   if (facts.preferred_motion == MotionPick::LUMENITE && view.motion != MotionPick::LUMENITE) {
     if (motion_wish.temporary && view.stage != SourcePick::PRESENT) {
       add("Lumenite's vectors return when NR runs at Present; inside the game's frame NR uses the game's own.");
     } else if (motion_wish.temporary) {
-      add("Lumenite's vectors return when Lumenite's Kernel and Uplift.fx's Uplift technique are on.");
-    } else if (selectable(motion_wish) && facts.launchpad_gap == MotionGap::NO_UPLIFT_MV) {
-      add("no UPLIFT_MV arrives: put Uplift.fx's Uplift technique below Lumenite's Kernel.");
+      add("Lumenite's vectors return when Lumenite's Kernel and Nexus.fx's Nexus technique are on.");
+    } else if (selectable(motion_wish) && facts.launchpad_gap == MotionGap::NO_NEXUS_MV) {
+      add("no NEXUS_MV arrives: put Nexus.fx's Nexus technique below Lumenite's Kernel.");
     }
   }
   if (view.resolution != facts.preferred_resolution && facts.preferred_resolution == ResolutionMode::MATCH_GAME
@@ -639,7 +639,7 @@ StatusCard BuildStatusCard(const CardFacts& facts) {
                       .before_fg_note = std::string(facts.before_fg_note), .fixes = std::move(fixes), .button = button};
   };
   if (!facts.device_problem.empty()) {
-    return card(CardStage::DEVICE, "Uplift is not running on this device", facts.device_problem, {}, CardButton::NONE);
+    return card(CardStage::DEVICE, "Nexus is not running on this device", facts.device_problem, {}, CardButton::NONE);
   }
   // Only while NR is on: a user who turned it off sees the normal off state, and the failure (remembered by the add-on) comes
   // back with Retry now when they turn it on again.
@@ -653,7 +653,7 @@ StatusCard BuildStatusCard(const CardFacts& facts) {
                 {"Restart the game to use NR again."}, CardButton::NONE);
   }
   if (!facts.helper_problem.empty() && facts.enabled) {
-    return card(CardStage::DEVICE, "Uplift's 64-bit helper stopped", facts.helper_problem, {"Retry now starts it again."},
+    return card(CardStage::DEVICE, "Nexus's 64-bit helper stopped", facts.helper_problem, {"Retry now starts it again."},
                 CardButton::RETRY_NOW);
   }
   // A bridge's private device stopped (the first time this session): Retry now builds a new one, as the helper's card restarts the helper.
@@ -677,7 +677,7 @@ StatusCard BuildStatusCard(const CardFacts& facts) {
     }
     if (facts.blocked_stage == CardStage::RUNTIME) {
       return card(CardStage::RUNTIME, "The NR runtime was not found", facts.blocked,
-                  {std::format("Copy nvngx_dlssnr.dll into the GITC-Uplift folder next to {}, or set Runtime path (Advanced).", facts.addon_file)},
+                  {std::format("Copy nvngx_dlssnr.dll into the XY-Nexus folder next to {}, or set Runtime path (Advanced).", facts.addon_file)},
                   CardButton::NONE);
     }
     return card(CardStage::CONFLICTS, "Another NR tool is running", facts.blocked,
@@ -741,7 +741,7 @@ StatusCard BuildStatusCard(const CardFacts& facts) {
       return card(CardStage::BUDGET, "Not enough video memory for NR", reason, {std::move(need_less)}, CardButton::NONE);
     }
     if (facts.skip_reason == nr::SkipReason::FRAME_TOO_SMALL || facts.skip_reason == nr::SkipReason::RESIZING) {
-      return card(CardStage::FRAME, "Waiting for a usable frame", reason, {"NR needs at least " UPLIFT_NR_FLOOR_TEXT "."}, CardButton::NONE);
+      return card(CardStage::FRAME, "Waiting for a usable frame", reason, {"NR needs at least " NEXUS_NR_FLOOR_TEXT "."}, CardButton::NONE);
     }
     if (facts.skip_reason == nr::SkipReason::EVALUATE_FAILED || facts.skip_reason == nr::SkipReason::CREATE_FAILED) {
       return card(CardStage::EVALUATE, "NR's evaluate failed", reason, {}, CardButton::NONE);
@@ -765,4 +765,4 @@ StatusCard BuildStatusCard(const CardFacts& facts) {
   return working;
 }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

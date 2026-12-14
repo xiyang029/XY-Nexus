@@ -8,7 +8,7 @@
 #include "nr/budget.hpp"
 #include "nr/feature.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // The Session's view of the outside world: RealHost binds it to the snippet,
 // DXGI and D3D12; unit tests substitute a fake.
@@ -29,4 +29,4 @@ class Host {
                           D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) = 0;
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

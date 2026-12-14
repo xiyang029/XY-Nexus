@@ -6,7 +6,7 @@
 #include <format>
 #include <vector>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 std::optional<ModuleVersion> ReadModuleVersion(HMODULE module) {
   std::wstring path(32768u, L'\0');
@@ -40,4 +40,4 @@ std::string FormatModuleVersion(const ModuleVersion& version) {
   return std::format("{}.{}.{}.{}", version.major, version.minor, version.patch, version.build);
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

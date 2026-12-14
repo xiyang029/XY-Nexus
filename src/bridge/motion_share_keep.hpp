@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
-// Recordings in a row without motion through which a bridge keeps its motion share. A shorter gap (a frame without UPLIFT_MV, or without DLSS's copy)
+// Recordings in a row without motion through which a bridge keeps its motion share. A shorter gap (a frame without NEXUS_MV, or without DLSS's copy)
 // would otherwise retire the share and make it again at the next recording: an allocation and an import per missed frame, which shows as flicker. Past it
 // the motion has stopped, and the share goes.
 inline constexpr uint32_t MOTION_KEEP_PRESENTS = 30u;
@@ -26,4 +26,4 @@ class MotionShareKeep {
   uint32_t missed_ = 0u;  // recordings in a row without motion since the last one with it
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

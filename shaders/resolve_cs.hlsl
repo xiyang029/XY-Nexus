@@ -10,7 +10,7 @@ cbuffer ResolveConstants : register(b0) {
 };
 
 Texture2D<float4> given_texture : register(t0);       // what the pass was given
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> returned_texture : register(u0);  // what it returned; rewritten
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> returned_texture : register(u0);  // what it returned; rewritten
 
 [numthreads(8, 8, 1)]
 void main(uint3 id : SV_DispatchThreadID) {

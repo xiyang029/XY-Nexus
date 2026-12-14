@@ -64,17 +64,17 @@ CPU 合成输入、逐对提交和同步等待不等同于游戏队列负载，�
 
 ```powershell
 # 在已配置 Visual Studio 编译环境中
-cmake --build build/release --target uplift_xmx_pipeline_benchmark
+cmake --build build/release --target nexus_xmx_pipeline_benchmark
 $runtime = 'C:/path/to/user-provided-runtimes'
-& .\build\release\uplift_xmx_pipeline_benchmark.exe $runtime build/xmx-pipeline/recheck 1920 1080 1 1
+& .\build\release\nexus_xmx_pipeline_benchmark.exe $runtime build/xmx-pipeline/recheck 1920 1080 1 1
 ```
 
-最后四个参数是输出宽、高、生成帧数（1 表示 2x，5 表示 6x）、是否使用 atlas。工具仅供本地测试，不加入默认 release 构建。比较旧版时用 CMake 的 UPLIFT_XMX_BASELINE_HEADER 指定本地旧生成器头，并构建 uplift_xmx_pipeline_baseline；旧头必须配套自己的 policy，不能混用两版枚举。快照不是仓库依赖，重新 checkout 后需要自行准备。
+最后四个参数是输出宽、高、生成帧数（1 表示 2x，5 表示 6x）、是否使用 atlas。工具仅供本地测试，不加入默认 release 构建。比较旧版时用 CMake 的 NEXUS_XMX_BASELINE_HEADER 指定本地旧生成器头，并构建 nexus_xmx_pipeline_baseline；旧头必须配套自己的 policy，不能混用两版枚举。快照不是仓库依赖，重新 checkout 后需要自行准备。
 
 当前工具可选的末三个参数为 pairs、warmup、batch-size，必须一起指定，默认分别为 40、8、1。最后一对用于读回所有生成图，排除计时，因此默认只有 31 个计时帧对，与上面的早期 32 对记录不同。可在三参数后追加 --resize 执行上下文尺寸切换检查。
 
 ```powershell
-& .\build\release\uplift_xmx_pipeline_benchmark.exe $runtime build/xmx-pipeline/batched 1920 1080 5 1 128 64 128
+& .\build\release\nexus_xmx_pipeline_benchmark.exe $runtime build/xmx-pipeline/batched 1920 1080 5 1 128 64 128
 ```
 
 ## 后续流程优化实验

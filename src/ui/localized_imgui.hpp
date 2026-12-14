@@ -7,7 +7,7 @@
 #include <imgui.h>
 #include "ui/localization.hpp"
 
-namespace uplift::ui::gui {
+namespace nexus::ui::gui {
 using namespace ImGui;
 inline thread_local Language language = Language::ENGLISH;
 
@@ -60,4 +60,4 @@ inline ImVec2 CalcTextSize(const char* text, const char* end = nullptr, bool hid
 inline bool Button(const char* label, const ImVec2& size = ImVec2(0.f, 0.f)) { return ImGui::Button(Label(label).c_str(), size); }
 inline bool InputInt(const char* label, int* value, int step = 1, int fast = 100, ImGuiInputTextFlags flags = 0) { return ImGui::InputInt(Label(label).c_str(), value, step, fast, flags); }
 inline bool InputText(const char* label, char* value, size_t size, ImGuiInputTextFlags flags = 0, ImGuiInputTextCallback callback = nullptr, void* data = nullptr) { return ImGui::InputText(Label(label).c_str(), value, size, flags, callback, data); }
-}  // namespace uplift::ui::gui
+}  // namespace nexus::ui::gui

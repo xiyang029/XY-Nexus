@@ -14,7 +14,7 @@
 #include "vk/game_host.hpp"
 #include "vk/loader.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // A Direct3D 12 texture imported into a game's Vulkan device: a VkImage on dedicated memory, created through the device's own vkCreateImage (so
 // ReShade's layer knows it and its API can barrier, copy and destroy it).
@@ -124,4 +124,4 @@ class Interop {
   bool device_lost_ = false;
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

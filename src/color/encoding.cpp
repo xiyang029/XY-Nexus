@@ -1,6 +1,6 @@
 #include "color/encoding.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
 std::optional<FormatInfo> DescribeFormat(DXGI_FORMAT format) {
   switch (format) {
@@ -152,4 +152,4 @@ std::optional<MaskFormatInfo> DescribeMaskFormat(DXGI_FORMAT format) {
   }
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

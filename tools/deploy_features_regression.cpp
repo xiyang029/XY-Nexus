@@ -15,9 +15,9 @@
 #include "ui/settings_schema.hpp"
 #include "sources/auto_exposure.hpp"
 
-using namespace uplift;
+using namespace nexus;
 namespace {
-using uplift::testing::Check;
+using nexus::testing::Check;
 
 struct Store final : ui::ConfigStore {
   std::map<std::string, std::string, std::less<>> values;

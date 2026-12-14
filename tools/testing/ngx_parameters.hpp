@@ -5,7 +5,7 @@
 #include <variant>
 #include "nr/ngx.hpp"
 
-namespace uplift::testing {
+namespace nexus::testing {
 
 // The suites keep their original missing-key/type-error behavior.
 template<NVSDK_NGX_Result Missing = NVSDK_NGX_Result_FAIL_MissingInput,
@@ -29,4 +29,4 @@ struct NgxParameters : NVSDK_NGX_Parameter {
   void Reset() override { values.clear(); writes = 0u; }
 };
 
-}  // namespace uplift::testing
+}  // namespace nexus::testing

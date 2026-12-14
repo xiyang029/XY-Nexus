@@ -4,7 +4,7 @@
 
 #include <format>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 std::optional<NrHeartbeat::Figures> NrHeartbeat::Note(uint64_t recordings, sources::MotionSource source, Clock::time_point now) {
   const uint64_t added = (recordings >= recordings_ ? recordings - recordings_ : recordings);  // fewer: a new context, counting from 0
@@ -83,4 +83,4 @@ std::optional<uint64_t> ProcessVram::MiB(LUID luid) {
   return info.CurrentUsage >> 20u;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

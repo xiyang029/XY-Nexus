@@ -20,7 +20,7 @@
 #include "bridge/share_failure.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 // A D3D10 device's frames reach NR through a relay D3D11 device on its adapter and the
 // D3D11Bridge on that relay. The relay makes keyed-mutex textures the D3D10 device opens by their legacy (KMT) handles;
@@ -47,7 +47,7 @@ class D3D10Bridge final : public PrivateDeviceBridge {
   D3D10Bridge(const D3D10Bridge&) = delete;
   D3D10Bridge& operator=(const D3D10Bridge&) = delete;
 
-  [[nodiscard]] ID3D12Device* Device() const override { return bridge_->Device(); }  // native: NGX and every Uplift object use it
+  [[nodiscard]] ID3D12Device* Device() const override { return bridge_->Device(); }  // native: NGX and every Nexus object use it
   [[nodiscard]] ID3D12CommandQueue* Queue() const override { return bridge_->Queue(); }
   [[nodiscard]] bool Independent() const override { return bridge_->Independent(); }  // D3D12Side::Independent: whether Retry now can replace it
   // As D3D11Bridge::BeginFrame, for the game's D3D10 back buffer. The keyed colour exists only while `running` on a
@@ -55,10 +55,10 @@ class D3D10Bridge final : public PrivateDeviceBridge {
   // relay has no Present, so a frame that released anything on it also flushes it, whether or not NR runs: D3D11
   // destroys a released object only at its context's next Flush.
   BridgeFrame BeginFrame(ID3D10Resource* back_buffer, bool enabled, bool running, std::chrono::steady_clock::time_point now);
-  // One bridged recording. True when NR's result reached `back_buffer`. `motion`: this frame's UPLIFT_MV
+  // One bridged recording. True when NR's result reached `back_buffer`. `motion`: this frame's NEXUS_MV
   // (RG16F); null without LaunchPad.
   bool Run(ID3D10Resource* back_buffer, ID3D10Resource* motion, const Recorder& record);
-  // At the end of the effects: UPLIFT_MASK through a keyed mask into the D3D11 bridge's shared mask.
+  // At the end of the effects: NEXUS_MASK through a keyed mask into the D3D11 bridge's shared mask.
   void CopyMask(ID3D10Resource* mask);
   void ReleaseMask();
   // Stops the bridge for the session and releases every queued fence wait (D3D11Bridge::Stop).
@@ -101,7 +101,7 @@ class D3D10Bridge final : public PrivateDeviceBridge {
   Keyed color_;
   Keyed mask_;
   Keyed motion_;
-  MotionShareKeep motion_keep_;  // the run of recordings without UPLIFT_MV while motion_ is held
+  MotionShareKeep motion_keep_;  // the run of recordings without NEXUS_MV while motion_ is held
   std::optional<ShareFailure> color_failure_;
   std::optional<ShareFailure> mask_failure_;
   std::optional<ShareFailure> motion_failure_;
@@ -110,4 +110,4 @@ class D3D10Bridge final : public PrivateDeviceBridge {
   std::string problem_;                          // the back buffer's problem, logged once per change
 };
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

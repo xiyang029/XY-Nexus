@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // Why a recording did not apply NR; NONE: nothing to explain (NR applied, or a skip that says nothing). Produced by the Session, the pipelines, the
 // sources, the bridges and the contexts, compared as a value, and turned into its text only where a person or the log reads it: the status card, the
@@ -107,9 +107,9 @@ inline constexpr std::array<std::string_view, SKIP_REASON_COUNT> SKIP_REASON_TEX
     "waiting for the earlier stages' NR",
     "the game's present queue is still busy",
     "a submission on the game's present queue failed",
-    "Uplift's command buffers are busy",
-    "Uplift's command buffer could not be begun",
-    "Uplift's command buffer could not be submitted",
+    "Nexus's command buffers are busy",
+    "Nexus's command buffer could not be begun",
+    "Nexus's command buffer could not be submitted",
     "the motion vectors changed (NR reloads if that lasts)",
     "the motion vectors changed: NR reloads",
     "NGX shut down",
@@ -144,4 +144,4 @@ inline constexpr std::array<std::string_view, SKIP_REASON_COUNT> SKIP_REASON_TEX
          || reason == SkipReason::EVALUATE_FAILED;
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

@@ -7,7 +7,7 @@
 #include "addon/nvapi_query.hpp"
 #include "addon/reflex_override.hpp"
 
-namespace uplift::addon::reflex {
+namespace nexus::addon::reflex {
 
 inline uint32_t CapToIntervalUs(uint32_t fps) {
   return fps == 0u ? 0u : static_cast<uint32_t>((1'000'000ull + fps / 2ull) / fps);
@@ -147,4 +147,4 @@ class DeviceLimiter {
   bool rejected_ = false;
 };
 
-}  // namespace uplift::addon::reflex
+}  // namespace nexus::addon::reflex

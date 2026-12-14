@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace uplift::ui {
+namespace nexus::ui {
 namespace {
 
 constexpr std::array<std::string_view, 3> MODELS = {"Style A", "Style B", "Style C"};
@@ -73,7 +73,7 @@ constexpr std::array<std::string_view, 2> NEURAL_TRANSFERS = {"Bounded ratio", "
 constexpr std::string_view FG_MULTIPLIER_TOOLTIP =
     "The frame-generation multiplier, forced through the game's own DLSS-G options (Streamline games). Applies live at the game's next "
     "frame-generation settings call -- toggle frame generation off/on to apply it immediately. Game keeps the game's choice. Off disables "
-    "the Streamline backend; with UI correction On and the game's own FG request still enabled, Uplift routes through Before Framegen and uses available HUD inputs.";
+    "the Streamline backend; with UI correction On and the game's own FG request still enabled, Nexus routes through Before Framegen and uses available HUD inputs.";
 
 constexpr std::string_view DYNAMIC_MFG_TOOLTIP =
     "Hands multiplier selection to NVIDIA's Dynamic MFG (DLSS-G 4.5): the provider picks the per-scene multiplier and owns pacing. Needs "
@@ -175,7 +175,7 @@ bool BeforeFGMotionUnused(const Settings& s) {
 }
 
 constexpr std::string_view PRESET_TOOLTIP =
-    "The DLSS render preset for this quality mode (J-M). Switches live in game: Uplift evaluates its own DLSS feature with the chosen "
+    "The DLSS render preset for this quality mode (J-M). Switches live in game: Nexus evaluates its own DLSS feature with the chosen "
     "preset, and each switch briefly hitches while DLSS loads the model. Game keeps the game's choice.";
 
 constexpr std::string_view RENDER_SCALE_TOOLTIP =
@@ -221,13 +221,13 @@ constexpr SettingDescriptor DlssRenderScaleRow(std::string_view key, std::string
 constexpr std::string_view FG_PRESET_TOOLTIP =
     "The DLSS Frame Generation model preset (A/B/C; C is 310.9.16+'s lighter performance mode, older runtimes ignore it). Applied through the "
     "game's driver-settings read, which also beats a NVIDIA App frame-generation override. The provider caches the model at its first FG feature, "
-    "so a change in a Streamline game is applied live: Uplift turns frame generation off for one frame, lets the provider drop the cached model, "
+    "so a change in a Streamline game is applied live: Nexus turns frame generation off for one frame, lets the provider drop the cached model, "
     "and turns the game's own request back on -- expect a short hitch while the new model loads. In a game without Streamline, or with an add-on "
     "that owns the FG pipeline (MFG-Unlocker and the like), a change needs a restart.";
 
 constexpr std::string_view RR_PRESET_TOOLTIP =
     "The Ray Reconstruction render preset, applied to every quality mode: D is the transformer, E the latest transformer (a game using the DoF "
-    "guide needs it), F the RR2 default. Switches live in game, like the SR presets -- Uplift evaluates its own Ray Reconstruction feature with the "
+    "guide needs it), F the RR2 default. Switches live in game, like the SR presets -- Nexus evaluates its own Ray Reconstruction feature with the "
     "chosen preset. Game keeps the game's choice.";
 
 constexpr std::array<std::string_view, 2> LANGUAGES = {"English", "简体中文"};
@@ -279,7 +279,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::KEY,
         .section = SettingSection::HOTKEYS,
         .label = "Reflex FPS cap hotkey",
-        .tooltip = "Toggles Uplift's Reflex FPS cap without changing the target FPS or Reflex mode.",
+        .tooltip = "Toggles Nexus's Reflex FPS cap without changing the target FPS or Reflex mode.",
         .min = 0.0,
         .max = 255.0,
         .get = [](const Settings& s) { return static_cast<double>(s.reflex_fps_cap_key); },
@@ -291,7 +291,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .section = SettingSection::PLACEMENT,
         .label = "Resolution",
         .tooltip = "The size NR works at. Smaller sizes cost less GPU time and video memory. Match game uses DLSS render size. "
-                   "The minimum NR size is " UPLIFT_NR_FLOOR_TEXT ". Smaller inputs are mirror-padded before upscaling; other stages skip them.",
+                   "The minimum NR size is " NEXUS_NR_FLOOR_TEXT ". Smaller inputs are mirror-padded before upscaling; other stages skip them.",
         .choices = RESOLUTION_MODES,
         .get = [](const Settings& s) { return Index(s.resolution_mode); },
         .set = [](Settings& s, double v) { s.resolution_mode = FromIndex<ResolutionMode>(v); },
@@ -411,7 +411,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::UINT,
         .section = SettingSection::LOOK,
         .label = "Native mask blend mode",
-        .tooltip = "Experimental DLSSNR.MaskBlendMode for NR 310.9.16: 0 to 3, default 1. Each value's visual effect depends on the model and inputs. Only Uplift's own NR passes use this setting; native parameter overrides leave the game's mask mode unchanged.",
+        .tooltip = "Experimental DLSSNR.MaskBlendMode for NR 310.9.16: 0 to 3, default 1. Each value's visual effect depends on the model and inputs. Only Nexus's own NR passes use this setting; native parameter overrides leave the game's mask mode unchanged.",
         .min = 0.0,
         .max = 3.0,
         .flags = COALESCE_DRAG,
@@ -665,7 +665,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .section = SettingSection::PLACEMENT,
         .label = "Before upscaling (pre-SR)",
         .tooltip = "NR works on the game's render-resolution image, and the game's DLSS upscales the result. With Ray Reconstruction, NR "
-                   "works on its input. Source images below " UPLIFT_NR_FLOOR_TEXT " skip NR.",
+                   "works on its input. Source images below " NEXUS_NR_FLOOR_TEXT " skip NR.",
         .get = [](const Settings& s) { return Flag(s.pre_upscale); },
         .set = [](Settings& s, double v) { s.pre_upscale = (v != 0.0); },
     },
@@ -1015,7 +1015,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::BOOL,
         .section = SettingSection::DLSS_REFLEX,
         .label = "Limit FPS",
-        .tooltip = "Enables Uplift's Reflex FPS cap when the target FPS is nonzero. Turning it off keeps the target FPS for later.",
+        .tooltip = "Enables Nexus's Reflex FPS cap when the target FPS is nonzero. Turning it off keeps the target FPS for later.",
         .get = [](const Settings& s) { return s.reflex_fps_cap_enabled ? 1.0 : 0.0; },
         .set = [](Settings& s, double v) { s.reflex_fps_cap_enabled = (v != 0.0); },
     },
@@ -1026,7 +1026,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .label = "Reflex FPS cap",
         .tooltip = "Limits FPS through native Reflex on D3D11/D3D12 (64-bit). Without observed native Reflex settings, no cap is applied. "
                    "Rejected caps do not fall back to software pacing. "
-                   "0 clears Uplift's cap. A stricter game cap is preserved.",
+                   "0 clears Nexus's cap. A stricter game cap is preserved.",
         .min = 0.0,
         .max = 1000.0,
         .step = 1,
@@ -1164,7 +1164,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::FLOAT,
         .section = SettingSection::FIXES_COLOR,
         .label = "Blend (game to meter)",
-        .tooltip = "0 % is the game's exposure, 100 % Uplift's meter. Lower stays closer to the game's own look; higher "
+        .tooltip = "0 % is the game's exposure, 100 % Nexus's meter. Lower stays closer to the game's own look; higher "
                    "is more even between scenes. A broken game exposure always falls back to the meter.",
         .min = 0.0,
         .max = 1.0,
@@ -1322,7 +1322,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::CHOICE,
         .section = SettingSection::PLACEMENT,
         .label = "Network preset",
-        .tooltip = "Which NR network runs. NVFP4 models use Uplift's 4-bit kernels; FP8 models use NVIDIA's FP8 kernels with Uplift's weights.",
+        .tooltip = "Which NR network runs. NVFP4 models use Nexus's 4-bit kernels; FP8 models use NVIDIA's FP8 kernels with Nexus's weights.",
         .choices = NR_NETWORKS,
         .flags = NETWORK_PRESET,
         .get = [](const Settings& s) { return NetworkPresetIndex(s.preset); },
@@ -1544,7 +1544,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::CHOICE,
         .section = SettingSection::ADVANCED,
         .label = "Log level",
-        .tooltip = "How much Uplift writes to ReShade.log.",
+        .tooltip = "How much Nexus writes to ReShade.log.",
         .choices = LOG_LEVELS,
         .get = [](const Settings& s) { return Index(s.log_level); },
         .set = [](Settings& s, double v) { s.log_level = FromIndex<nr::LogLevel>(v); },
@@ -1554,7 +1554,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::TEXT,
         .section = SettingSection::ADVANCED,
         .label = "Runtime path (from the next game start)",
-        .tooltip = "nvngx_dlssnr.dll. Empty looks next to gitc-uplift.addon64, then next to the game.",
+        .tooltip = "nvngx_dlssnr.dll. Empty looks next to XY-Nexus.addon64, then next to the game.",
         .flags = NEXT_START,
         .get_text = [](const Settings& s) { return std::string_view(s.snippet_path); },
         .set_text = [](Settings& s, std::string_view v) { s.snippet_path = std::string(v); },
@@ -1585,19 +1585,19 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::CHOICE,
         .section = SettingSection::ADVANCED,
         .label = "Native DLSS-NR mode",
-        .tooltip = "Choose how Uplift works with the game's native DLSS-NR.",
+        .tooltip = "Choose how Nexus works with the game's native DLSS-NR.",
         .choices = NATIVE_NR_MODES,
         .get = [](const Settings& s) { return Index(s.native_nr_mode); },
         .set = [](Settings& s, double v) { s.native_nr_mode = FromIndex<NativeNrMode>(v); },
     },
     {
-        // Native by default, the private Direct3D 12 device as the fallback and as a choice. Uplift's helper process
+        // Native by default, the private Direct3D 12 device as the fallback and as a choice. Nexus's helper process
         // after both, and as a choice.
         .key = "VulkanNr",
         .kind = SettingKind::CHOICE,
         .section = SettingSection::ADVANCED,
         .label = "Vulkan NR at Present",
-        .tooltip = "Where NR runs in 64-bit Vulkan games. Native: on the game's device, else a private Direct3D 12 device, else Uplift's "
+        .tooltip = "Where NR runs in 64-bit Vulkan games. Native: on the game's device, else a private Direct3D 12 device, else Nexus's "
                    "helper. Direct3D 12 and Helper run NR at Present only.",
         .choices = VULKAN_NR_MODES,
         .get = [](const Settings& s) { return Index(s.vulkan_nr); },
@@ -1618,7 +1618,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .section = SettingSection::ADVANCED,
         .label = "Use Direct3D 9Ex (faster; restart the game)",
         .tooltip = "Asks ReShade to create the game's Direct3D 9 device as 9Ex, so frames reach NR on the GPU. Some games "
-                   "misbehave on 9Ex: if this one does not start, Uplift turns this off by itself.",
+                   "misbehave on 9Ex: if this one does not start, Nexus turns this off by itself.",
         .flags = NEXT_START,
         .get = [](const Settings& s) { return Flag(s.use_d3d9ex); },
         .set = [](Settings& s, double v) { s.use_d3d9ex = (v != 0.0); },
@@ -1640,7 +1640,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .section = SettingSection::HIDDEN,
         .label = "Add NGX's extensions to Vulkan devices when the game creates them (restart the game)",
         .tooltip = "Needs AdjustVulkanDevices = 1. 1 adds what NGX needs to run NR natively on the game's Vulkan device; 0 uses the "
-                   "Direct3D 12 route. Uplift sets 0 itself after a failed start.",
+                   "Direct3D 12 route. Nexus sets 0 itself after a failed start.",
         .flags = NEXT_START,
         .get = [](const Settings& s) { return Flag(s.adjust_vulkan_devices_for_ngx); },
         .set = [](Settings& s, double v) { s.adjust_vulkan_devices_for_ngx = (v != 0.0); },
@@ -1651,7 +1651,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::BOOL,
         .section = SettingSection::HIDDEN,
         .label = "Allow native Vulkan NR at Present (restart the game)",
-        .tooltip = "1 lets NR at Present run natively on the game's Vulkan device; 0 starts at the next route. Uplift sets 0 itself when "
+        .tooltip = "1 lets NR at Present run natively on the game's Vulkan device; 0 starts at the next route. Nexus sets 0 itself when "
                    "native NR failed early or lost the device.",
         .flags = NEXT_START,
         .get = [](const Settings& s) { return Flag(s.vulkan_native_nr); },
@@ -1662,8 +1662,8 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .key = "DiagnosticRemoveDevice",
         .kind = SettingKind::UINT,
         .section = SettingSection::HIDDEN,
-        .label = "Diagnostic: remove Uplift's private device after this many frames",
-        .tooltip = "Diagnostic only. N > 0 removes Uplift's private Direct3D 12 device (never the game's) after N frames of NR, then "
+        .label = "Diagnostic: remove Nexus's private device after this many frames",
+        .tooltip = "Diagnostic only. N > 0 removes Nexus's private Direct3D 12 device (never the game's) after N frames of NR, then "
                    "retries by itself. 0, the default, is off.",
         .min = 0.0,
         .max = 1000000.0,
@@ -1956,20 +1956,20 @@ std::string_view SettingTooltip(const SettingDescriptor& descriptor, const Setti
   if (descriptor.key != "NativeNrMode") return descriptor.tooltip;
   switch (settings.native_nr_mode) {
     case NativeNrMode::OFF:
-      return "Off: native DLSS-NR keeps the game's settings. Uplift follows Source.";
+      return "Off: native DLSS-NR keeps the game's settings. Nexus follows Source.";
     case NativeNrMode::PARAMETERS:
       return "Parameters: override native Style, Intensity, Local Tone, Local Structure, Skin Structure and Auto Mask without an extra NR pass.\n"
              "Encoding, exposure, motion scale and depth direction remain under the game's control.\n"
-             "The master switch must be on. When native NR is inactive, Uplift follows Source.";
+             "The master switch must be on. When native NR is inactive, Nexus follows Source.";
     case NativeNrMode::AFTER:
-      return "After: run Uplift after successful native NR, reading Color, Depth and Motion and writing Output. Color is the source, even when Output is separate.\n"
-             "If native NR fails, this extra Uplift pass does not run.\n"
-             "Encoding, exposure, motion scale, depth direction and other processing settings come from Uplift. Frame Generation is not required.\n"
-             "The master switch must be on. When native NR is inactive, Uplift follows Source.";
+      return "After: run Nexus after successful native NR, reading Color, Depth and Motion and writing Output. Color is the source, even when Output is separate.\n"
+             "If native NR fails, this extra Nexus pass does not run.\n"
+             "Encoding, exposure, motion scale, depth direction and other processing settings come from Nexus. Frame Generation is not required.\n"
+             "The master switch must be on. When native NR is inactive, Nexus follows Source.";
     case NativeNrMode::REPLACE:
-      return "Replace: read native Color, Depth and Motion and write Output. Native NR is skipped only after Uplift succeeds; otherwise the game runs native NR.\n"
-             "Encoding, exposure, motion scale, depth direction and other processing settings come from Uplift. Frame Generation is not required.\n"
-             "The master switch must be on. When native NR is inactive, Uplift follows Source.";
+      return "Replace: read native Color, Depth and Motion and write Output. Native NR is skipped only after Nexus succeeds; otherwise the game runs native NR.\n"
+             "Encoding, exposure, motion scale, depth direction and other processing settings come from Nexus. Frame Generation is not required.\n"
+             "The master switch must be on. When native NR is inactive, Nexus follows Source.";
   }
   return descriptor.tooltip;
 }
@@ -2066,4 +2066,4 @@ double SliderMax(const SettingDescriptor& descriptor) {
   return (descriptor.ui_max > 0.0 ? descriptor.ui_max : descriptor.max);
 }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

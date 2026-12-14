@@ -6,7 +6,7 @@
 
 #include <cstring>
 
-namespace uplift::addon::nvapi {
+namespace nexus::addon::nvapi {
 
 uint32_t InterfaceId(const char* name) {
   for (const NVAPI_INTERFACE_TABLE& entry : nvapi_interface_table) {
@@ -25,4 +25,4 @@ uint32_t DrsGetSettingId() {
   return id;
 }
 
-}  // namespace uplift::addon::nvapi
+}  // namespace nexus::addon::nvapi

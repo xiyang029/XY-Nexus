@@ -8,7 +8,7 @@
 #include <DirectXPackedVector.h>
 #include "color/reference.hpp"
 
-namespace uplift::testing {
+namespace nexus::testing {
 // Different constants in one recording expose overwritten Vulkan ring slots; alternating
 // A/B resources expose collisions between D3D12 resolve descriptor tables.
 inline constexpr uint32_t RESOLVE_WIDTH = 17u, RESOLVE_HEIGHT = 13u;
@@ -40,4 +40,4 @@ inline void CheckResolved(const uint16_t* actual, const uint16_t* expected, size
       throw std::runtime_error("per-pass resolve diverged from the upstream CPU reference or changed alpha");
   }
 }
-}  // namespace uplift::testing
+}  // namespace nexus::testing

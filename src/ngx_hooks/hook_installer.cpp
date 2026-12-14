@@ -24,7 +24,7 @@
 #include "nr/log.hpp"
 #include "nr/vk_handles.hpp"
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 namespace {
 
 constexpr size_t INITIAL_MODULE_CAPACITY = 256u;
@@ -339,7 +339,7 @@ class ResourceSwap {
 
 // Before-upscaling Color and frame generation HUD-less swaps for one evaluate. The observer decides before the original
 // runs; the destructor puts the game's own Color back on every path, so the game's block never keeps a
-// texture of Uplift's past this call. It writes back with the type the game used. A Vulkan block
+// texture of Nexus's past this call. It writes back with the type the game used. A Vulkan block
 // holds its resources as void* (NGX_VULKAN_EVALUATE_DLSS_EXT), so only that type is read and written there. A Direct3D 11 block holds
 // them as ID3D11Resource* (NGX_D3D11_EVALUATE_DLSS_EXT), read and written with that overload (a void* one, as an engine may set, takes the pointer branch).
 class EvaluateSwaps {
@@ -449,7 +449,7 @@ class EvaluateSwaps {
   NVSDK_NGX_Parameter* native_block_ = nullptr;
   std::array<NativeRestore, 6> native_control_restore_{};
   size_t native_control_restore_count_ = 0u;
-  // Members are destroyed in reverse order: restore the game's image before releasing Uplift's.
+  // Members are destroyed in reverse order: restore the game's image before releasing Nexus's.
   std::shared_ptr<const void> hudless_owner_;
   ResourceSwap hudless_;
 };
@@ -956,7 +956,7 @@ bool HookInstaller::Start(NgxObserver* observer, std::string* error) {
   if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
                          reinterpret_cast<LPCWSTR>(&OnDllNotification), &self)
       == FALSE) {
-    nr::Logf(nr::LogLevel::WARN, "could not pin Uplift's module ({})", GetLastError());
+    nr::Logf(nr::LogLevel::WARN, "could not pin Nexus's module ({})", GetLastError());
   }
   g_observer.store(observer, std::memory_order_release);
   const auto register_notification =
@@ -1051,7 +1051,7 @@ bool HookInstaller::InstallSlot(HMODULE module, const std::wstring& file_name) {
     void* original = nullptr;  // MinHook's trampoline, once hooked
     void* behind = nullptr;    // what was hooked instead of `target`: the code behind another tool's patch on it, or the patch's own jump stub
     bool stub = false;         // `behind` is that stub
-    bool covered = false;      // a hook of Uplift's on `behind` is there already, and takes this entry's calls too
+    bool covered = false;      // a hook of Nexus's on `behind` is there already, and takes this entry's calls too
   };
   std::array<EntryPoint, ENTRY_POINT_COUNT> entry_points = {{
       // [0..5] Direct3D 12
@@ -1125,7 +1125,7 @@ bool HookInstaller::InstallSlot(HMODULE module, const std::wstring& file_name) {
   // The ways another tool's patches lead, on each entry and on every other function the module exports. A place on the way of another function
   // serves this entry only when that is the same entry of another core copy, and hooked: any other function's calls would pass the hook with this
   // entry's detour (a release detour passes on one argument). Such a place ends this entry's way, and it takes the relay or the entry instead. The
-  // same entry may pass two hooks of Uplift's: the inner one passes a call it meets inside the outer straight on (DepthGuard).
+  // same entry may pass two hooks of Nexus's: the inner one passes a call it meets inside the outer straight on (DepthGuard).
   std::array<hooks::ToolPatch, ENTRY_POINT_COUNT> patches = {};
   for (size_t index = 0u; index < entry_points.size(); ++index) {
     if (entry_points[index].target != nullptr) {
@@ -1180,8 +1180,8 @@ bool HookInstaller::InstallSlot(HMODULE module, const std::wstring& file_name) {
     MH_STATUS status = MH_CreateHook(entry_point.target, entry_point.detour, &entry_point.original);
     // Another tool may have patched this entry first (MFG Unlocker does): hook behind its patch, so both see the call and no byte of its patch changes.
     // The entry's own hook is made first, and removed while nothing is enabled, because MinHook's "already created" is the one sign that a jump at the
-    // entry is Uplift's. A hook-behind of another core copy's same entry takes this entry's calls too. A place that serves another function (above),
-    // or holds any other hook of Uplift's, ends the way: all that follows it is that function's way too, or Uplift's own jump. When nothing behind
+    // entry is Nexus's. A hook-behind of another core copy's same entry takes this entry's calls too. A place that serves another function (above),
+    // or holds any other hook of Nexus's, ends the way: all that follows it is that function's way too, or Nexus's own jump. When nothing behind
     // can be hooked the entry's hook stays, and an entry MinHook cannot hook gets the patch's own stub: a tool that checks its stub may then refuse
     // the calls, which the log says.
     if (status == MH_OK || status == MH_ERROR_UNSUPPORTED_FUNCTION) {
@@ -1405,4 +1405,4 @@ bool HookInstaller::Started() const {
   return started_;
 }
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

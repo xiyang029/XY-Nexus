@@ -28,12 +28,12 @@
 #include "state/compute_shadow.hpp"
 #include "color/hud_gpu_timing_d3d12.hpp"
 
-namespace uplift::ngx_hooks { struct DlssFrame; }
-namespace uplift::color { class HudComposerD3D12; }
+namespace nexus::ngx_hooks { struct DlssFrame; }
+namespace nexus::color { class HudComposerD3D12; }
 
-namespace uplift::testing { struct NrPipelineProbe; }
+namespace nexus::testing { struct NrPipelineProbe; }
 
-namespace uplift::sources {
+namespace nexus::sources {
 class DlssFrameHost;
 
 // The Present path's target: the primary swap chain's back buffer.
@@ -51,7 +51,7 @@ struct PresentTarget {
   // RecordMotionCopy's copies; false for Vulkan's copies, which their own copy filtered.
   bool dlss_motion_raw = false;
   bool dlss_motion_flip = false;  // 1.1.6: `dlss_motion` (raw) is upside down against the back buffer: the conversion flips it
-  nr::BoundResource launchpad_motion;  // this frame's UPLIFT_MV (back-buffer pixels), or none; converted before NR
+  nr::BoundResource launchpad_motion;  // this frame's NEXUS_MV (back-buffer pixels), or none; converted before NR
   float motion_scale_x = 1.f;          // MotionScaleX/Y for it
   float motion_scale_y = 1.f;
   uint64_t dlss_motion_age = 0u;  // bridged copy; the native ring reports its age separately
@@ -204,9 +204,9 @@ class NrPipeline final : private nr::PassResolver {
   [[nodiscard]] bool SupportsUavTarget(DXGI_FORMAT format) const;
   // The look stage, the colour fixes, the mask and passes 2..10 for the next recordings.
   void SetLookConfig(const LookConfig& config);
-  // Uplift's copy of UPLIFT_MASK, shaped like `mask` (its size and format), which the add-on copies the effect's
+  // Nexus's copy of NEXUS_MASK, shaped like `mask` (its size and format), which the add-on copies the effect's
   // texture into at the end of ReShade's effects. Recordings bind it from NoteMaskCopied on. `mask` null, or a
-  // format Uplift cannot read, releases the copy and returns null.
+  // format Nexus cannot read, releases the copy and returns null.
   ID3D12Resource* PrepareMaskCopy(const D3D12_RESOURCE_DESC* mask);
   void NoteMaskCopied() { mask_.copied = (mask_.texture != nullptr); }
   // The exposure the latest recording's encode read (the Details line). Split chain: pass 1's group's (set 0).
@@ -215,8 +215,8 @@ class NrPipeline final : private nr::PassResolver {
   [[nodiscard]] bool KeepFacesSupported() const { return color_.SupportsUavLoads() && color_.FacesReady(); }
 
  private:
-  friend struct uplift::testing::HudGpuTimingProbe;
-  friend struct uplift::testing::NrPipelineProbe;
+  friend struct nexus::testing::HudGpuTimingProbe;
+  friend struct nexus::testing::NrPipelineProbe;
   using Texture = Microsoft::WRL::ComPtr<ID3D12Resource>;
   // The look stage's surfaces (sources::LookPlan), apart from the main set so that the look never restarts
   // NR's history. Freed like the main set: at once when the GPU is done with them, else at their mark.
@@ -240,7 +240,7 @@ class NrPipeline final : private nr::PassResolver {
     uint64_t bytes = 0u;
     nr::Mark last_use;
   };
-  // Uplift's copy of the effect's UPLIFT_MASK, in both shader-read states.
+  // Nexus's copy of the effect's NEXUS_MASK, in both shader-read states.
   struct MaskCopy {
     Texture texture;
     nr::Size size;
@@ -413,7 +413,7 @@ class NrPipeline final : private nr::PassResolver {
     bool warned_format = false;
   };
 
-  // 1.0.1 (the Launchpad investigation, F1): Launchpad's UPLIFT_MV as NR gets it on the Present path, made by the motion copy (motion_cs.hlsl) in the
+  // 1.0.1 (the Launchpad investigation, F1): Launchpad's NEXUS_MV as NR gets it on the Present path, made by the motion copy (motion_cs.hlsl) in the
   // recording that binds it: resampled to the work image in its pixels, non-finite vectors dropped and the rest clamped. One texture, rewritten every
   // recording on the same queue, as the canvas motion is.
   struct LaunchpadMotion {
@@ -460,7 +460,7 @@ class NrPipeline final : private nr::PassResolver {
   // region outside the texture, or no memory): NR then runs with the zero motion, never with the raw vectors.
   nr::BoundResource ConvertDlssMotion(ID3D12GraphicsCommandList* list, uint32_t slot, const nr::BoundResource& motion, float scale_x, float scale_y,
                                       bool flip_y);
-  // Records the conversion of `motion` (UPLIFT_MV, back-buffer pixels times MotionScale) into launchpad_motion_ at `work`'s canvas, on the committed
+  // Records the conversion of `motion` (NEXUS_MV, back-buffer pixels times MotionScale) into launchpad_motion_ at `work`'s canvas, on the committed
   // `slot`. The texture to bind whole at a scale of (1, 1), or none (an unreadable format, a region outside the texture, or no memory): NR then runs with
   // the zero motion, never with the raw vectors.
   nr::BoundResource ConvertLaunchpadMotion(ID3D12GraphicsCommandList* list, uint32_t slot, const nr::BoundResource& motion, float scale_x, float scale_y,
@@ -499,4 +499,4 @@ class NrPipeline final : private nr::PassResolver {
   DlssPresentMotion dlss_present_motion_;
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

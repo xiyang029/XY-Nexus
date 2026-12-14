@@ -5,7 +5,7 @@
 #include "nvfp4/NrEvaluation.h"
 #include "nvfp4/NrNvfp4.h"
 
-namespace uplift::nr {
+namespace nexus::nr {
 namespace {
 
 void SetResource(NVSDK_NGX_Parameter* parameters, const keys::Resource& key, const BoundResource& bound) {
@@ -140,4 +140,4 @@ void Feature::Abandon() {
   capacity_ = {};
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

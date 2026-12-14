@@ -13,7 +13,7 @@
 
 #include "sources/motion_source.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // 1.0.1: three failures in two games came about 217 s after NR began running with Launchpad's motion vectors, and the
 // logs could not say how long NR had run, with what, or how much memory the game held then. While NR runs, a device logs one INFO line a minute: the NR
@@ -76,4 +76,4 @@ class ProcessVram {
   std::optional<LUID> luid_;  // the LUID `adapter_` was looked up for (a failed lookup included)
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

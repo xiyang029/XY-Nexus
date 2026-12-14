@@ -5,7 +5,7 @@
 #include "nr/log.hpp"
 #include "text/helper_messages.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
 struct FencedRunState {
   bool& run_sent;
@@ -35,4 +35,4 @@ inline bool ApplyFencedRunResult(FencedRunState state, const ipc::Run& run, bool
   return true;
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

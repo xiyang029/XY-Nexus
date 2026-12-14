@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 inline constexpr uint32_t MAX_PASSES = 10u;
 enum class RecordedNetwork : uint8_t { UNKNOWN, LEGACY, SMALL_FP8, OTHER };
@@ -22,22 +22,22 @@ struct Size {
   friend constexpr bool operator==(Size, Size) = default;
 };
 
-// The NR floor: no NR network runs on a frame whose shorter side is below UPLIFT_NR_MIN_SHORT_SIDE or whose longer side is below
-// UPLIFT_NR_MIN_LONG_SIDE. A 64x64 frame hung the GPU; 1.1.5's probes (RTX 4090, NR 310.8, 1000 frames of two chained passes with motion
+// The NR floor: no NR network runs on a frame whose shorter side is below NEXUS_NR_MIN_SHORT_SIDE or whose longer side is below
+// NEXUS_NR_MIN_LONG_SIDE. A 64x64 frame hung the GPU; 1.1.5's probes (RTX 4090, NR 310.8, 1000 frames of two chained passes with motion
 // vectors each) ran clean at 640x360, 640x480 and 854x480. The floor was 1280x720 until then.
-// Set at build time (CMake: UPLIFT_NR_MIN_SHORT_SIDE, UPLIFT_NR_MIN_LONG_SIDE); the defaults below are for a translation unit built without them.
-#ifndef UPLIFT_NR_MIN_SHORT_SIDE
-#define UPLIFT_NR_MIN_SHORT_SIDE 360
+// Set at build time (CMake: NEXUS_NR_MIN_SHORT_SIDE, NEXUS_NR_MIN_LONG_SIDE); the defaults below are for a translation unit built without them.
+#ifndef NEXUS_NR_MIN_SHORT_SIDE
+#define NEXUS_NR_MIN_SHORT_SIDE 360
 #endif
-#ifndef UPLIFT_NR_MIN_LONG_SIDE
-#define UPLIFT_NR_MIN_LONG_SIDE 640
+#ifndef NEXUS_NR_MIN_LONG_SIDE
+#define NEXUS_NR_MIN_LONG_SIDE 640
 #endif
-#define UPLIFT_NR_FLOOR_STRING_(value) #value
-#define UPLIFT_NR_FLOOR_STRING(value) UPLIFT_NR_FLOOR_STRING_(value)
+#define NEXUS_NR_FLOOR_STRING_(value) #value
+#define NEXUS_NR_FLOOR_STRING(value) NEXUS_NR_FLOOR_STRING_(value)
 // "640x360" (landscape: longer side first), a string literal for user-facing texts that name the floor.
-#define UPLIFT_NR_FLOOR_TEXT UPLIFT_NR_FLOOR_STRING(UPLIFT_NR_MIN_LONG_SIDE) "x" UPLIFT_NR_FLOOR_STRING(UPLIFT_NR_MIN_SHORT_SIDE)
-inline constexpr uint32_t MIN_NR_SHORT_SIDE = UPLIFT_NR_MIN_SHORT_SIDE;
-inline constexpr uint32_t MIN_NR_LONG_SIDE = UPLIFT_NR_MIN_LONG_SIDE;
+#define NEXUS_NR_FLOOR_TEXT NEXUS_NR_FLOOR_STRING(NEXUS_NR_MIN_LONG_SIDE) "x" NEXUS_NR_FLOOR_STRING(NEXUS_NR_MIN_SHORT_SIDE)
+inline constexpr uint32_t MIN_NR_SHORT_SIDE = NEXUS_NR_MIN_SHORT_SIDE;
+inline constexpr uint32_t MIN_NR_LONG_SIDE = NEXUS_NR_MIN_LONG_SIDE;
 static_assert(MIN_NR_SHORT_SIDE > 0u && MIN_NR_SHORT_SIDE <= MIN_NR_LONG_SIDE, "the NR floor's shorter side must be positive and at most its longer side");
 
 [[nodiscard]] constexpr bool MeetsNrFloor(Size size) {
@@ -71,4 +71,4 @@ struct Controls {
   friend bool operator==(const Controls&, const Controls&) = default;
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

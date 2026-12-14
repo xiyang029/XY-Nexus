@@ -11,7 +11,7 @@
 #include "addon/hud_tags.hpp"
 #include "color/hud_composer_d3d12.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // HUD-less (design §3, §5): what one Direct3D 12 Present needs to use the game's HUD-less image. Both routes (outer, and ReShade
 // before frame generation at the present point) call BeginHudD3D12 once, at the point where NR's target is chosen.
@@ -22,7 +22,7 @@ struct HudPresentD3D12 {
   bool use_wanted = false;          // UICorrection On
   bool early = false;               // ReShade sits before frame generation
   bool effects_on = false;          // ReShade's effects (read before BeginFrame)
-  bool technique_expected = false;  // an Uplift technique is expected this frame
+  bool technique_expected = false;  // a Nexus technique is expected this frame
   bool inputs_only = false;  // Forced FG Off can use tagged inputs without an FG read.
   D3D12_RESOURCE_STATES back_buffer_state = D3D12_RESOURCE_STATE_PRESENT;
 };
@@ -41,4 +41,4 @@ struct HudBegun {
 HudBegun BeginHudD3D12(const HudPresentD3D12& present, ID3D12GraphicsCommandList* list, ID3D12Resource* back_buffer, uint64_t present_number,
                        std::chrono::steady_clock::time_point now, TakeResult taken);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

@@ -8,10 +8,10 @@
 #include "nr/log.hpp"
 #include "ui/settings_schema.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
-constexpr wchar_t LIVE_SETTINGS_ENV[] = L"UPLIFT_E2E_LIVE_SETTINGS";
+constexpr wchar_t LIVE_SETTINGS_ENV[] = L"NEXUS_E2E_LIVE_SETTINGS";
 constexpr DWORD ENV_BUFFER_CHARS = 8u;
 constexpr DWORD ENABLED_TEXT_LENGTH = 1u;
 constexpr wchar_t ENABLED_TEXT = L'1';
@@ -104,4 +104,4 @@ void E2eHarness::FinishHold(const ui::Settings& next, const VkDlssContext* nativ
   held_ = next;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

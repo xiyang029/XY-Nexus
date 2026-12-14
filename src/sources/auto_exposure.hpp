@@ -8,7 +8,7 @@
 
 #include "color/encoding.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // The meaning of metered values is independent of the processing image's dimensions.
 struct MeterBasis {
@@ -19,7 +19,7 @@ struct MeterBasis {
   friend bool operator==(const MeterBasis&, const MeterBasis&) = default;
 };
 
-// One look at the game's DLSS exposure beside Uplift's meter, read back from the meter's state a few frames after it was written.
+// One look at the game's DLSS exposure beside Nexus's meter, read back from the meter's state a few frames after it was written.
 struct ExposureSample {
   float texture_value = 1.f;  // the game's ExposureTexture texel (1 without one)
   float factor = 1.f;         // DLSS.Exposure.Scale / DLSS.Pre.Exposure
@@ -37,7 +37,7 @@ enum class AutoLatch : uint8_t {
   BELOW,  // more than BELOW_LIMIT_STOPS below it
 };
 
-// Input exposure = Auto with a game that passes an exposure. The game's exposure is valid while it lies within the window around Uplift's meter;
+// Input exposure = Auto with a game that passes an exposure. The game's exposure is valid while it lies within the window around Nexus's meter;
 // once it has been invalid for SUSTAIN_SECONDS (and SUSTAIN_SAMPLES samples) in a row, Auto latches to Metered for the pipeline's life: a game whose value is
 // wrong stays wrong, and a latch never flips back. Pure, so the unit tests drive it.
 // The window is asymmetric. A game exposure that holds still while the scene moves is noted for the
@@ -103,7 +103,7 @@ class AutoExposure {
 enum class ExposureUse : uint8_t {
   NONE,     // none: an sRGB, scRGB or HDR10 image, Manual, or Game without a game exposure
   GAME,     // the game's DLSS exposure
-  METERED,  // Uplift's meter
+  METERED,  // Nexus's meter
   BLEND,    // Auto's Blend of the two
 };
 struct ExposureReport {
@@ -137,4 +137,4 @@ inline bool UpdateMeterBasis(std::optional<MeterBasis>& current, bool& snap, uin
   return true;
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

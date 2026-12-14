@@ -16,9 +16,9 @@ struct IUnknown;
 struct ID3D12Device;
 struct ID3D12GraphicsCommandList;
 struct NVSDK_NGX_Parameter;
-namespace uplift::ngx_hooks { struct DlssFrame; }
+namespace nexus::ngx_hooks { struct DlssFrame; }
 
-namespace uplift::fg_host {
+namespace nexus::fg_host {
 enum class Decision { OFF, UNKNOWN_ABI, UNSUPPORTED_API, EMPTY_FEATURES, GAME_FG, NO_SR, ADDED };
 struct Plan {
   Decision decision = Decision::OFF;
@@ -78,4 +78,4 @@ void AfterPresent(bool marked);
 void PresentTiming(double before_ms, double present_ms, double after_ms, UINT interval, UINT flags);
 void BeforeResize(IDXGISwapChain* chain = nullptr);
 std::string Status();
-}  // namespace uplift::fg_host
+}  // namespace nexus::fg_host

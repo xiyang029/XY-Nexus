@@ -1,6 +1,6 @@
-// gitc-uplift.addon32: Uplift for 32-bit Direct3D 9, 10, 11, 12 (dgVoodoo2's D3D12 output), Vulkan (DXVK included) and OpenGL games. This add-on owns what only ReShade can give (its events,
-// the settings and the panel, the frame's trigger, the capture) and lets gitc-uplift-helper64.exe -- started by itself, once NR is turned on -- run NR: no NVIDIA code ever loads in the
-// game's process. It mirrors addon.cpp where it can, with the same names. The per-device logic lives in addon::HelperFront, which gitc-uplift.addon64 hosts for its Direct3D 9 devices too;
+// XY-Nexus.addon32: Nexus for 32-bit Direct3D 9, 10, 11, 12 (dgVoodoo2's D3D12 output), Vulkan (DXVK included) and OpenGL games. This add-on owns what only ReShade can give (its events,
+// the settings and the panel, the frame's trigger, the capture) and lets XY-Nexus-helper64.exe -- started by itself, once NR is turned on -- run NR: no NVIDIA code ever loads in the
+// game's process. It mirrors addon.cpp where it can, with the same names. The per-device logic lives in addon::HelperFront, which XY-Nexus.addon64 hosts for its Direct3D 9 devices too;
 // this file is its thin host.
 #include <Windows.h>
 
@@ -37,7 +37,7 @@
 #include "addon/reshade_vk_host.hpp"
 #include "addon/swapchain_selector.hpp"
 #include "addon/swapchain_usage.hpp"
-#include "addon/uplift_catch.hpp"
+#include "addon/nexus_catch.hpp"
 #include "build_id.hpp"
 #include "nr/log.hpp"
 #include "ui/overlay.hpp"
@@ -46,21 +46,21 @@
 #include "ui/status_text.hpp"
 #include "vk/device_hook.hpp"
 
-// The name ReShade shows in its Add-ons list. The log lines keep their "[Uplift]" prefix (addon/log_bridge.cpp).
-extern "C" __declspec(dllexport) const char* NAME = uplift::addon::host::ADDON_NAME;
-extern "C" __declspec(dllexport) const char* DESCRIPTION = uplift::addon::host::ADDON_DESCRIPTION;
+// The name ReShade shows in its Add-ons list. The log lines keep their "[Nexus]" prefix (addon/log_bridge.cpp).
+extern "C" __declspec(dllexport) const char* NAME = nexus::addon::host::ADDON_NAME;
+extern "C" __declspec(dllexport) const char* DESCRIPTION = nexus::addon::host::ADDON_DESCRIPTION;
 
 namespace {
 
-namespace addon = uplift::addon;
-namespace client = uplift::client;
-namespace nr = uplift::nr;
-namespace ui = uplift::ui;
-namespace vk = uplift::vk;
+namespace addon = nexus::addon;
+namespace client = nexus::client;
+namespace nr = nexus::nr;
+namespace ui = nexus::ui;
+namespace vk = nexus::vk;
 namespace api = reshade::api;
 
-constexpr std::string_view UPLIFT_VERSION = UPLIFT_VERSION_TEXT;  // project(VERSION) in CMakeLists.txt
-constexpr char ADDON_FILE[] = "gitc-uplift.addon32";
+constexpr std::string_view NEXUS_VERSION = NEXUS_VERSION_TEXT;  // project(VERSION) in CMakeLists.txt
+constexpr char ADDON_FILE[] = "XY-Nexus.addon32";
 // No instance API version is kept: its only reader is NGX's device additions, which the 32-bit half never makes (DeviceHook's add_ngx).
 constexpr addon::host::InstanceApiVersionSink NOTE_INSTANCE_API_VERSION = nullptr;
 
@@ -71,7 +71,7 @@ struct DeviceEntry32 {
   api::effect_runtime* runtime = nullptr;
   api::resource back_buffer = {0u};
   api::effect_technique marker = {0u};
-  // The automatic UPLIFT_USE_LAUNCHPAD link and UPLIFT_USE_LUMENITE's, with Setup's "ready" for each, for
+  // The automatic NEXUS_USE_LAUNCHPAD link and NEXUS_USE_LUMENITE's, with Setup's "ready" for each, for
   // `link_runtime`.
   addon::MotionLinks motion_links;
   api::effect_runtime* link_runtime = nullptr;
@@ -135,7 +135,7 @@ void OnDestroyCommandQueue(api::command_queue* queue) {
     if (found == g_state->devices.end()) return;
     g_state->front->DestroyQueue(found->second.helper, device);
   }
-  UPLIFT_CATCH("destroy_command_queue", )
+  NEXUS_CATCH("destroy_command_queue", )
 }
 
 // The device is going away. Everything this add-on made on it is released and the helper detached (a Direct3D 9
@@ -159,7 +159,7 @@ void OnDestroyDevice(api::device* device) {
       g_state->claim.Forget(device);
     }
   }
-  UPLIFT_CATCH("destroy_device", )
+  NEXUS_CATCH("destroy_device", )
 }
 
 void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::rect* /*source_rect*/,
@@ -229,7 +229,7 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
                                        },
                          &relay_after_unlock);
   }
-  UPLIFT_CATCH("present", )
+  NEXUS_CATCH("present", )
 }
 
 void OnRenderTechnique(api::effect_runtime* runtime, api::effect_technique technique, api::command_list* cmd_list,
@@ -241,7 +241,7 @@ void OnRenderTechnique(api::effect_runtime* runtime, api::effect_technique techn
     if (addon::ObserveEarlyTechnique(entry->motion_links, entry->marker, runtime, technique, rtv)) return;
     g_state->front->Technique(entry->helper, runtime, technique.handle == entry->marker.handle, rtv.handle, g_state->settings);
   }
-  UPLIFT_CATCH("render_technique", )
+  NEXUS_CATCH("render_technique", )
 }
 
 void OnFinishEffects(api::effect_runtime* runtime, api::command_list* cmd_list, api::resource_view /*rtv*/,
@@ -252,7 +252,7 @@ void OnFinishEffects(api::effect_runtime* runtime, api::command_list* cmd_list, 
     if (entry == nullptr) return;
     g_state->front->FinishEffects(entry->helper, runtime);
   }
-  UPLIFT_CATCH("finish_effects", )
+  NEXUS_CATCH("finish_effects", )
 }
 
 void OnReshadePresent(api::effect_runtime* runtime) {
@@ -285,7 +285,7 @@ void OnReshadePresent(api::effect_runtime* runtime) {
     nr::Logf(nr::LogLevel::INFO, "Hotkey: NR {}", (state.settings.enabled ? "enabled" : "disabled"));
     SaveAndApply(&state);
   }
-  UPLIFT_CATCH("reshade_present", )
+  NEXUS_CATCH("reshade_present", )
 }
 
 // Build the view and submit the panel only while it is open.
@@ -306,14 +306,14 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
     if (overlay_api != api::device_api::d3d9) {
       view.d3d9ex_unavailable = "Only for 32-bit Direct3D 9 games";
     }
-    // NR on a 32-bit Vulkan game always runs in Uplift's helper process (NGX's native Vulkan NR is 64-bit only).
-    view.vulkan_nr_unavailable = (overlay_api == api::device_api::vulkan ? "A 32-bit game: NR always runs in Uplift's helper process" : "Only for Vulkan games");
+    // NR on a 32-bit Vulkan game always runs in Nexus's helper process (NGX's native Vulkan NR is 64-bit only).
+    view.vulkan_nr_unavailable = (overlay_api == api::device_api::vulkan ? "A 32-bit game: NR always runs in Nexus's helper process" : "Only for Vulkan games");
     const bool supported = (overlay_api == api::device_api::d3d9 || overlay_api == api::device_api::d3d10 || overlay_api == api::device_api::d3d11
                             || overlay_api == api::device_api::d3d12 || overlay_api == api::device_api::vulkan || overlay_api == api::device_api::opengl);
     if (supported) {
       state.front->Overlay(runtime->get_device(), helper_device, overlay_api, state.settings, &view, &state.overlay, now);  // finishes Setup too
     } else {
-      view.card = ui::BuildStatusCard({.device_problem = "Uplift supports 32-bit Direct3D 9, 10, 11 and 12, Vulkan and OpenGL games only"});
+      view.card = ui::BuildStatusCard({.device_problem = "Nexus supports 32-bit Direct3D 9, 10, 11 and 12, Vulkan and OpenGL games only"});
       view.keep_faces_unavailable = std::string(ui::KeepFacesUnavailable({.nr_runs = false}));
       ui::SetupFacts facts;
       addon::FillPreference(&facts, state.settings, false);
@@ -331,7 +331,7 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
       state.front->RetryNow(helper_device);
     }
   }
-  UPLIFT_CATCH("draw_overlay", )
+  NEXUS_CATCH("draw_overlay", )
 }
 
 }  // namespace
@@ -352,7 +352,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   addon::host::ApplyStartEnabled(*g_state);
 
   const std::filesystem::path game_exe_path = addon::host::ModulePath(nullptr);
-  g_state->front.emplace(ADDON_FILE, addon::host::ModulePath(addon_module).parent_path(), game_exe_path.parent_path(), addon::UpliftStateDirectory(),
+  g_state->front.emplace(ADDON_FILE, addon::host::ModulePath(addon_module).parent_path(), game_exe_path.parent_path(), addon::NexusStateDirectory(),
                          game_exe_path);
 
   // The pending marker sits next to the latch marker, per game exe, with its own extension. If it survived the
@@ -366,7 +366,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   // vkCreateDevice installed now is in time for every one. The pending marker (a start whose adjusted device never presented) turns the adjustment off,
   // as the 9Ex marker does; CPU-ordered NR is the fallback then.
   const std::optional<addon::ModuleVersion> reshade_version = addon::ReadModuleVersion(reshade_module);
-  const std::filesystem::path vk_marker = addon::host::VkDevicePendingMarkerPath(addon::UpliftStateDirectory(), game_exe_path);
+  const std::filesystem::path vk_marker = addon::host::VkDevicePendingMarkerPath(addon::NexusStateDirectory(), game_exe_path);
   if (vk::DeviceHook::CheckMarker(vk_marker) != vk::DeviceHook::MarkerVerdict::NONE) {  // the 32-bit half never adds NGX's: one tier
     const std::string_view warning = addon::host::TurnDeviceAdjustmentOff(*g_state);
     g_state->front->SettingsChanged(g_state->settings);  // the helper's copy of the settings, with the adjustment off
@@ -375,7 +375,7 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   const bool reshade_vulkan_events = (reshade_version && *reshade_version >= addon::MIN_RESHADE_VULKAN_EVENTS);
   vk::DeviceHook::Configure(g_state->settings.adjust_vulkan_devices, false, false, false, reshade_vulkan_events, vk_marker);  // NGX's additions are 64-bit only
   if (addon::host::InstallDeviceHookWithoutVulkanEvents(*g_state, reshade_vulkan_events, &warnings)) {
-    addon::host::PinReshade(reshade_module);  // the detour pinned Uplift: ReShade stays loaded next to it
+    addon::host::PinReshade(reshade_module);  // the detour pinned Nexus: ReShade stays loaded next to it
   }
 
   reshade::register_event<reshade::addon_event::destroy_command_queue>(OnDestroyCommandQueue);
@@ -395,12 +395,12 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
   addon::RegisterCreateDeviceEvent(&addon::host::OnCreateDevice<g_state, NOTE_INSTANCE_API_VERSION>);
   addon::RegisterCreateSwapchainEvent(reshade_vulkan_events);  // copy access on a Vulkan swap chain's images (event 97, raw)
   // No register_overlay: the panel is its own window (reshade_overlay above). A tab in ReShade's strip would draw the
-  // same rows a second time and leave "GITC Uplift" in the strip ReShade shows for every add-on.
+  // same rows a second time and leave "XY Nexus" in the strip ReShade shows for every add-on.
 
-  nr::Logf(nr::LogLevel::INFO, "Uplift {} (32-bit) registered (ReShade API {}, Dear ImGui {}, ReShade {})", UPLIFT_VERSION,
+  nr::Logf(nr::LogLevel::INFO, "Nexus {} (32-bit) registered (ReShade API {}, Dear ImGui {}, ReShade {})", NEXUS_VERSION,
            RESHADE_API_VERSION, IMGUI_VERSION_NUM,
            (reshade_version ? addon::FormatModuleVersion(*reshade_version) : std::string("of unknown version")));
-  nr::Logf(nr::LogLevel::INFO, "NR runs in gitc-uplift-helper64.exe next to this add-on (build {})", UPLIFT_BUILD_ID);
+  nr::Logf(nr::LogLevel::INFO, "NR runs in XY-Nexus-helper64.exe next to this add-on (build {})", NEXUS_BUILD_ID);
   for (const std::string& warning : warnings) {
     nr::Log(nr::LogLevel::WARN, warning);
   }

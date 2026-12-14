@@ -5,7 +5,7 @@
 #include "addon/before_fg_decision.hpp"
 #include "state/compute_shadow.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 sources::LookConfig LookConfigFrom(const ui::Settings& settings) {
@@ -109,7 +109,7 @@ FrameFacts BuildFrameFacts(const ui::Settings& settings, const FrameFactsInputs&
       .fg_present_path = settings.fg_present == ui::Settings::FgPresent::AFTER ? FgPresentPath::ALL_PRESENTS : FgPresentPath::NORMAL,
       .ngx_frame_generation = inputs.ngx_frame_generation,
       .nr_allowed = inputs.nr_allowed,
-      .uplift_mv_lumenite = inputs.uplift_mv_lumenite,
+      .nexus_mv_lumenite = inputs.nexus_mv_lumenite,
   };
 }
 
@@ -120,4 +120,4 @@ void ApplyGameFacingPresent(FrameSettings& frame_settings, FrameFacts& facts, co
   ApplyOuterInputs(frame_settings, facts, OuterMotionAction(settings.motion_vectors, settings.before_fg_motion));
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

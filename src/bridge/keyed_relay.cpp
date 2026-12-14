@@ -8,7 +8,7 @@
 #include "addon/environment.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -27,8 +27,8 @@ std::optional<D3D10_TEXTURE2D_DESC> TextureDesc(ID3D10Resource* resource) {
   return description;
 }
 
-// Only the CPU unit target defines UPLIFT_KEYED_RELAY_CPU_TEST and supplies Create; add-on builds use this factory.
-#if !defined(UPLIFT_KEYED_RELAY_CPU_TEST)
+// Only the CPU unit target defines NEXUS_KEYED_RELAY_CPU_TEST and supplies Create; add-on builds use this factory.
+#if !defined(NEXUS_KEYED_RELAY_CPU_TEST)
 std::unique_ptr<KeyedRelay> KeyedRelay::Create(ID3D10Device* game, ComPtr<ID3D11Device>* relay_created, std::string* error) {
   const auto fail = [error](std::string text) {
     *error = std::move(text);
@@ -44,7 +44,7 @@ std::unique_ptr<KeyedRelay> KeyedRelay::Create(ID3D10Device* game, ComPtr<ID3D11
     return fail("the game's adapter could not be read");
   }
   if (adapter_description.VendorId != addon::NVIDIA_VENDOR_ID) {
-    return fail(uplift::text::NVIDIA_GPU_REQUIRED_LINE);
+    return fail(nexus::text::NVIDIA_GPU_REQUIRED_LINE);
   }
   relay->luid_ = adapter_description.AdapterLuid;
   ComPtr<IDXGIFactory4> factory;
@@ -196,4 +196,4 @@ bool KeyedRelay::GiveBack(Keyed& keyed, ID3D10Resource* destination) {
   return true;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

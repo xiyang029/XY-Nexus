@@ -10,7 +10,7 @@
 #include "ui/localization.hpp"
 #include "ui/settings_schema.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 namespace {
 
 constexpr std::string_view BOOL_ONE = "1";
@@ -229,4 +229,4 @@ std::optional<bool> EnabledPoller::Poll(std::chrono::steady_clock::time_point no
   return value;
 }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

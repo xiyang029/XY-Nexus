@@ -5,7 +5,7 @@
 // Exercise cache ownership without exposing private production state or allocating GPU memory.
 #include "nvfp4/NrFfnV2.cpp"
 
-using uplift::testing::Check;
+using nexus::testing::Check;
 
 int main() {
   try {
@@ -23,7 +23,7 @@ int main() {
     add(device, 200, 2); add(device, 300, 3); add(other, 100, 1);
     TrimSessions(device, 400);
     Check(state.sessions.size() == 4, "unscoped cache was trimmed");
-    uplift::nr::Timeline timeline([] { return UINT64_MAX; }, [](auto*, auto) {}, [](auto, auto) { return true; });
+    nexus::nr::Timeline timeline([] { return UINT64_MAX; }, [](auto*, auto) {}, [](auto, auto) { return true; });
     bool gpu_done = false;
     timeline.SetTokenProbe([&](auto) { return gpu_done; });
     const auto token = timeline.IssueToken();

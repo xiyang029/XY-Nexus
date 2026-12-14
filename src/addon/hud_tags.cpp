@@ -8,7 +8,7 @@
 #include "addon/sl_tag_layout.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 // Design §2: the newest frames kept per viewport.
@@ -190,4 +190,4 @@ HudTags::Counts HudTags::Totals() const noexcept {
   return counts_;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

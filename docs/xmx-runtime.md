@@ -4,7 +4,7 @@
 
 ## 运行要求
 
-XMX 在 x64 D3D12 的 NGX DLSS-G Evaluate 内工作，呈现仍由 NGX 管理。将用户提供的 libxess_fg.dll 1.3.1.78 和兼容的 libxell.dll 放在 gitc-uplift.addon64 旁；不会随插件提供这些运行库。Preflight 校验 XeFG 的 PE 时间戳，加载后还校验私有布局；其他 XeFG 构建会被拒绝。libxell 的实际加载来源以日志为准。
+XMX 在 x64 D3D12 的 NGX DLSS-G Evaluate 内工作，呈现仍由 NGX 管理。将用户提供的 libxess_fg.dll 1.3.1.78 和兼容的 libxell.dll 放在 XY-Nexus.addon64 旁；不会随插件提供这些运行库。Preflight 校验 XeFG 的 PE 时间戳，加载后还校验私有布局；其他 XeFG 构建会被拒绝。libxell 的实际加载来源以日志为准。
 
 构建时嵌入的程序与 CUDA fatbin 不能替代运行时 DLL。CUDA 接管失败时保留原 DXIL Dispatch；启用开关或识别到 PSO 本身不能证明 Tensor Core 已实际执行。
 
@@ -68,12 +68,12 @@ Tensor Core 是张量/矩阵运算加速硬件，但不能把“整个 XeFG”�
 在 Visual Studio x64 开发者命令行中，先完成常规 release 构建，再显式构建测试目标：
 
 ```bat
-cmake --build build/release --target uplift_xmx_cuda_regression uplift_native_nr_regression uplift_xmx_pipeline_benchmark
-build\release\uplift_xmx_cuda_regression.exe
-build\release\uplift_native_nr_regression.exe
+cmake --build build/release --target nexus_xmx_cuda_regression nexus_native_nr_regression nexus_xmx_pipeline_benchmark
+build\release\nexus_xmx_cuda_regression.exe
+build\release\nexus_native_nr_regression.exe
 ```
 
-实际 NVAPI 内核验证使用 uplift_xmx_cuda_regression 的 --driver 参数，指向 build/release/xmx-inputs/xefg_cuda_layers.fatbin。实际 XeFG/XeLL 布局检查使用 uplift_native_nr_regression 的 --xmx-layout 参数，后接用户提供的 libxess_fg.dll 与 libxell.dll 路径；复制微基准为 --xmx-copy-bench。完整模型基准的参数见 [离线对比](xmx-benchmark-20261207.md#当前工具与复测)。这些 DLL、历史快照和 build/ 日志不随仓库分发。
+实际 NVAPI 内核验证使用 nexus_xmx_cuda_regression 的 --driver 参数，指向 build/release/xmx-inputs/xefg_cuda_layers.fatbin。实际 XeFG/XeLL 布局检查使用 nexus_native_nr_regression 的 --xmx-layout 参数，后接用户提供的 libxess_fg.dll 与 libxell.dll 路径；复制微基准为 --xmx-copy-bench。完整模型基准的参数见 [离线对比](xmx-benchmark-20261207.md#当前工具与复测)。这些 DLL、历史快照和 build/ 日志不随仓库分发。
 
 构建输入的校验和离线行为见 [输入获取](xmx-build-inputs.md)。改动共享头文件后按 [构建注意事项](../CONTRIBUTING.md#building-from-source) 确保所有消费者重新编译。
 
@@ -158,7 +158,7 @@ CUDA 路由和内核来自 dashdogy/MFG-Unlocker；Execute 调用者列表接管
 
 - 提供程序模块多槽安装、预 Ada NVIDIA 内核重定向、自动早期加载及其面板：本地在 NGX Evaluate 内生成，不能直接套用上游提供程序安装模型。
 - XeFG 自持交换链的 Present/Sleep/延迟控制器：当前呈现由 NGX 管理，单换资源包不会带入这些控制器。补充帧生成路径现在在 NGX hook 安装前创建 FG feature 时也会在首次完整评估中收养该 feature；这保证“补充帧生成 + XMX”双开不依赖启动时序。
-- 上游 HUD 重合成与 HudGuard：会改变交给 XeFG 的输入和输出合成策略；本地未加入该通路。Uplift NR 的 [UI 校正](fg-off-ui-correction.md) 是另一条处理链。
+- 上游 HUD 重合成与 HudGuard：会改变交给 XeFG 的输入和输出合成策略；本地未加入该通路。Nexus NR 的 [UI 校正](fg-off-ui-correction.md) 是另一条处理链。
 - 取消无声明输入的 1% 尺寸门槛：曾观察到 1368×1024 深度对 1367×769 运动矢量，强行匹配会掩盖几何错误。
 - 以生成帧容量换显存的设置：历史上游测量未显示收益。显存数据不能代替本地当前分配测量。
 - 紧凑历史纹理：2026-12-07 的实验虽节省分配并保持测试图一致，耗时回退不稳定，已撤回；当前仍保留原分配和 atlas 坐标。

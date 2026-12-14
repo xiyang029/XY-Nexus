@@ -1,6 +1,6 @@
 #include "addon/nr_claim.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 bool NrClaim::Update(const void* device, bool wants_nr, bool dlss_seen, bool nr_loaded) {
   if (dlss_seen) {
@@ -29,4 +29,4 @@ void NrClaim::Forget(const void* device) {
   }
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

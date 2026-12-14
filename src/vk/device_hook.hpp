@@ -7,7 +7,7 @@
 #include <vector>
 #include <string>
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // What the detour learned about one device it saw being created.
 struct DeviceRecord {
@@ -17,19 +17,19 @@ struct DeviceRecord {
   bool memory_win32 = false;     // VK_KHR_external_memory_win32 is on the device, whoever enabled it
   bool semaphore_win32 = false;  // VK_KHR_external_semaphore_win32
   bool timeline = false;         // timeline semaphores
-  bool adjusted = false;         // Uplift added something to this device
+  bool adjusted = false;         // Nexus added something to this device
   // Why NR cannot order on the GPU, when it cannot: the complete reason ("the game's device was created without
   // VK_KHR_external_semaphore_win32 because ..."). Empty for a device with all three.
   std::string not_adjusted;
   // Recorded by the 64-bit half only. The instance the physical device was enumerated from (the latest
-  // vkEnumeratePhysicalDevices[Groups] wins; null: Uplift did not see it). `ngx_ready`: the device was created with NGX's four extensions
-  // and bufferDeviceAddress (KHR or EXT; the game's own, or Uplift's additions) and has timeline semaphores; `ngx_missing` names what it lacks otherwise.
+  // vkEnumeratePhysicalDevices[Groups] wins; null: Nexus did not see it). `ngx_ready`: the device was created with NGX's four extensions
+  // and bufferDeviceAddress (KHR or EXT; the game's own, or Nexus's additions) and has timeline semaphores; `ngx_missing` names what it lacks otherwise.
   VkInstance instance = VK_NULL_HANDLE;
   bool ngx_ready = false;
   bool ext_buffer_device_address = false;  // native NR must resolve the EXT query and use its allocation rules on this device
   std::string ngx_missing;
   // shaderStorageImageExtendedFormats: supported by the physical device, and on the device (the game enabled
-  // it, or Uplift's adjustment did). Native NR's encode shaders write an RG16F storage image, one of the extended formats.
+  // it, or Nexus's adjustment did). Native NR's encode shaders write an RG16F storage image, one of the extended formats.
   bool storage_extended_supported = false;
   bool storage_extended_enabled = false;
   // The first queue family the game created a queue in that supports graphics, the family of ReShade's effect queue (its primary graphics
@@ -45,7 +45,7 @@ struct DeviceRecord {
 // additions first, then with the game's own request.
 //
 // Self-contained: static state behind its own shared mutex, never the add-on's lock; it throws nothing; no lock is held across
-// the original call; Uplift's bookkeeping raises no ReShade event. Install pins vulkan-1.dll (DXVK frees the loader with its last instance, and
+// the original call; Nexus's bookkeeping raises no ReShade event. Install pins vulkan-1.dll (DXVK frees the loader with its last instance, and
 // the detour and Loader's cached export pointers would go with it) and the add-on module, and is idempotent (the add-on pins ReShade's module next
 // to it). ReShade-free, in both halves.
 //
@@ -63,7 +63,7 @@ class DeviceHook {
   // AdjustVulkanDevicesForNgx (the 64-bit half only adds NGX's extensions and bufferDeviceAddress, and only with `adjust` too).
   // `native_nr_chosen`: VulkanNr is Native as read at AddonInit. Only the native route needs NGX's additions (Direct3D 12 and the helper never do),
   // so they are made only then too; the sharing extensions do not depend on it. A device made without them says so in `ngx_missing` (Native then needs
-  // a game restart). `native_nr_latched`: VulkanNativeNr is 0 (Uplift's latch): no NGX additions either, and `ngx_missing`
+  // a game restart). `native_nr_latched`: VulkanNativeNr is 0 (Nexus's latch): no NGX additions either, and `ngx_missing`
   // names the key and Clear latch instead.
   static void Configure(bool adjust, bool adjust_ngx, bool native_nr_chosen, bool native_nr_latched, bool reshade_adds_memory_win32,
                         std::filesystem::path pending_marker);
@@ -87,7 +87,7 @@ class DeviceHook {
     ADJUST_OFF,  // second tier: a device without them did; the caller turns AdjustVulkanDevices off, saves, and says so
   };
   // AddonInit (the first call of the process only; later ones say NONE): a marker left by the last start means an adjusted device never presented
-  // and never went. When one was left, it is deleted and later devices get the matching "Uplift turned ... off" reason.
+  // and never went. When one was left, it is deleted and later devices get the matching "Nexus turned ... off" reason.
   [[nodiscard]] static MarkerVerdict CheckMarker(const std::filesystem::path& pending_marker);
 #if defined(_WIN64)
   // 64-bit only: Install also detours the loader's vkEnumeratePhysicalDevices, vkEnumeratePhysicalDeviceGroups (the
@@ -103,4 +103,4 @@ class DeviceHook {
 #endif
 };
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

@@ -19,7 +19,7 @@
 #include "ngx_hooks/ngx_api.hpp"
 #include "nr/ngx.hpp"
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 // One hooked CreateFeature call as the observer sees it.
 struct CreateCall {
@@ -29,7 +29,7 @@ struct CreateCall {
   NVSDK_NGX_Feature feature = NVSDK_NGX_Feature_Reserved_Unknown;
   NVSDK_NGX_Parameter* parameters = nullptr;
   // The outermost call's return address. MinHook enters the detour by a jump, so this is the code
-  // that called the export: the game, an interposer, or a runtime Uplift loaded itself.
+  // that called the export: the game, an interposer, or a runtime Nexus loaded itself.
   const void* caller = nullptr;
   std::optional<CreateSnapshot> submitted;  // dimensions submitted for the final original-call attempt; other metadata is read after creation
 };
@@ -47,7 +47,7 @@ struct EvaluateCall {
   // detour writes into the block with the ID3D11Resource* overload, as NGX_D3D11_EVALUATE_DLSS_EXT does, and puts back after the original.
   ID3D12Resource* color = nullptr;
   // The live preset swap (addon/dlss_swap.hpp): set by BeforeEvaluate to the handle the original evaluate must run with instead of the
-  // game's (Uplift's own SuperSampling feature with the panel's presets). Null evaluates `handle`; AfterEvaluate still sees `handle`.
+  // game's (Nexus's own SuperSampling feature with the panel's presets). Null evaluates `handle`; AfterEvaluate still sees `handle`.
   const NVSDK_NGX_Handle* eval_handle = nullptr;
   // The XMX mode (src/xmx/): BeforeEvaluate already produced this frame's output into the DLSS-G
   // buffers, so the core's FrameGeneration evaluate must not run -- it would overwrite them, and hooked
@@ -91,22 +91,22 @@ class NgxObserver {
   // game's calling thread, with no lock held by the detour.
   virtual void AfterCapabilityParameters(NgxApi /*api*/, NVSDK_NGX_Parameter* /*parameters*/) {}
   // Batch 3 review I-1: before the original NVSDK_NGX_VULKAN_Shutdown1 of an outermost call (Streamline's slShutdown, before the game destroys
-  // `device`, a VkDevice), with no lock held by the detour. `caller` is the call's return address (the game, an interposer, or a runtime Uplift
-  // loaded itself). Every NGX call Uplift still has to make for `device` must happen here: after the original the core no longer serves it.
+  // `device`, a VkDevice), with no lock held by the detour. `caller` is the call's return address (the game, an interposer, or a runtime Nexus
+  // loaded itself). Every NGX call Nexus still has to make for `device` must happen here: after the original the core no longer serves it.
   // NVSDK_NGX_D3D12_Shutdown1 too (`api` D3D12, `device` the ID3D12Device the caller passed: ReShade's proxy, or the device itself).
   // NVSDK_NGX_D3D11_Shutdown1 (`api` D3D11, `device` the ID3D11Device the caller passed), and the core's device-less NVSDK_NGX_D3D11_Shutdown
   // (`device` null: every Direct3D 11 device).
   virtual void BeforeCoreShutdown(NgxApi /*api*/, void* /*device*/, const void* /*caller*/) {}
 };
 
-// `_nvngx.dll` or `nvngx.dll`, in any case: the NGX core file names Uplift hooks.
+// `_nvngx.dll` or `nvngx.dll`, in any case: the NGX core file names Nexus hooks.
 [[nodiscard]] bool IsNgxCoreFileName(std::wstring_view file_name);
 
 // The NGX core module copy that received the outermost hooked call on this thread (the swap feature's
 // creates and releases go through its own exports), or null outside one. One TLS read.
 [[nodiscard]] HMODULE CurrentNgxCore();
 
-// Uplift's own NGX feature calls, made from an observer callback of an outermost hooked call: they run
+// Nexus's own NGX feature calls, made from an observer callback of an outermost hooked call: they run
 // the same module copy's original (trampolined) entry point, so no detour sees them -- no observer, no
 // create-time overrides, no registry insert. The swap feature (addon/dlss_swap.hpp) creates and retires
 // through these. Vulkan uses CreateFeature (the command buffer names the device); a copy that exports
@@ -122,7 +122,7 @@ struct HookedModule {
   bool evaluate_c = false;  // the module exports D3D12 EvaluateFeature_C, and it is hooked too
   bool d3d12 = false;       // the D3D12 entry points are hooked
   bool vulkan = false;      // the Vulkan entry points are hooked
-  bool vulkan_shutdown = false;  // NVSDK_NGX_VULKAN_Shutdown1 is hooked (Uplift releases NR on a device before it)
+  bool vulkan_shutdown = false;  // NVSDK_NGX_VULKAN_Shutdown1 is hooked (Nexus releases NR on a device before it)
   bool d3d12_shutdown = false;   // NVSDK_NGX_D3D12_Shutdown1 is hooked (the same, on the game's Direct3D 12 device)
   bool d3d11 = false;               // the Direct3D 11 entry points are hooked
   bool d3d11_shutdown = false;      // NVSDK_NGX_D3D11_Shutdown1 is hooked
@@ -142,7 +142,7 @@ struct HookedModule {
 // too, where exported (optional, as EvaluateFeature_C); and NVSDK_NGX_D3D11_ CreateFeature, EvaluateFeature, ReleaseFeature (required for that
 // API), EvaluateFeature_C, Shutdown1 and Shutdown (optional, where exported); a Direct3D 11 entry point that cannot be hooked costs the Direct3D 11
 // placements only. A copy is hooked when it exports any API's create, evaluate and release. The detours are process-wide, so one installer runs
-// at a time. Uplift's module and every hooked module are pinned, so no detour, trampoline or notification
+// at a time. Nexus's module and every hooked module are pinned, so no detour, trampoline or notification
 // ever dangles. GetCapabilityParameters is also hooked when exported by a supported API.
 class HookInstaller {
  public:
@@ -153,7 +153,7 @@ class HookInstaller {
   HookInstaller(const HookInstaller&) = delete;
   HookInstaller& operator=(const HookInstaller&) = delete;
 
-  // Starts MinHook, pins Uplift, registers the DLL-load notification and hooks every NGX core
+  // Starts MinHook, pins Nexus, registers the DLL-load notification and hooks every NGX core
   // loaded now. False, with `error` set, when MinHook cannot start or another installer runs.
   bool Start(NgxObserver* observer, std::string* error);
   // Any thread; a relaxed load makes the no-op case (nothing pending) a single read, with an atomic
@@ -172,7 +172,7 @@ class HookInstaller {
  private:
   struct Installed {
     HookedModule module;
-    std::vector<void*> exports;  // the export addresses whose calls reach Uplift
+    std::vector<void*> exports;  // the export addresses whose calls reach Nexus
     std::vector<void*> targets;  // what MinHook hooks for them: the export, or what another tool's patch on it leads to
     std::vector<void*> hooked;     // by entry point, what takes that entry's calls (null where none does); another copy's same entry may share it
     // By entry point, where the calls `hooked` takes go on: MinHook's trampoline, or past another copy's hook further on (null where this module's
@@ -190,10 +190,10 @@ class HookInstaller {
   mutable std::shared_mutex mutex_;
   std::vector<Installed> installed_;
   std::vector<HMODULE> rejected_;  // NGX-named modules that cannot be hooked; never retried
-  std::vector<std::vector<void*>> rejected_ways_;  // the ways behind patches on the functions of those Uplift read before it gave up
+  std::vector<std::vector<void*>> rejected_ways_;  // the ways behind patches on the functions of those Nexus read before it gave up
   std::atomic<bool> pending_{false};
   void* notification_cookie_ = nullptr;
   bool started_ = false;
 };
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

@@ -10,7 +10,7 @@
 #include "nr/log.hpp"
 #include "nvfp4/NrNvfp4.h"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 using QueryInterfaceFn = void*(__cdecl*)(uint32_t);
@@ -92,4 +92,4 @@ void RequestNvfp4(bool wanted) {
 
 void RefuseNvfp4(const char* reason) { DlssNr::Nvfp4::Refuse(reason); }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

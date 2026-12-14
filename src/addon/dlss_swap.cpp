@@ -9,7 +9,7 @@
 #include "ngx_hooks/hook_installer.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 // How long a swap feature stays unreleased after it stopped being evaluated (frames), and how long a
@@ -258,4 +258,4 @@ void DlssSwap::OnCoreShutdown(ngx_hooks::NgxApi api, const void* device) {
   RefreshActive();
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

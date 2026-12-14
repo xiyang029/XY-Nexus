@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 std::optional<uint32_t> ReadUint(const NVSDK_NGX_Parameter& parameters, const char* key) {
   unsigned int value = 0u;
@@ -55,4 +55,4 @@ ID3D11Resource* ReadD3D11Resource(const NVSDK_NGX_Parameter& parameters, const c
   return nullptr;
 }
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

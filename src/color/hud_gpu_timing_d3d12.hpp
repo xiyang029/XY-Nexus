@@ -10,9 +10,9 @@
 
 #include "nr/timeline.hpp"
 
-namespace uplift::testing { struct HudGpuTimingProbe; }
+namespace nexus::testing { struct HudGpuTimingProbe; }
 
-namespace uplift::color {
+namespace nexus::color {
 
 enum class HudGpuStage : uint32_t { TOTAL, SOURCE_COPY, ENCODE, NR, LOOK, FINAL_COPY, DECODE, COMPOSE, FUSED_DECODE, COUNT };
 inline constexpr uint32_t HUD_GPU_STAGES = static_cast<uint32_t>(HudGpuStage::COUNT);
@@ -69,7 +69,7 @@ class HudGpuTimingD3D12 {
   }
 
  private:
-  friend struct uplift::testing::HudGpuTimingProbe;
+  friend struct nexus::testing::HudGpuTimingProbe;
   static constexpr uint32_t RING = 16u, QUERIES = HUD_GPU_STAGES * 2u;
   struct Slot {
     HudGpuSample sample;
@@ -96,4 +96,4 @@ class HudGpuTimingD3D12 {
   uint64_t dropped_ = 0u;
 };
 
-}  // namespace uplift::color
+}  // namespace nexus::color

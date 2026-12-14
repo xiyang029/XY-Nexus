@@ -6,7 +6,7 @@
 
 #include "nr/types.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 struct MemoryInfo {
   uint64_t budget = 0u;  // DXGI local-segment Budget
@@ -95,4 +95,4 @@ class Budget {
   VramCheck vram_check_ = VramCheck::CAREFUL;
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

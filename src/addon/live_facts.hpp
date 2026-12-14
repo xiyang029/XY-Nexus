@@ -14,7 +14,7 @@
 #include "ngx_hooks/feature_registry.hpp"
 #endif
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The stored preference, read and never written. `explicit_dlss`: a Vulkan device, where Auto stays at Present (ui::SourcePickOf).
 void FillPreference(ui::SetupFacts* facts, const ui::Settings& settings, bool explicit_dlss);
@@ -32,4 +32,4 @@ void FillRunning(ui::SetupFacts* facts, const ContextStatus& status, bool workin
 #endif
 void FillRunning(ui::SetupFacts* facts, const ipc::Status& status, bool working);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

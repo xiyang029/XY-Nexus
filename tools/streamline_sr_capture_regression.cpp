@@ -9,9 +9,9 @@
 #include "testing/ngx_parameters.hpp"
 #include <DirectXMath.h>
 
-namespace uplift::fg_host {
+namespace nexus::fg_host {
 namespace {
-using uplift::testing::Check;
+using nexus::testing::Check;
 struct TestToken : sl::FrameToken {
   uint32_t index = 7;
   operator uint32_t() const override { return index; }
@@ -619,8 +619,8 @@ void Run() {
   std::cout << "PASS SR capture: both tagging APIs, ownership, lifetime, frame/viewport isolation, errors and invalidation\n";
 }
 }  // namespace
-}  // namespace uplift::fg_host
+}  // namespace nexus::fg_host
 int main() {
-  try { uplift::fg_host::Run(); return 0; }
+  try { nexus::fg_host::Run(); return 0; }
   catch (const std::exception& error) { std::cerr << "FAIL " << error.what() << "\n"; return 1; }
 }

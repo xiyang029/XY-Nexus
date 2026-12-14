@@ -7,7 +7,7 @@
 #include "gl/format.hpp"
 #include "gl/functions.hpp"
 
-namespace uplift::gl {
+namespace nexus::gl {
 namespace {
 
 // A semaphore operation names at most the colour, the motion and the mask.
@@ -165,4 +165,4 @@ WaitResult Interop::FlushAndWait(uint32_t timeout_ms) {
   }
 }
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

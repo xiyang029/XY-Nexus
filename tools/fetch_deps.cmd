@@ -4,7 +4,7 @@ set "DEPS=%~dp0..\third_party\_deps"
 set "RESHADE_TAG=v6.8.0"
 if not exist "%DEPS%" mkdir "%DEPS%"
 
-rem NVIDIA NGX SDK headers (never committed) at a pinned commit: the DLSS 310.9.16 SDK that Uplift is built and tested against.
+rem NVIDIA NGX SDK headers (never committed) at a pinned commit: the DLSS 310.9.16 SDK that Nexus is built and tested against.
 set "DLSS_COMMIT=9981c6350dc58c0ce21f024fd65e31e851c31689"
 set "FETCHED_DLSS="
 if exist "%DEPS%\dlss\include\nvsdk_ngx.h" for /f %%c in ('git -C "%DEPS%\dlss" rev-parse HEAD 2^>nul') do set "FETCHED_DLSS=%%c"
@@ -93,9 +93,9 @@ git -C "%DEPS%\xess" sparse-checkout set inc || exit /b 1
 
 rem Check the latest stable MFG-Unlocker even when a DLL is already cached. Verify published
 rem checksums and the matching source's payload/launch contracts; never load or execute the DLL.
-rem UPLIFT_XEMFG_OFFLINE=1 deliberately reuses the verified cache without claiming it is latest.
+rem NEXUS_XEMFG_OFFLINE=1 deliberately reuses the verified cache without claiming it is latest.
 set "XEMFG_FETCH_FLAGS="
-if "%UPLIFT_XEMFG_OFFLINE%"=="1" set "XEMFG_FETCH_FLAGS=--offline"
+if "%NEXUS_XEMFG_OFFLINE%"=="1" set "XEMFG_FETCH_FLAGS=--offline"
 python "%~dp0prepare_xemfg_inputs.py" --fetch-only %XEMFG_FETCH_FLAGS% || exit /b 1
 
 echo NGX SDK headers (%DLSS_COMMIT%): %DEPS%\dlss\include

@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string_view>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Vulkan device adjustment awaiting proof of presentation or clean teardown.
 inline constexpr std::wstring_view VK_DEVICE_PENDING_EXTENSION = L".vkdevice-pending";
@@ -14,16 +14,16 @@ inline constexpr std::wstring_view D3D9EX_PENDING_EXTENSION = L".d3d9ex";
 
 // The device-removal latch survives a
 // game that crashes right after a removal, because ReShade's own ini cache only reaches disk on a
-// later present or at shutdown. Uplift instead persists a marker file of its own, synchronously,
+// later present or at shutdown. Nexus instead persists a marker file of its own, synchronously,
 // the moment the latch trips.
 
-// %LOCALAPPDATA%\Uplift, or the environment variable UPLIFT_STATE_DIR when it is set (a test
+// %LOCALAPPDATA%\Nexus, or the environment variable NEXUS_STATE_DIR when it is set (a test
 // override: tests must point it at a folder under build\, never the user's profile or any read-only
 // location). Falls back to the temp directory if neither resolves.
-[[nodiscard]] std::filesystem::path UpliftStateDirectory();
+[[nodiscard]] std::filesystem::path NexusStateDirectory();
 
 // `state_directory`\latch\<exe-stem>-<8-hex FNV-1a of the full exe path>.latch: one marker per game
-// executable, named only from data Uplift itself already has (never user input).
+// executable, named only from data Nexus itself already has (never user input).
 [[nodiscard]] std::filesystem::path LatchMarkerPath(const std::filesystem::path& state_directory,
                                                     const std::filesystem::path& game_exe_path);
 
@@ -37,4 +37,4 @@ void WriteLatchMarker(const std::filesystem::path& marker_path, std::string_view
 // "Clear latch": removes the marker so the next game start tries the DLSS placements again.
 void DeleteLatchMarker(const std::filesystem::path& marker_path);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

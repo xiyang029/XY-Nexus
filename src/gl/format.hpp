@@ -7,7 +7,7 @@
 #include "gl/functions.hpp"
 #include "gl/game_host.hpp"
 
-namespace uplift::gl {
+namespace nexus::gl {
 
 // The family's share. ReShade's GL labels are not the memory layout: a BGRA label sits on GL_RGBA8 memory, the intermediate is typed, sRGB is
 // never reported. So every 8-bit RGBA, BGRA or X8 label (typeless, unorm or srgb) shares as R8G8B8A8_UNORM, never BGRA; R10G10B10A2 and R16G16B16A16 by
@@ -22,4 +22,4 @@ GLenum InternalFormatOf(DXGI_FORMAT shared);
 // extensions is Functions::Load's `missing`, the device card's error.
 [[nodiscard]] std::string BackBufferProblem(const ImageInfo& frame, bool at_present);
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

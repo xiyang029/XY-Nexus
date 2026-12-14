@@ -23,8 +23,8 @@
 #include "testing/change_stability.hpp"
 #include "vk/present_relay_host.hpp"
 
-using namespace uplift;
-using uplift::testing::Check;
+using namespace nexus;
+using nexus::testing::Check;
 void Vk(VkResult r) { if (r != VK_SUCCESS) throw std::runtime_error("Vulkan result " + std::to_string(r)); }
 constexpr VkImageSubresourceLayers layers{VK_IMAGE_ASPECT_COLOR_BIT, 0u, 0u, 1u};
 constexpr VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u};
@@ -63,7 +63,7 @@ struct Gpu {
     const char* extensions[] = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME, VK_KHR_SURFACE_EXTENSION_NAME, VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME};
     VkValidationFeatureEnableEXT sync = VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT;
     VkValidationFeaturesEXT features{.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT, .enabledValidationFeatureCount = 1u, .pEnabledValidationFeatures = &sync};
-    VkApplicationInfo app{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "Uplift NR regression", .apiVersion = VK_API_VERSION_1_2};
+    VkApplicationInfo app{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "Nexus NR regression", .apiVersion = VK_API_VERSION_1_2};
     VkInstanceCreateInfo create{.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pNext = validation ? &features : nullptr, .pApplicationInfo = &app,
       .enabledLayerCount = validation ? 1u : 0u, .ppEnabledLayerNames = &layer, .enabledExtensionCount = validation ? 3u : 2u, .ppEnabledExtensionNames = extensions};
     Vk(I<PFN_vkCreateInstance>("vkCreateInstance")(&create, nullptr, &instance));
@@ -87,7 +87,7 @@ struct Gpu {
     VkDeviceCreateInfo dc{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &timeline, .queueCreateInfoCount = 1u, .pQueueCreateInfos = &q, .enabledExtensionCount = 2u, .ppEnabledExtensionNames = device_extensions, .pEnabledFeatures = &enabled};
     Vk(I<PFN_vkCreateDevice>("vkCreateDevice")(physical, &dc, nullptr, &device)); gd = I<PFN_vkGetDeviceProcAddr>("vkGetDeviceProcAddr");
 #define RESOLVE(name) f.name = D<PFN_##name>(#name); Check(f.name != nullptr, #name);
-    UPLIFT_VK_NR_FUNCTIONS(RESOLVE) UPLIFT_VK_NR_FUNCTIONS_WITH_KHR_ALIAS(RESOLVE) RESOLVE(vkCmdPushDescriptorSetKHR)
+    NEXUS_VK_NR_FUNCTIONS(RESOLVE) NEXUS_VK_NR_FUNCTIONS_WITH_KHR_ALIAS(RESOLVE) RESOLVE(vkCmdPushDescriptorSetKHR)
 #undef RESOLVE
     upload = D<PFN_vkCmdCopyBufferToImage>("vkCmdCopyBufferToImage"); idle = D<PFN_vkDeviceWaitIdle>("vkDeviceWaitIdle");
     for (uint32_t i = 0; i < queue_count; ++i) D<PFN_vkGetDeviceQueue>("vkGetDeviceQueue")(device, family, i, &queues[i]);

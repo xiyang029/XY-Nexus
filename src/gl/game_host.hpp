@@ -7,7 +7,7 @@
 #include "gl/functions.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::gl {
+namespace nexus::gl {
 
 // One image as ReShade describes it on OpenGL: its handle is (target << 40) | name; the default framebuffer is FB0, (GL_FRAMEBUFFER_DEFAULT << 40) | GL_BACK.
 struct ImageInfo {
@@ -34,9 +34,9 @@ class GameHost {
   [[nodiscard]] virtual bool WrongContext() const = 0;
   // The whole image, raw bits, Y flipped when either side is FB0 (ReShade's copy_texture_region). Every GL state as it was afterwards.
   virtual void Copy(const ImageInfo& source, const ImageInfo& destination) = 0;
-  // Right after Uplift deleted the GL texture `name`: ReShade's blit FBO cache is keyed on handle, size and format and does not drop a deleted texture, so
+  // Right after Nexus deleted the GL texture `name`: ReShade's blit FBO cache is keyed on handle, size and format and does not drop a deleted texture, so
   // the same name coming back at the same size would copy into a stale FBO. The host makes it forget.
   virtual void TextureDeleted(GLuint name) = 0;
 };
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

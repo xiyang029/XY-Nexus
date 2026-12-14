@@ -6,7 +6,7 @@
 #include "nr/foveation.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // The Resolution presets' scale of the output size.
 inline constexpr double QUALITY_SCALE = 2.0 / 3.0;
@@ -55,4 +55,4 @@ class WorkSizeSettle {
   std::optional<CustomWorkScale> custom_scale_;
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

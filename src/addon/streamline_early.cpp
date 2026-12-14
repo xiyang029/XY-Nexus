@@ -9,7 +9,7 @@
 #include <filesystem>
 #include <mutex>
 
-namespace uplift::addon::streamline {
+namespace nexus::addon::streamline {
 namespace {
 using GetProc = FARPROC (WINAPI*)(HMODULE, LPCSTR);
 const GetProc system_get_proc = &GetProcAddress;
@@ -167,4 +167,4 @@ bool PrepareEarlyImports(HMODULE self) {
   }
   return true;
 }
-}  // namespace uplift::addon::streamline
+}  // namespace nexus::addon::streamline

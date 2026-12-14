@@ -16,9 +16,9 @@
 #include "vk/nr_functions.hpp"
 #include "vk/nr_image.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
-// An image view read as a sampled image, and the layout the image is in for the read: GENERAL for Uplift's own images, SHADER_READ_ONLY_OPTIMAL for the
+// An image view read as a sampled image, and the layout the image is in for the read: GENERAL for Nexus's own images, SHADER_READ_ONLY_OPTIMAL for the
 // game's. A null view binds the placeholder.
 struct VkSampledView {
   VkImageView view = VK_NULL_HANDLE;
@@ -49,7 +49,7 @@ struct VkEncodePass {
 // Compose the change field with the original pixel, using direct reads when dimensions match.
 struct VkDecodePass {
   // In place (After DLSS): `source` is empty and `target` is DLSS's Output, a storage view in GENERAL of `target_format` (one of OutputVariantOf's) that
-  // also holds the original pixels. Otherwise (Before upscaling): `source` is the game's Color, sampled, and `target` is Uplift's RGBA16F private colour.
+  // also holds the original pixels. Otherwise (Before upscaling): `source` is the game's Color, sampled, and `target` is Nexus's RGBA16F private colour.
   VkSampledView source;
   VkImageView target = VK_NULL_HANDLE;
   VkFormat target_format = VK_FORMAT_R16G16B16A16_SFLOAT;
@@ -76,7 +76,7 @@ struct VkDecodePass {
   VkImageView model_input = VK_NULL_HANDLE;
 };
 
-// The game's motion vectors into an Uplift RG16F image, in destination pixels (Before upscaling's canvas).
+// The game's motion vectors into a Nexus RG16F image, in destination pixels (Before upscaling's canvas).
 struct VkMotionPass {
   VkSampledView source;                 // the game's motion vectors
   nr::Rect region;                      // their region in `source`
@@ -256,7 +256,7 @@ class VkColorPipeline {
   bool RecordShape(VkCommandBuffer buffer, uint32_t slot, const VkShapePass& pass);
   bool RecordChangeStabilize(VkCommandBuffer buffer, uint32_t slot, const VkChangeStabilizePass& pass);  // the change field's own stabiliser
   bool RecordResolve(VkCommandBuffer buffer, uint32_t slot, uint32_t index, const VkResolvePass& pass);
-  // Orders Uplift's compute writes before its next compute reads/writes.
+  // Orders Nexus's compute writes before its next compute reads/writes.
   void ComputeBarrier(VkCommandBuffer buffer) const;
   // Plan 14 Task 10: the meter before the encode.
   bool RecordMeter(VkCommandBuffer buffer, uint32_t slot, const VkMeterPass& pass);
@@ -304,4 +304,4 @@ class VkColorPipeline {
   vk::NrImage placeholder_motion_;  // RG16F, 1x1
 };
 
-}  // namespace uplift::color
+}  // namespace nexus::color

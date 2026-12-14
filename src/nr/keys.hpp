@@ -1,6 +1,6 @@
 #pragma once
 
-namespace uplift::nr::keys {
+namespace nexus::nr::keys {
 
 struct Subrect {
   const char* base_x;
@@ -46,4 +46,4 @@ inline constexpr char ENABLED[] = "DLSSNR.Enabled";
 inline constexpr char UI_CORRECTION[] = "DLSSNR.UICorrection";
 inline constexpr char DEPTH_INVERTED[] = "DLSSNR.DepthInverted";
 
-}  // namespace uplift::nr::keys
+}  // namespace nexus::nr::keys

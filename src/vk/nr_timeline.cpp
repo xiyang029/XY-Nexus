@@ -10,7 +10,7 @@
 #include "nr/vk_handles.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 NrCompletion::NrCompletion(const NrFunctions& functions, VkDevice device, QueueSignal signal)
     : functions_(functions), device_(device), signal_(std::move(signal)) {}
@@ -251,7 +251,7 @@ void NrCompletion::DiagnoseStale(std::chrono::steady_clock::time_point now, uint
   }
   if (stale) {
     stale_logged_ = true;
-    nr::Logf(nr::LogLevel::INFO, uplift::text::VK_STALE_TOKEN_LINE, STALE_AGE.count());
+    nr::Logf(nr::LogLevel::INFO, nexus::text::VK_STALE_TOKEN_LINE, STALE_AGE.count());
   }
 }
 
@@ -316,4 +316,4 @@ void NrCompletion::Abandon() {
   semaphore_ = VK_NULL_HANDLE;
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

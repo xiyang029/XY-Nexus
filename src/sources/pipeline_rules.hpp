@@ -15,7 +15,7 @@
 #include "sources/nr_pipeline.hpp"
 #include "sources/work_size.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // The meter's RGBA32F state: texel 0 is (governed final multiplier, independent meter EV, anchor, set), texel 1 (the game's texel, its factor, the game's
 // exposure, the meter's target). Auto's check reads both texels back.
@@ -143,4 +143,4 @@ struct ExposureOutcome {
   return rect;
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

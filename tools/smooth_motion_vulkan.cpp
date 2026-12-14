@@ -13,8 +13,8 @@
 #include <stdexcept>
 #include <thread>
 #include <vector>
-using uplift::smooth_motion::Api;
-using uplift::smooth_motion::Mode;
+using nexus::smooth_motion::Api;
+using nexus::smooth_motion::Mode;
 namespace {
 std::atomic<unsigned> outputs{0};
 std::atomic<unsigned> validation_errors{0};
@@ -30,7 +30,7 @@ VkResult VKAPI_CALL CountPresent(VkQueue queue, const VkPresentInfoKHR* info) {
   if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) outputs += info->swapchainCount;
   return result;
 }
-using uplift::testing::Check;
+using nexus::testing::Check;
 void Vk(VkResult result) { if(result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) throw std::runtime_error("VkResult " + std::to_string(result)); }
 template<class T> T Read(void* object, size_t offset) {
   T value{}; SIZE_T got=0;
@@ -66,10 +66,10 @@ int wmain(int argc, wchar_t** argv) {
     HMODULE loader=LoadLibraryW(L"vulkan-1.dll"); Check(loader!=nullptr,"Vulkan loader unavailable");
     const auto gi=reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(loader,"vkGetInstanceProcAddr")); Check(gi!=nullptr,"gipa missing");
     auto app=GetModuleHandleW(nullptr);
-    WNDCLASSW wc{}; wc.lpfnWndProc=Proc; wc.hInstance=app; wc.lpszClassName=L"UpliftSmoothMotionVulkan"; RegisterClassW(&wc);
-    HWND hwnd=CreateWindowW(wc.lpszClassName,L"Uplift Vulkan Smooth Motion: Off/On/Off/On",WS_OVERLAPPEDWINDOW,80,80,1000,740,nullptr,nullptr,app,nullptr);
+    WNDCLASSW wc{}; wc.lpfnWndProc=Proc; wc.hInstance=app; wc.lpszClassName=L"NexusSmoothMotionVulkan"; RegisterClassW(&wc);
+    HWND hwnd=CreateWindowW(wc.lpszClassName,L"Nexus Vulkan Smooth Motion: Off/On/Off/On",WS_OVERLAPPEDWINDOW,80,80,1000,740,nullptr,nullptr,app,nullptr);
     Check(hwnd!=nullptr,"create window"); ShowWindow(hwnd,SW_SHOW);
-    VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName="Uplift Smooth Motion Vulkan"; ai.apiVersion=VK_API_VERSION_1_3;
+    VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName="Nexus Smooth Motion Vulkan"; ai.apiVersion=VK_API_VERSION_1_3;
     const char* extensions[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_WIN32_SURFACE_EXTENSION_NAME,VK_EXT_DEBUG_UTILS_EXTENSION_NAME,VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME};
     const char* layers[]={"VK_LAYER_KHRONOS_validation"};
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ici.pApplicationInfo=&ai; ici.enabledExtensionCount=validation?4:2; ici.ppEnabledExtensionNames=extensions;
@@ -129,7 +129,7 @@ int wmain(int argc, wchar_t** argv) {
       for(auto mode:modes) if(mode==VK_PRESENT_MODE_IMMEDIATE_KHR) swci.presentMode=mode;
     }
     VkSwapchainKHR swap=nullptr; Vk(vkCreateSwapchainKHR(device,&swci,nullptr,&swap));
-    uplift::smooth_motion::Runtime runtime;
+    nexus::smooth_motion::Runtime runtime;
     if(!passthrough) {
       if(!runtime.Apply(reinterpret_cast<void*>(swap),Mode::OFF,Api::VULKAN)) throw std::runtime_error(runtime.Status());
       report(runtime.Status());
@@ -218,7 +218,7 @@ int wmain(int argc, wchar_t** argv) {
         report("stage="+std::to_string(stage)+" presents="+std::to_string(presents)+" outputs="+(passthrough?"n/a":std::to_string(count_out))+" "+runtime.Status());
         report("app_fps="+std::to_string(presents/std::chrono::duration<double>(now-last).count())+" present_ms="+std::to_string(present_ms/presents)+" baseline="+std::to_string(passthrough));
         csv<<seconds<<','<<stage<<','<<presents<<','<<(passthrough?"":std::to_string(count_out))<<','<<runtime.Status()<<std::endl;
-        if(!passthrough && uplift::testing::SmoothMotionSample(seconds,stage,presents,count_out,stage%2 || stage==4))
+        if(!passthrough && nexus::testing::SmoothMotionSample(seconds,stage,presents,count_out,stage%2 || stage==4))
           passed[stage]=true;
         presents=0; present_ms=0; last=now;
       }

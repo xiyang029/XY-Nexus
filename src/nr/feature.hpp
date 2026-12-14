@@ -5,7 +5,7 @@
 #include "nr/snippet.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 struct CreateInfo {
   Size capacity;
@@ -83,4 +83,4 @@ class Feature final : public FeatureInterface {
   uint32_t requested_preset_ = 1u;  // before remapping to the runtime preset
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

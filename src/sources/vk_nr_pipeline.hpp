@@ -23,7 +23,7 @@
 #include "vk/nr_functions.hpp"
 #include "vk/nr_image.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // The After-DLSS target on Vulkan: the region of DLSS's Output that NR runs on. UavTarget's twin; the resources
 // are the copies of the game's NVSDK_NGX_Resource_VK the caller made during the hooked call (their pointers are valid for it alone). Before upscaling's input
@@ -40,7 +40,7 @@ struct VkDlssTarget {
 };
 
 // Native NR at Present's target: the swap-chain image, in `layout` on entry and on return (PRESENT_SRC_KHR at the present event, ReShade's
-// render-target layout inside its effects). Its bits are copied raw into Uplift's image of `copy_format`, the format the Vulkan bridge shares it in (the
+// render-target layout inside its effects). Its bits are copied raw into Nexus's image of `copy_format`, the format the Vulkan bridge shares it in (the
 // UNORM member of a mutable-format swap chain's family: an sRGB-created image's stored values, never linearised), which a blit converts into an RGBA16F
 // intermediate that NR runs on in place, as on DLSS's Output; the result goes back the same way. `encoding` is resolved for `copy_format`'s values.
 struct VkPresentTarget {
@@ -60,11 +60,11 @@ struct VkPresentTarget {
   // DLSS's copy is the motion input this NR load was set up with, but none was made for this present (DLSS skipped a frame, a slot was busy): a
   // cleared RG16F image of this size (the copies' own) stands in, so NGX sees the same kind of input every frame. Empty: no stand-in.
   nr::Size dlss_motion_gap_size;
-  // Otherwise this frame's UPLIFT_MV (a sampled view in SHADER_READ_ONLY_OPTIMAL, back-buffer pixels), converted into the work image's pixels; or none.
+  // Otherwise this frame's NEXUS_MV (a sampled view in SHADER_READ_ONLY_OPTIMAL, back-buffer pixels), converted into the work image's pixels; or none.
   color::VkSampledView launchpad_motion;
   nr::Size launchpad_size;
   VkFormat launchpad_format = VK_FORMAT_UNDEFINED;
-  float motion_scale_x = 1.f;  // MotionScaleX/Y for UPLIFT_MV
+  float motion_scale_x = 1.f;  // MotionScaleX/Y for NEXUS_MV
   float motion_scale_y = 1.f;
   uint64_t dlss_motion_age = 0u;
   bool motion_enabled = true;  // false for an explicit None, not for a missed copy
@@ -72,11 +72,11 @@ struct VkPresentTarget {
 
 // The Vulkan DLSS placements' recordings: encode DLSS's Output in place into A, the Session's NR passes, Direct3D 12's
 // change path and look stage (RecordAfterNr's port: the change field, the pyramids, the stabiliser, the shape), decode in place (After DLSS); or encode the
-// game's Color (sampled) into A, the same, and decode into Uplift's own colour that DLSS reads instead (Before upscaling). Both work at a
+// game's Color (sampled) into A, the same, and decode into Nexus's own colour that DLSS reads instead (Before upscaling). Both work at a
 // settled work size below the output (the decode upsamples the change field), meter the input's exposure when InputExposure asks for it, run Keep faces after each
 // later pass (this class is the Session's nr::PassResolver), and bind the NR mask copy. Owns A, B, the change field, the all-zero
 // motion image, Before upscaling's canvas motion and private colour (each an image with its NVSDK_NGX_Resource_VK, which is what the Session's opaque handles
-// point at: nr/vk_handles.hpp), the look surfaces, the exposure state, the mask copy and the VkColorPipeline; they are freed at their marks. Every Uplift image starts each recording
+// point at: nr/vk_handles.hpp), the look surfaces, the exposure state, the mask copy and the VkColorPipeline; they are freed at their marks. Every Nexus image starts each recording
 // from UNDEFINED into GENERAL, except the stabiliser's histories and scene-cut state, which carry across frames in GENERAL; no game image is ever
 // transitioned. Never blocks. Not thread-safe: the add-on's lock.
 class VkNrPipeline final : private nr::PassResolver {
@@ -123,9 +123,9 @@ class VkNrPipeline final : private nr::PassResolver {
   // has read the private colour. `nr_applied` says the private colour holds NR's result, left in SHADER_READ_ONLY_OPTIMAL for DLSS.
   PipelineResult RecordPreSr(VkCommandBuffer buffer, const VkDlssTarget& color, const nr::FrameInputs& inputs, const nr::Controls& controls,
                              const WorkLayout& layout, const ChainPart& part = {});
-  // Native NR at Present, inside Uplift's own command buffer `buffer` (never a game's, never ReShade's immediate one), which the caller submits to
+  // Native NR at Present, inside Nexus's own command buffer `buffer` (never a game's, never ReShade's immediate one), which the caller submits to
   // the effect queue: the swap-chain image copied in (VkPresentTarget), RecordAfterDlss on the RGBA16F intermediate (no game exposure; UI correction as
-  // LookConfig says; DLSS's Present copy, else Launchpad's UPLIFT_MV converted, else none, NR's history restarting when that provider changes), and the
+  // LookConfig says; DLSS's Present copy, else Launchpad's NEXUS_MV converted, else none, NR's history restarting when that provider changes), and the
   // result copied back only when NR applied. The image is back in its layout on return either way, behind a global dependency on everything after. The
   // intermediates are used on ReShade's queue alone, so they go at their marks through FreeFinished (never the timeline's pending releases). Nothing is
   // recorded for: Intensity 0, a pipeline that cannot be built, a busy descriptor slot, surfaces that cannot be made.
@@ -147,9 +147,9 @@ class VkNrPipeline final : private nr::PassResolver {
   // The colour pipeline's pre-SR pipelines (the sampled encode, the private-colour decode, the motion copy, the look), built now so the first compile stays
   // out of the hooked evaluate. False when one could not be built.
   bool PreparePreSr() { return color_.PreparePreSr(); }
-  // Uplift's copy of UPLIFT_MASK on the game's device, an image of `format` (the effect texture's own, as
+  // Nexus's copy of NEXUS_MASK on the game's device, an image of `format` (the effect texture's own, as
   // a format the decode samples raw: color::DescribeMaskFormat's view format) at `size`, which the add-on copies the effect's texture into at the end of
-  // ReShade's effects through ReShade's command list. Recordings bind it (t3, SHADER_READ_ONLY_OPTIMAL) from NoteMaskCopied on. A format Uplift's decode
+  // ReShade's effects through ReShade's command list. Recordings bind it (t3, SHADER_READ_ONLY_OPTIMAL) from NoteMaskCopied on. A format Nexus's decode
   // cannot sample, or an empty `size`, releases the copy and returns VK_NULL_HANDLE (as does an image that cannot be made). `*first`: nothing was copied
   // into it yet, so its layout is UNDEFINED (between copies it rests in SHADER_READ_ONLY_OPTIMAL).
   VkImage PrepareMaskCopy(VkFormat format, nr::Size size, bool* first);
@@ -250,7 +250,7 @@ class VkNrPipeline final : private nr::PassResolver {
     nr::Mark last_use;
   };
 
-  // Uplift's copy of the effect's UPLIFT_MASK, sampled in SHADER_READ_ONLY_OPTIMAL once copied into.
+  // Nexus's copy of the effect's NEXUS_MASK, sampled in SHADER_READ_ONLY_OPTIMAL once copied into.
   struct MaskCopy {
     vk::NrImage image;
     nr::Size size;
@@ -308,17 +308,17 @@ class VkNrPipeline final : private nr::PassResolver {
     nr::Mark last_use;
     std::shared_ptr<vk::NrCompletion::MotionProducer> producer;
   };
-  static constexpr size_t PRESENT_MOTION_SLOTS = ::uplift::sources::PRESENT_MOTION_SLOTS;  // room for 8; 4 in use until the ring grows
+  static constexpr size_t PRESENT_MOTION_SLOTS = ::nexus::sources::PRESENT_MOTION_SLOTS;  // room for 8; 4 in use until the ring grows
   [[nodiscard]] std::array<uint64_t, PRESENT_MOTION_SLOTS> PresentMotionFrames(const MotionReady& ready = {}) const;
   static constexpr size_t MAX_OPENED = 24u;              // the images one recording moves UNDEFINED -> GENERAL at its start (Before upscaling: 20)
   static constexpr uint64_t EXPOSURE_STATE_BYTES = 32u;  // the meter's 2x1 RGBA32F state
 
-  // Native NR at Present's own images, used in Uplift's own command buffers on ReShade's queue alone (their marks are frames: that queue's frame
+  // Native NR at Present's own images, used in Nexus's own command buffers on ReShade's queue alone (their marks are frames: that queue's frame
   // signal follows each submission).
   struct PresentSurfaces {
     vk::NrImage staging;    // `format`: the swap-chain image's bits, copied raw
     vk::NrImage color;      // RGBA16F: NR's target, in place
-    vk::NrImage launchpad;  // RG16F at `launchpad_size`: UPLIFT_MV in the work image's pixels
+    vk::NrImage launchpad;  // RG16F at `launchpad_size`: NEXUS_MV in the work image's pixels
     vk::NrImage stand_in;   // RG16F, cleared at each use: the motion input's stand-in for a frame its source missed
     nr::Size stand_in_size;
     nr::Size size;
@@ -365,7 +365,7 @@ class VkNrPipeline final : private nr::PassResolver {
   void RetireMask();
   void RetirePresent();           // the staging image and the intermediate (and Launchpad's conversion)
   void RetirePresentLaunchpad();  // Launchpad's conversion alone (its vectors stopped coming)
-  // UPLIFT_MV into present_.launchpad at `work`'s canvas, in the work image's pixels, filtered as the motion copy filters (non-finite vectors dropped,
+  // NEXUS_MV into present_.launchpad at `work`'s canvas, in the work image's pixels, filtered as the motion copy filters (non-finite vectors dropped,
   // the rest clamped), then handed to NGX in SHADER_READ_ONLY_OPTIMAL. False when nothing was written (NR then binds no vectors).
   bool ConvertLaunchpadMotion(VkCommandBuffer buffer, const VkPresentTarget& target, const WorkLayout& work);
   // present_.stand_in at `size`, cleared to zero and handed to NGX in SHADER_READ_ONLY_OPTIMAL; null when it cannot be made.
@@ -394,13 +394,13 @@ class VkNrPipeline final : private nr::PassResolver {
   bool EnsureChange(bool required);
   [[nodiscard]] LookPlan LookPlanFor(nr::Size image) const;  // sources::PlanLook for this device and this set
   [[nodiscard]] color::VkSampledView BoundMask(uint32_t slot);             // the mask copy for this recording, or none
-  // A global memory dependency: everything written before `source_stage` is visible to everything after (every Uplift image stays in GENERAL).
+  // A global memory dependency: everything written before `source_stage` is visible to everything after (every Nexus image stays in GENERAL).
   void Barrier(VkCommandBuffer buffer, VkPipelineStageFlags source_stage) const;
-  // The opening of a recording: the game's earlier writes are visible to Uplift's reads and writes, and `images` (those that exist) move UNDEFINED -> GENERAL
+  // The opening of a recording: the game's earlier writes are visible to Nexus's reads and writes, and `images` (those that exist) move UNDEFINED -> GENERAL
   // (their contents are rewritten in full every recording); `with_look`: the look's surfaces too, and its histories and scene-cut state the first time only
   // (they carry across frames). Then the colour pipeline's placeholders likewise.
   void OpenRecording(VkCommandBuffer buffer, std::span<const vk::NrImage* const> images, bool with_look);
-  // An Uplift image NGX reads as an input (the zero or canvas motion, the private colour) moves GENERAL -> SHADER_READ_ONLY_OPTIMAL, as a game's own inputs
+  // An Nexus image NGX reads as an input (the zero or canvas motion, the private colour) moves GENERAL -> SHADER_READ_ONLY_OPTIMAL, as a game's own inputs
   // are, with the write finished and visible to everything after.
   void HandToNgx(VkCommandBuffer buffer, const vk::NrImage& image) const;
   // The game's exposure texture as a sampled view (SHADER_READ_ONLY_OPTIMAL), or empty when it is not an image view.
@@ -455,4 +455,4 @@ class VkNrPipeline final : private nr::PassResolver {
   bool allocation_failure_logged_ = false;
 };
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

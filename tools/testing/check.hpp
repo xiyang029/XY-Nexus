@@ -2,8 +2,8 @@
 
 #include <stdexcept>
 
-namespace uplift::testing {
+namespace nexus::testing {
 inline void Check(bool value, const char* message) {
   if (!value) throw std::runtime_error(message);
 }
-}  // namespace uplift::testing
+}  // namespace nexus::testing

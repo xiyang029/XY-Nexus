@@ -9,7 +9,7 @@
 
 #include "ipc/control_block.hpp"
 
-namespace uplift::ipc {
+namespace nexus::ipc {
 namespace {
 
 void CloseIf(HANDLE* handle) {
@@ -28,7 +28,7 @@ std::unique_ptr<HelperLauncher> HelperLauncher::Start(const std::filesystem::pat
     return std::unique_ptr<HelperLauncher>();
   };
   const auto failed_call = [&fail](const char* call, DWORD code) {
-    return fail(std::format("Uplift's 64-bit helper could not start ({} {:#010x})", call, static_cast<uint32_t>(code)));
+    return fail(std::format("Nexus's 64-bit helper could not start ({} {:#010x})", call, static_cast<uint32_t>(code)));
   };
   std::error_code ignored;
   if (!std::filesystem::exists(exe, ignored)) {
@@ -106,7 +106,7 @@ std::unique_ptr<HelperLauncher> HelperLauncher::Start(const std::filesystem::pat
     const DWORD failure = GetLastError();
     TerminateProcess(process.hProcess, 1u);  // our own child, still suspended
     CloseHandle(process.hThread);
-    return fail(std::format("Uplift's 64-bit helper could not be tied to the game (AssignProcessToJobObject {:#010x})",
+    return fail(std::format("Nexus's 64-bit helper could not be tied to the game (AssignProcessToJobObject {:#010x})",
                             static_cast<uint32_t>(failure)));
   }
   if (ResumeThread(process.hThread) == static_cast<DWORD>(-1)) {
@@ -223,4 +223,4 @@ std::chrono::milliseconds HelperLauncher::StartedFor() const {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_);
 }
 
-}  // namespace uplift::ipc
+}  // namespace nexus::ipc

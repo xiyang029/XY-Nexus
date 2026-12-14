@@ -6,7 +6,7 @@
 #include "addon/placement_kind.hpp"
 #include "sources/motion_source.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 #if defined(_WIN64)
@@ -34,8 +34,8 @@ void FillStageAndMotion(ui::SetupFacts* facts, Placement placement, sources::Mot
       facts->motion = ui::MotionPick::DLSS;
       facts->motion_copied = true;
       break;
-    case sources::MotionSource::LAUNCHPAD:  // UPLIFT_MV: Launchpad's, or Lumenite's while Uplift.fx is compiled for it
-      facts->motion = (facts->uplift_mv_lumenite ? ui::MotionPick::LUMENITE : ui::MotionPick::LAUNCHPAD);
+    case sources::MotionSource::LAUNCHPAD:  // NEXUS_MV: Launchpad's, or Lumenite's while Nexus.fx is compiled for it
+      facts->motion = (facts->nexus_mv_lumenite ? ui::MotionPick::LUMENITE : ui::MotionPick::LAUNCHPAD);
       break;
   }
 }
@@ -109,4 +109,4 @@ void FillRunning(ui::SetupFacts* facts, const ipc::Status& status, bool working)
   facts->passes_requested = status.passes_requested;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

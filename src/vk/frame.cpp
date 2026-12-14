@@ -6,7 +6,7 @@
 #include "color/encoding.hpp"
 #include "vk/format.hpp"
 
-namespace uplift::vk {
+namespace nexus::vk {
 namespace {
 
 // The accesses a game's (or ReShade's) writes to the back buffer can have, and every access ReShade's effects, its overlay or
@@ -34,7 +34,7 @@ std::string BackBufferProblem(const ImageInfo& back_buffer, bool memory_win32) {
   if (!color::DescribeFormat(back_buffer.format) || VkFormatOf(SharedFormatOf(back_buffer.format)) == VK_FORMAT_UNDEFINED) {
     return std::format("Unsupported back-buffer format (DXGI_FORMAT {})", static_cast<int>(back_buffer.format));
   }
-  if (!memory_win32) return "This Vulkan device cannot import Uplift's textures (VK_KHR_external_memory_win32 is not enabled)";
+  if (!memory_win32) return "This Vulkan device cannot import Nexus's textures (VK_KHR_external_memory_win32 is not enabled)";
   return {};
 }
 
@@ -54,7 +54,7 @@ void RecordCopyIn(GameHost& host, VkImage back_buffer, Usage entry_state, VkImag
   host.Barrier(shared_color, Usage::COPY_DEST, Usage::GENERAL);
   host.Barrier(back_buffer, Usage::COPY_SOURCE, entry_state);
   if (motion != VK_NULL_HANDLE) {
-    // UPLIFT_MV: a texture ReShade keeps in shader_resource between techniques.
+    // NEXUS_MV: a texture ReShade keeps in shader_resource between techniques.
     host.Barrier(motion, Usage::SHADER_RESOURCE, Usage::COPY_SOURCE);
     host.Barrier(shared_motion, Usage::UNDEFINED, Usage::COPY_DEST);
     host.Copy(motion, shared_motion);
@@ -83,4 +83,4 @@ void RecordMaskCopy(GameHost& host, VkImage mask, VkImage shared_mask) {
   host.Barrier(mask, Usage::COPY_SOURCE, Usage::SHADER_RESOURCE);
 }
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

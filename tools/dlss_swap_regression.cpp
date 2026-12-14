@@ -10,8 +10,8 @@
 // A test-only NGX backend: the real DlssSwap resolves these allocators from this executable.
 // No game runtime, detours or graphics device are required to exercise the real retry/lifetime policy.
 namespace {
-using namespace uplift;
-using uplift::testing::Check;
+using namespace nexus;
+using nexus::testing::Check;
 using Parameters = testing::NgxParameters<NVSDK_NGX_Result_FAIL_MissingInput, NVSDK_NGX_Result_FAIL_MissingInput>;
 unsigned attempts = 0u;
 unsigned allocated = 0u;
@@ -118,7 +118,7 @@ extern "C" NVSDK_NGX_Result NVSDK_CONV TestDestroyParameters(NVSDK_NGX_Parameter
   ++destroyed;
   return NVSDK_NGX_Result_Success;
 }
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 HMODULE CurrentNgxCore() { return GetModuleHandleW(nullptr); }
 NVSDK_NGX_Result OwnCreate(NgxApi, ID3D12GraphicsCommandList*, NVSDK_NGX_Feature feature,
                           NVSDK_NGX_Parameter* params, NVSDK_NGX_Handle** out) {
@@ -135,7 +135,7 @@ NVSDK_NGX_Result OwnRelease(NgxApi, NVSDK_NGX_Handle* handle) {
   Check(live_handles.erase(handle) == 1u, "feature released twice or through the wrong core");
   return NVSDK_NGX_Result_Success;
 }
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks
 
 int main() try {
   RetrySelection(false);

@@ -11,7 +11,7 @@
 #include "nr/foveation.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::testing {
+namespace nexus::testing {
 struct EncodeFootprintCase {
   nr::Size full;
   nr::Size uniform;
@@ -119,4 +119,4 @@ void CheckEncodeFootprint(const EncodeFootprintCase& fixture, const std::vector<
     check(read(4u * (y * canvas.width + x) + 3u) == 1.f, "encode changed model alpha");
   }
 }
-}  // namespace uplift::testing
+}  // namespace nexus::testing

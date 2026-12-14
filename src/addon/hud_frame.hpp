@@ -5,7 +5,7 @@
 
 #include "addon/hud_tags.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // HUD-less (design §3): can this Present's HUD-less image be used. Pure: the Present fills the facts.
 
@@ -16,7 +16,7 @@ struct HudFrameFacts {
   TagApi api = TagApi::UNKNOWN;
   bool early = false;               // ReShade sits before frame generation
   bool effects_on = false;          // frame_facts.effects_on, read before BeginFrame
-  bool technique_expected = false;  // an Uplift technique is expected this frame
+  bool technique_expected = false;  // a Nexus technique is expected this frame
   bool inputs_only = false;  // Forced FG Off can use tagged HUD inputs without an FG consumer.
 };
 
@@ -40,4 +40,4 @@ class HudSettle {
   uint32_t usable_ = 0u;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

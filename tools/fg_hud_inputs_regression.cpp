@@ -14,7 +14,7 @@
 #include "ui/settings_schema.hpp"
 #include "ui/status_text.hpp"
 
-namespace uplift::addon::slfg {
+namespace nexus::addon::slfg {
 namespace {
 std::vector<sl::DLSSGOptions> submitted;
 sl::Result backend_result = sl::Result::eOk;
@@ -54,7 +54,7 @@ NvAPI_Status __cdecl PublicDrsReader(void* session, void* profile, uint32_t id, 
   return addon::InternalGetSettingDetour(session, profile, id, setting);
 }
 
-using uplift::testing::Check;
+using nexus::testing::Check;
 
 sl::Result Backend(const sl::ViewportHandle& viewport, const sl::DLSSGOptions& options) {
   submitted_viewport_next = viewport.next;
@@ -987,24 +987,24 @@ void SettingsAndDiagnostics() {
   std::cout << "PASS settings persistence, refusal/restore diagnostics and hidden disabled state\n";
 }
 }  // namespace
-}  // namespace uplift::addon::slfg
+}  // namespace nexus::addon::slfg
 
 int main() {
   try {
-    uplift::addon::slfg::Wrappers();
-    uplift::addon::slfg::GameRequestGate();
-    uplift::addon::slfg::FixedMultiplierRetry();
-    uplift::addon::slfg::ReplayAndDrain();
-    uplift::addon::slfg::ShutdownAndReinitialize();
-    uplift::addon::slfg::UnknownModes();
-    uplift::addon::slfg::DynamicFallback();
-    uplift::addon::slfg::XmxPriority();
-    uplift::addon::slfg::FgPresetRestore();
-    uplift::addon::slfg::FgPresetCrossModuleRestore();
-    uplift::addon::slfg::DynamicProbePolicy();
-    uplift::addon::slfg::BackendCeilingUnchanged();
-    uplift::addon::slfg::DlssReflexSettings();
-    uplift::addon::slfg::SettingsAndDiagnostics();
+    nexus::addon::slfg::Wrappers();
+    nexus::addon::slfg::GameRequestGate();
+    nexus::addon::slfg::FixedMultiplierRetry();
+    nexus::addon::slfg::ReplayAndDrain();
+    nexus::addon::slfg::ShutdownAndReinitialize();
+    nexus::addon::slfg::UnknownModes();
+    nexus::addon::slfg::DynamicFallback();
+    nexus::addon::slfg::XmxPriority();
+    nexus::addon::slfg::FgPresetRestore();
+    nexus::addon::slfg::FgPresetCrossModuleRestore();
+    nexus::addon::slfg::DynamicProbePolicy();
+    nexus::addon::slfg::BackendCeilingUnchanged();
+    nexus::addon::slfg::DlssReflexSettings();
+    nexus::addon::slfg::SettingsAndDiagnostics();
     return 0;
   } catch (const std::exception& error) {
     std::cerr << "FAIL " << error.what() << '\n';

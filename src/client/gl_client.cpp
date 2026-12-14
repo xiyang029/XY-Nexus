@@ -17,14 +17,14 @@
 #include "text/helper_messages.hpp"
 #include "text/timeout_messages.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 namespace {
 
 // Bytes per texel of the motion share: DXGI_FORMAT_R16G16_FLOAT, two 16-bit channels.
 constexpr uint32_t MOTION_BYTES_PER_TEXEL = 4u;
 
 std::string ShareFailureText(const char* what, DXGI_FORMAT format, std::string_view failure) {
-  return std::format("{} could not be shared with Uplift's helper (DXGI_FORMAT {}, {})", what, static_cast<int>(format), failure);
+  return std::format("{} could not be shared with Nexus's helper (DXGI_FORMAT {}, {})", what, static_cast<int>(format), failure);
 }
 
 }  // namespace
@@ -114,7 +114,7 @@ void GlClient::Stop(std::string_view reason, NrLink& link, gl::GameHost& host) {
 
 void GlClient::NoteTimeout(uint32_t* consecutive, std::string_view what, NrLink& link, gl::GameHost& host) {
   if (++*consecutive >= bridge::MAX_CONSECUTIVE_TIMEOUTS) {
-    Stop(uplift::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
+    Stop(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
   }
 }
 
@@ -251,13 +251,13 @@ bool GlClient::Apply(const ipc::Reply& reply, NrLink& link, gl::GameHost& host) 
         mask_failure_.reset();
       } else {
         mask_failure_ = ShareFailure{.size = mask_ask_.size, .format = mask_ask_.format, .cause = failure};
-        nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MASK_TEXTURE, mask_ask_.format, failure));
+        nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MASK_TEXTURE, mask_ask_.format, failure));
       }
     }
     if (motion != nullptr && latch_.empty()) {
       if (!Import(host, motion, handles.motion_bytes, motion_ask_size_, DXGI_FORMAT_R16G16_FLOAT, MOTION_BYTES_PER_TEXEL, &motion_, &failure)) {
         motion_failure_ = ShareFailure{.size = motion_ask_size_, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = failure};
-        nr::Log(nr::LogLevel::WARN, ShareFailureText(uplift::text::UPLIFT_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, failure));
+        nr::Log(nr::LogLevel::WARN, ShareFailureText(nexus::text::NEXUS_MOTION_TEXTURE, DXGI_FORMAT_R16G16_FLOAT, failure));
       }
     }
   }
@@ -282,9 +282,9 @@ bool GlClient::Apply(const ipc::Reply& reply, NrLink& link, gl::GameHost& host) 
 }
 
 gl::ImageInfo GlClient::PrepareMotion(gl::GameHost& host, const gl::ImageInfo& motion, NrLink& link) {
-  // LaunchPad's UPLIFT_MV, shared like the mask (RG16F). Retired when a recording comes without one.
+  // LaunchPad's NEXUS_MV, shared like the mask (RG16F). Retired when a recording comes without one.
   if (motion.handle == 0u || motion.format != DXGI_FORMAT_R16G16_FLOAT || motion.samples != 1u) {
-    // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Uplift technique skipped a frame) keeps the share; it goes
+    // 1.1.2 (a player's freeze, NFS Underground 2): a frame without LaunchPad's motion (the Nexus technique skipped a frame) keeps the share; it goes
     // with NR (Release), at a new size, or when the helper says so. Releasing and re-sharing it around one such frame coincided with a GPU fault.
     return {};
   }
@@ -308,7 +308,7 @@ gl::ImageInfo GlClient::PrepareMotion(gl::GameHost& host, const gl::ImageInfo& m
       if (!opened) {
         // Logged once: not retried for this size.
         motion_failure_ = ShareFailure{.size = motion.size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = failure};
-        nr::Logf(nr::LogLevel::WARN, "UPLIFT_MV could not be shared with Uplift's helper ({}); NR runs without LaunchPad's motion", failure);
+        nr::Logf(nr::LogLevel::WARN, "NEXUS_MV could not be shared with Nexus's helper ({}); NR runs without LaunchPad's motion", failure);
       }
     }
   }
@@ -510,7 +510,7 @@ void GlClient::CopyMask(gl::GameHost& host, const gl::ImageInfo& mask, NrLink& l
     if (!opened) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = mask.size, .format = format->view_format, .cause = failure};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with Uplift's helper (DXGI_FORMAT {}, {})", static_cast<int>(format->view_format), failure);
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with Nexus's helper (DXGI_FORMAT {}, {})", static_cast<int>(format->view_format), failure);
       return;
     }
     mask_failure_.reset();
@@ -521,8 +521,8 @@ void GlClient::CopyMask(gl::GameHost& host, const gl::ImageInfo& mask, NrLink& l
 
 std::string GlClient::Line() const {
   const double mib = static_cast<double>(ImportedBytes()) / BYTES_PER_MIB;
-  return (fenced_ ? std::format("OpenGL ({}): NR runs in Uplift's 64-bit helper (shared textures and fences, {:.1f} MiB)", BITNESS, mib)
-                  : std::format("OpenGL ({}): NR runs in Uplift's 64-bit helper (shared textures, CPU-ordered, {:.1f} MiB): {}", BITNESS, mib, cpu_reason_));
+  return (fenced_ ? std::format("OpenGL ({}): NR runs in Nexus's 64-bit helper (shared textures and fences, {:.1f} MiB)", BITNESS, mib)
+                  : std::format("OpenGL ({}): NR runs in Nexus's 64-bit helper (shared textures, CPU-ordered, {:.1f} MiB): {}", BITNESS, mib, cpu_reason_));
 }
 
-}  // namespace uplift::client
+}  // namespace nexus::client

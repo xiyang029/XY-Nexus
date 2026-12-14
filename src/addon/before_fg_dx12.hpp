@@ -11,7 +11,7 @@
 #include "addon/device_context.hpp"
 #include "bridge/d3d12_side.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Attached to the game-facing swapchain through DXGI private data. It never retains a backbuffer or the swapchain itself.
 class BeforeFgDx12 final : public IUnknown {
@@ -54,4 +54,4 @@ class BeforeFgDx12 final : public IUnknown {
   std::vector<Queue> queues_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

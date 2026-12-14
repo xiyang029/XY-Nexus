@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace uplift::testing {
+namespace nexus::testing {
 
 // Run the same exposure-history transitions against each real GPU backend.
 template<class Frame>
@@ -41,4 +41,4 @@ void CheckExposureAdaptation(const Frame& frame, const char* api) {
         "adaptation Off did not use the current exposure target");
 }
 
-}  // namespace uplift::testing
+}  // namespace nexus::testing

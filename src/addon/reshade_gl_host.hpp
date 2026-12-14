@@ -9,7 +9,7 @@
 #include "gl/functions.hpp"
 #include "gl/game_host.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // ReShade's description of an OpenGL image as the ReShade-free side wants it (api::format is DXGI-numbered; the handle is ReShade's own). A null resource is an
 // empty description.
@@ -52,4 +52,4 @@ class ReshadeGlHost final : public gl::GameHost {
   RuntimeContext context_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

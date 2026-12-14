@@ -19,7 +19,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace uplift::addon::nvapi {
+namespace nexus::addon::nvapi {
 
 using Status = NvAPI_Status;
 constexpr Status kOk = NVAPI_OK;
@@ -63,4 +63,4 @@ Fn Interface(uint32_t id) {
   return query == nullptr ? nullptr : reinterpret_cast<Fn>(query(id));
 }
 
-}  // namespace uplift::addon::nvapi
+}  // namespace nexus::addon::nvapi

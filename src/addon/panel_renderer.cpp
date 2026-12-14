@@ -6,7 +6,7 @@
 #include "addon/reshade_api.hpp"
 #include "ui/overlay.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 namespace api = reshade::api;
 
@@ -134,4 +134,4 @@ void PanelRenderer::Release(api::effect_runtime* runtime) {
   }
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

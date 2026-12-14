@@ -16,7 +16,7 @@
 #include "nr/foveation.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 
 // The `options` bits the encode and the decodes read (shaders/change_common.hlsli's OPTION_*).
 namespace shader_options {
@@ -114,7 +114,7 @@ struct ChangePass {
   ID3D12Resource* model_input = nullptr;  // preserved FP16 NR input when one pass ran; otherwise recompute from encode.source
 };
 
-// The game's motion vectors into an Uplift RG16F texture, in its pixels.
+// The game's motion vectors into a Nexus RG16F texture, in its pixels.
 struct MotionPass {
   ID3D12Resource* source = nullptr;  // the game's motion vectors, NON_PIXEL_SHADER_RESOURCE
   DXGI_FORMAT source_view_format = DXGI_FORMAT_UNKNOWN;
@@ -344,4 +344,4 @@ class ColorPipeline {
   bool uav_loads_ = false;  // TypedUAVLoadAdditionalFormats
 };
 
-}  // namespace uplift::color
+}  // namespace nexus::color

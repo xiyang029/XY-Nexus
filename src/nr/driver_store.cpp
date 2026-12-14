@@ -9,7 +9,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace uplift::nr {
+namespace nexus::nr {
 namespace {
 
 constexpr std::array<const wchar_t*, 2> CORE_NAMES = {L"_nvngx.dll", L"nvngx.dll"};  // in the order preferred
@@ -95,4 +95,4 @@ std::filesystem::path FindNgxCore(const std::filesystem::path& override_path) {
   return FindNgxCoreIn(override_path, DriverStoreRepository(), LoadedDriverFolder);
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

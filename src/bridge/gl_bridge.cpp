@@ -10,7 +10,7 @@
 #include "nr/log.hpp"
 #include "text/timeout_messages.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -119,7 +119,7 @@ void GlBridge::LatchGl(std::string_view failure) {
 
 void GlBridge::NoteTimeout(uint32_t* consecutive, std::string_view what) {
   if (++*consecutive >= MAX_CONSECUTIVE_TIMEOUTS) {
-    LatchGl(uplift::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
+    LatchGl(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
   }
 }
 
@@ -163,7 +163,7 @@ BridgeFrame GlBridge::BeginFrame(gl::GameHost& host, const gl::ImageInfo& back_b
         && (!color_.d3d12 || color_.size != back_buffer.size || color_.format != shared_format)) {
       Retire(host, &color_);
       std::string failure;
-      if (CreateShared(back_buffer.size, shared_format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, format->bytes_per_pixel, L"Uplift shared back buffer",
+      if (CreateShared(back_buffer.size, shared_format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, format->bytes_per_pixel, L"Nexus shared back buffer",
                        &color_, &failure)) {
         color_failure_.reset();
       } else {
@@ -249,7 +249,7 @@ bool GlBridge::Run(gl::GameHost& host, const gl::ImageInfo& frame, const gl::Ima
     ++busy_skips_;
     return false;
   }
-  // LaunchPad's UPLIFT_MV, shared like the mask (the shared-texture flags). Kept through a run of up to MOTION_KEEP_PRESENTS recordings without one, and
+  // LaunchPad's NEXUS_MV, shared like the mask (the shared-texture flags). Kept through a run of up to MOTION_KEEP_PRESENTS recordings without one, and
   // retired past it; a kept share is not copied into, listed in a semaphore operation, bound or stamped, so it holds only its last use.
   ID3D12Resource* motion12 = nullptr;
   if (motion.handle != 0u && motion.format == DXGI_FORMAT_R16G16_FLOAT && motion.samples == 1u) {
@@ -258,12 +258,12 @@ bool GlBridge::Run(gl::GameHost& host, const gl::ImageInfo& frame, const gl::Ima
       if (!(motion_failure_ && motion_failure_->Matches(motion.size, DXGI_FORMAT_R16G16_FLOAT))) {
         std::string failure;
         if (CreateShared(motion.size, DXGI_FORMAT_R16G16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS, MOTION_BYTES_PER_TEXEL,
-                         L"Uplift shared motion", &motion_, &failure)) {
+                         L"Nexus shared motion", &motion_, &failure)) {
           motion_failure_.reset();
         } else {
           // Logged once: not retried for this size.
           motion_failure_ = ShareFailure{.size = motion.size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = failure};
-          nr::Logf(nr::LogLevel::WARN, "UPLIFT_MV could not be shared with the private Direct3D 12 device ({}); NR runs without LaunchPad's motion", failure);
+          nr::Logf(nr::LogLevel::WARN, "NEXUS_MV could not be shared with the private Direct3D 12 device ({}); NR runs without LaunchPad's motion", failure);
         }
       }
     }
@@ -425,10 +425,10 @@ void GlBridge::CopyMask(gl::GameHost& host, const gl::ImageInfo& mask) {
     if (mask_failure_ && mask_failure_->Matches(mask.size, format->view_format)) return;
     std::string failure;
     if (!CreateShared(mask.size, format->view_format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS,
-                      format->bytes_per_pixel, L"Uplift shared mask", &mask_, &failure)) {
+                      format->bytes_per_pixel, L"Nexus shared mask", &mask_, &failure)) {
       // Logged once: not retried for this size and format.
       mask_failure_ = ShareFailure{.size = mask.size, .format = format->view_format, .cause = failure};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with the private Direct3D 12 device (DXGI_FORMAT {}, {})",
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with the private Direct3D 12 device (DXGI_FORMAT {}, {})",
                static_cast<int>(format->view_format), failure);
       return;
     }
@@ -490,4 +490,4 @@ std::string GlBridge::StatusLine() const {
   return line;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

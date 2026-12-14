@@ -3,7 +3,7 @@
 #include "color/hud_composer_d3d12.hpp"
 #include "sources/nr_pipeline.hpp"
 
-namespace uplift::testing {
+namespace nexus::testing {
 
 // Observe the real report windows without consuming samples or adding a runtime queue/callback.
 struct HudGpuTimingProbe {
@@ -29,4 +29,4 @@ struct HudGpuTimingProbe {
   }
 };
 
-}  // namespace uplift::testing
+}  // namespace nexus::testing

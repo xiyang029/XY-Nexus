@@ -18,7 +18,7 @@
 #include "ipc/control_block.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::helper {
+namespace nexus::helper {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -143,7 +143,7 @@ std::string MakeBlock(bridge::D3D12Side& side, std::string_view what, nr::Size s
                       SharedImage* image, BlockHandle* handle) {
   ID3D12Device* const device = side.Device();
   if (const HRESULT result = CreateTexture(device, size, format, &image->texture); FAILED(result)) {
-    return std::format("The {} could not be copied into Uplift's helper (DXGI_FORMAT {}, target texture HRESULT {:#010x})", what,
+    return std::format("The {} could not be copied into Nexus's helper (DXGI_FORMAT {}, target texture HRESULT {:#010x})", what,
                        static_cast<int>(format), static_cast<uint32_t>(result));
   }
   const D3D12_RESOURCE_DESC description = image->texture->GetDesc();
@@ -152,7 +152,7 @@ std::string MakeBlock(bridge::D3D12Side& side, std::string_view what, nr::Size s
   const uint64_t heap_bytes = (total + BLOCK_ALIGN - 1u) & ~(BLOCK_ALIGN - 1u);
   ComPtr<ID3D12Device3> device3;
   if (FAILED(device->QueryInterface(IID_PPV_ARGS(&device3)))) {
-    return "Uplift's helper needs Windows 10 1703 or newer to share frames through memory";
+    return "Nexus's helper needs Windows 10 1703 or newer to share frames through memory";
   }
   const HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, static_cast<DWORD>(heap_bytes >> 32u),
                                             static_cast<DWORD>(heap_bytes & 0xFFFFFFFFu), nullptr);
@@ -220,7 +220,7 @@ class CpuOrderedTransport : public Transport {
       ipc::CopyText(reply->error, latch_.empty() ? std::string_view("no frame is shared with the helper") : std::string_view(latch_));
       return;
     }
-    // A fresh UPLIFT_MASK, and this frame's UPLIFT_MV, when the add-on says it wrote them and they were shared.
+    // A fresh NEXUS_MASK, and this frame's NEXUS_MV, when the add-on says it wrote them and they were shared.
     const SharedImage* const mask = ((run.mask_fresh != 0u && mask_.texture != nullptr) ? &mask_ : nullptr);
     const SharedImage* const motion = ((run.motion != 0u && motion_.texture != nullptr) ? &motion_ : nullptr);
     const bridge::BridgeTargets targets = {
@@ -258,12 +258,12 @@ class CpuOrderedTransport : public Transport {
     reply->submitted = 1u;
     if (mask != nullptr && !mask_logged_) {
       mask_logged_ = true;  // once per attach: the e2e case and the checklist read it as "the mask reached NR"
-      nr::Logf(nr::LogLevel::INFO, "mask: UPLIFT_MASK reached NR ({}x{}, DXGI_FORMAT {})", mask->size.width, mask->size.height,
+      nr::Logf(nr::LogLevel::INFO, "mask: NEXUS_MASK reached NR ({}x{}, DXGI_FORMAT {})", mask->size.width, mask->size.height,
                static_cast<int>(mask->format));
     }
     if (motion != nullptr && !motion_logged_) {
       motion_logged_ = true;
-      nr::Logf(nr::LogLevel::INFO, "motion: UPLIFT_MV reached NR ({}x{})", motion->size.width, motion->size.height);
+      nr::Logf(nr::LogLevel::INFO, "motion: NEXUS_MV reached NR ({}x{})", motion->size.width, motion->size.height);
     }
     const uint64_t value = side_.LastSignalled() + 1u;  // `progress` only grows, whatever transport ran before this one
     const bool signalled = side_.SignalProgress(value);
@@ -477,7 +477,7 @@ class KmtTransport final : public CpuOrderedTransport {
       if (FAILED(result)) {
         failure_ = Failure{.size = info.size,
                            .format = info.format,
-                           .text = std::format("The back buffer could not be shared with Uplift's helper (DXGI_FORMAT {}, HRESULT {:#010x})",
+                           .text = std::format("The back buffer could not be shared with Nexus's helper (DXGI_FORMAT {}, HRESULT {:#010x})",
                                                target.dxgi_format, static_cast<uint32_t>(result))};
         nr::Log(nr::LogLevel::WARN, failure_->text);
         info.problem = failure_->text;
@@ -508,7 +508,7 @@ class KmtTransport final : public CpuOrderedTransport {
     const HRESULT result = side_.Device()->OpenSharedHandle(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(share.kmt_handle)),
                                                             IID_PPV_ARGS(&image->texture));
     if (FAILED(result)) {
-      return std::format("The {} could not be shared with Uplift's helper (DXGI_FORMAT {}, HRESULT {:#010x})", what,
+      return std::format("The {} could not be shared with Nexus's helper (DXGI_FORMAT {}, HRESULT {:#010x})", what,
                          static_cast<int>(share.dxgi_format), static_cast<uint32_t>(result));
     }
     image->size = {share.width, share.height};
@@ -598,11 +598,11 @@ class FencedTransport final : public Transport {
       HANDLE handle = nullptr;
       // A committed texture on a shared heap, render-target-capable.
       const HRESULT result =
-          side_.CreateShared(size, format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, L"Uplift shared back buffer", &color_.resource, &handle);
+          side_.CreateShared(size, format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, L"Nexus shared back buffer", &color_.resource, &handle);
       if (FAILED(result)) {
         failure_ = Failure{.size = size,
                            .format = format,
-                           .text = std::format("The back buffer could not be shared with Uplift's helper (DXGI_FORMAT {}, HRESULT {:#010x})",
+                           .text = std::format("The back buffer could not be shared with Nexus's helper (DXGI_FORMAT {}, HRESULT {:#010x})",
                                                static_cast<int>(format), static_cast<uint32_t>(result))};
         nr::Log(nr::LogLevel::WARN, failure_->text);
         info.problem = failure_->text;
@@ -716,7 +716,7 @@ class FencedTransport final : public Transport {
     HANDLE handle = nullptr;
     const HRESULT result = side_.CreateShared(size, format,
                                               D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS,
-                                              (is_mask ? L"Uplift shared mask" : L"Uplift shared motion"), &surface.resource, &handle);
+                                              (is_mask ? L"Nexus shared mask" : L"Nexus shared motion"), &surface.resource, &handle);
     if (FAILED(result)) {
       reply->ok = 0u;
       ipc::CopyText(reply->error, std::format("HRESULT {:#010x}", static_cast<uint32_t>(result)));
@@ -826,4 +826,4 @@ std::unique_ptr<Transport> MakeTransport(ipc::Transport kind, bridge::D3D12Side&
   return nullptr;
 }
 
-}  // namespace uplift::helper
+}  // namespace nexus::helper

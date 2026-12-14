@@ -37,19 +37,19 @@
 #include "vk/nr_functions.hpp"
 #include "vk/nr_timeline.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // One Vulkan command buffer as native NR sees it. The add-on keeps one per VkCommandBuffer (command_list_tracker's map,
 // filled at init_command_list), so the NGX detour finds the buffer it was handed. ReShade-free: the device is opaque here.
 struct VkListState {
   const void* device = nullptr;  // the ReShade device the buffer was allocated on
-  std::vector<uint64_t> tokens;  // every Uplift token recorded since the last reset, in recording order: their events belong to this recording
+  std::vector<uint64_t> tokens;  // every Nexus token recorded since the last reset, in recording order: their events belong to this recording
   uint64_t first_token = 0u;     // the first of them; 0 = none
   uint64_t open_token = 0u;      // issued in the hooked evaluate in progress; its event is set at that evaluate's end (EndEvaluate)
   bool executed = false;         // submitted at least once since the last reset
 };
 
-// How long the game's NGX shutdown waits for NR's last recordings to finish on the GPU before Uplift releases NR (else abandons it).
+// How long the game's NGX shutdown waits for NR's last recordings to finish on the GPU before Nexus releases NR (else abandons it).
 inline constexpr std::chrono::milliseconds VK_CORE_SHUTDOWN_WAIT{2000};
 
 struct VkContextSetup {
@@ -70,14 +70,14 @@ struct VkContextSetup {
 struct VkPresentFrame {
   vk::ImageInfo back_buffer;
   color::ColorSpace color_space = color::ColorSpace::UNKNOWN;
-  bool marker_expected = false;  // effects are on and an enabled Uplift technique exists (FrameTrigger::OnPresent)
+  bool marker_expected = false;  // effects are on and an enabled Nexus technique exists (FrameTrigger::OnPresent)
   bool hudless = false;  // the composer's N rather than the presented image
 };
 
 // What one native Present recording needs from the add-on's queues, kept ReShade-free here.
 struct VkPresentQueues {
-  VkQueue queue = VK_NULL_HANDLE;  // the effect runtime's queue (native), where Uplift's command buffers are submitted
-  // Submits ReShade's immediate command list of that queue (the order is the game's frame, ReShade's work so far, then Uplift's NR).
+  VkQueue queue = VK_NULL_HANDLE;  // the effect runtime's queue (native), where Nexus's command buffers are submitted
+  // Submits ReShade's immediate command list of that queue (the order is the game's frame, ReShade's work so far, then Nexus's NR).
   std::function<void()> flush_effects;
   // CPU fallback only: flushes the other present queue and signals `fence` when native GPU queue ordering is unavailable.
   std::function<bool(VkFence)> flush_present_queue;
@@ -86,7 +86,7 @@ struct VkPresentQueues {
   std::span<const VkSemaphore> waits{};
 };
 
-// This frame's UPLIFT_MV for native NR at Present (the Uplift technique's event, while Launchpad runs): a sampled view in SHADER_READ_ONLY_OPTIMAL.
+// This frame's NEXUS_MV for native NR at Present (the Nexus technique's event, while Launchpad runs): a sampled view in SHADER_READ_ONLY_OPTIMAL.
 struct VkLaunchpadMotion {
   VkImageView view = VK_NULL_HANDLE;
   nr::Size size;
@@ -101,7 +101,7 @@ struct VkLaunchpadMotion {
 // After DLSS and Before upscaling picks on a Vulkan device), on Present until the game's DLSS is seen.
 //
 // Present runs here too when the add-on chooses the native route (FrameFacts::vk_native_present): the swap-chain image, at the trigger point
-// FrameTrigger picks (the present event, ReShade's begin-effects event, or the Uplift technique), in a command buffer of Uplift's own
+// FrameTrigger picks (the present event, ReShade's begin-effects event, or the Nexus technique), in a command buffer of Nexus's own
 // (vk::CommandRing) submitted to the effect queue, never in ReShade's immediate command list.
 class VkDlssContext {
  public:
@@ -153,18 +153,18 @@ class VkDlssContext {
   }
   // HUD-less (design §3): NR's target changed between the game's frame and N; the next Present recording starts its history afresh.
   void OwePresentReset() noexcept { present_reset_owed_ = true; }
-  // Native NR at Present at `point`, once per frame: GPU queue ordering (capped CPU fallback), a free slot of Uplift's own
+  // Native NR at Present at `point`, once per frame: GPU queue ordering (capped CPU fallback), a free slot of Nexus's own
   // command buffers (a busy one skips the frame, counted, never waited for), VkNrPipeline::RecordPresent on the swap-chain image in `usage` (PRESENT at the
   // present event, RENDER_TARGET inside the effects, as the bridge passes it), with DLSS's Present copy, else `launchpad`, else no vectors; then ReShade's
-  // immediate list flushed and Uplift's buffer submitted to the effect queue with its fence. No token: the effect queue's next frame signal follows it.
+  // immediate list flushed and Nexus's buffer submitted to the effect queue with its fence. No token: the effect queue's next frame signal follows it.
   sources::PipelineResult RunPresent(TriggerPoint point, vk::Usage usage, const VkPresentQueues& queues, const VkLaunchpadMotion& launchpad,
                                      std::chrono::steady_clock::time_point now);
-  // Uplift's own command buffers exist on this device (the effect queue's family was known), so NR at Present can run here.
+  // Nexus's own command buffers exist on this device (the effect queue's family was known), so NR at Present can run here.
   // The ring is released while NR runs at a DLSS stage and made again for Present, so this asks whether it can be.
   [[nodiscard]] bool CanRunPresent() const { return queue_family_ != UINT32_MAX && !ring_failed_; }
   // Why native NR at Present cannot run on this device, kept once seen: NGX could not create NR's feature here (CREATE_FAILURE, the Session's message
   // with NGX's result; only a failure of NR at Present, as a DLSS placement's keeps the Session's own retry, and never an out-of-memory result), else
-  // Uplift's own command buffers cannot run at Present (PRESENT_BUFFERS, !CanRunPresent: why). nullopt: neither.
+  // Nexus's own command buffers cannot run at Present (PRESENT_BUFFERS, !CanRunPresent: why). nullopt: neither.
   [[nodiscard]] std::optional<VkNativeBlock> PresentBlock() const;
   // Why NR at Present stopped here for good, so the route goes on along the chain: PRESENT_QUEUE_TIMEOUT_LIMIT consecutive second-queue timeouts, or the game's NGX
   // shutdown while NR ran at Present (the context then drops its claim). nullopt otherwise.
@@ -190,7 +190,7 @@ class VkDlssContext {
                                                   VkListState& list, std::chrono::steady_clock::time_point now);
   // The detour could not swap the private colour in (the game's block had no Color): DLSS read its own, so the status must not say NR applied.
   void OnColorSwapRejected();
-  // Uplift's copy of UPLIFT_MASK on the game's device (VkNrPipeline::PrepareMaskCopy), which the add-on copies the effect's texture into
+  // Nexus's copy of NEXUS_MASK on the game's device (VkNrPipeline::PrepareMaskCopy), which the add-on copies the effect's texture into
   // at the end of ReShade's effects. VK_NULL_HANDLE, with the copy released, unless NR is ACTIVE at a supported placement and `format` is one the
   // decode samples. `*first`: the image's layout is still UNDEFINED. NoteMaskCopied after the copy is recorded; ReleaseMask when the effect stops.
   VkImage PrepareMaskCopy(VkFormat format, nr::Size size, bool* first);
@@ -206,9 +206,9 @@ class VkDlssContext {
   void Recycle(std::span<const uint64_t> tokens);
   // The game is about to shut the NGX core down for this device (NVSDK_NGX_VULKAN_Shutdown1, Streamline's slShutdown), which
   // comes before vkDestroyDevice. With NR not OFF: a wait of at most `cap` for NR's submitted recordings (their events only), then the NGX half of
-  // Teardown (the features' release, DestroyParameters, the snippet's Shutdown1, the unload), so every NGX call of Uplift's precedes the core's;
+  // Teardown (the features' release, DestroyParameters, the snippet's Shutdown1, the unload), so every NGX call of Nexus's precedes the core's;
   // when the wait runs out, NR is abandoned instead (no NGX call). Either way NR never loads on this device again, and Teardown then frees only
-  // Uplift's own Vulkan objects. The Present path's copy slots and the mask copy are never freed here (with NR OFF nothing is waited for
+  // Nexus's own Vulkan objects. The Present path's copy slots and the mask copy are never freed here (with NR OFF nothing is waited for
   // or freed at all): ReShade's queue may still read or write them after the game's last command buffer, which no token covers, and their marks carry a
   // present whose frame signal only a BeginFrame would send. They go at Teardown, after the game's own idle. Idempotent.
   void OnCoreShutdown(std::chrono::milliseconds cap);
@@ -245,7 +245,7 @@ class VkDlssContext {
   [[nodiscard]] bool WantsNr() const;
   [[nodiscard]] bool LatchTripped() const { return dlss_latch_tripped_; }
   // The copy of DLSS's motion vectors made in the game's frame for the present now running, in SHADER_READ_ONLY_OPTIMAL, or an empty
-  // image (none was made: the Present path's recording takes UPLIFT_MV, or none; always empty once CanCopy is false). Reading it stamps the slot's last use
+  // image (none was made: the Present path's recording takes NEXUS_MV, or none; always empty once CanCopy is false). Reading it stamps the slot's last use
   // (the bridge's copy-in follows). A present whose own copy was skipped (the GPU ran behind) gets the newest copy at most
   // sources::PRESENT_MOTION_MAX_AGE frames older, so the motion stays DLSS's; empty only with none that recent.
   [[nodiscard]] vk::NrImage PresentMotion(uint64_t& age, VkQueue consumer, uint64_t max_age = sources::PRESENT_MOTION_MAX_AGE);
@@ -288,7 +288,7 @@ class VkDlssContext {
   // whose route fell back off Native), right after the placement (BeginFrame): logged once when it splits or changes, the Session's groups set every frame,
   // and a set no group uses any more retired.
   void UpdateChain();
-  // The command buffers the chain records into (a VkStreamBit per group: Present natively in Uplift's own, the DLSS stages in the game's).
+  // The command buffers the chain records into (a VkStreamBit per group: Present natively in Nexus's own, the DLSS stages in the game's).
   [[nodiscard]] VkStreamSet ChainStreams() const;
   // Split chain, no GPU waits: whether every earlier DLSS-stage recording of a split that went to another queue than the
   // effect queue has completed (VkStageWork::Done, a CPU check, never a wait). A later Present group skips its frame otherwise.
@@ -436,7 +436,7 @@ class VkDlssContext {
   bool blit_supported_ = false;
   TriggerPoint trigger_used_ = TriggerPoint::NONE;
   TriggerPoint logged_trigger_ = TriggerPoint::NONE;  // "NR trigger: ... (Vulkan, native)" was logged for it in this activation
-  uint64_t busy_skips_ = 0u;                          // frames without NR because every one of Uplift's command buffers was still on the GPU
+  uint64_t busy_skips_ = 0u;                          // frames without NR because every one of Nexus's command buffers was still on the GPU
   bool second_queue_ = false;                         // the game presents from another queue than the effect queue
   bool present_failure_logged_ = false;               // a failed begin, submission or present-queue wait was logged
   uint32_t present_queue_timeouts_ = 0u;              // second-queue timeouts in a row
@@ -453,7 +453,7 @@ class VkDlssContext {
   // other ones. Split chain: the set of them the chain uses; any change of it reloads (VkStreamsNeedReload).
   VkStreamSet session_streams_ = 0u;
   bool stream_reload_ = false;
-  bool own_drain_waited_ = false;  // transitions: Uplift's own command buffers were waited for in this drain from Present (once)
+  bool own_drain_waited_ = false;  // transitions: Nexus's own command buffers were waited for in this drain from Present (once)
   // Why the next present reloads the Session (empty: no reason); the motion each stage's features first saw is in stages_.
   nr::Size dlss_motion_size_;  // the latest readable DLSS motion region (the Present copies' size)
   std::string input_reload_reason_;
@@ -461,4 +461,4 @@ class VkDlssContext {
   bool ring_failed_ = false;            // the ring could not be made again: NR at Present cannot run here
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

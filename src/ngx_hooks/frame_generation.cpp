@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 namespace {
 
 struct CadenceStep {
@@ -72,4 +72,4 @@ FrameGenState FrameGenDetector::ReportedState(bool route_active) const {
           .from_ngx = from_ngx_};
 }
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

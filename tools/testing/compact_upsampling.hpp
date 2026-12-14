@@ -13,7 +13,7 @@
 #include "nr/types.hpp"
 #include "testing/upstream_edge_aware.hpp"
 
-namespace uplift::testing {
+namespace nexus::testing {
 
 // An independent double-precision four-neighbour reference. Keep the upstream golden values for
 // constant fields and all-guides-rejected fallback; only the deliberately narrowed filter changes.
@@ -144,4 +144,4 @@ void CheckCompactFootprint(const CompactFootprintCase& fixture, Read read, float
   if (fixture.single_pixel) check(changed == 1u, "a foveated 1:1 centre pixel affected more than one output pixel");
 }
 
-}  // namespace uplift::testing
+}  // namespace nexus::testing

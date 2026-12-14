@@ -3,7 +3,7 @@
 #include <format>
 #include <utility>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 std::optional<bool> LaunchPadLink::Update(const LaunchPadLinkFrame& frame) {
   if (!frame.ready) return std::nullopt;
@@ -13,14 +13,14 @@ std::optional<bool> LaunchPadLink::Update(const LaunchPadLinkFrame& frame) {
   if (std::exchange(settling_, false)) return std::nullopt;
   if (!changed || set_ == frame.wanted) return std::nullopt;
   set_ = frame.wanted;
-  // ReShade already has it (or, without any definition, Uplift.fx's own 0): no set, so no recompile. Nothing reloads, so nothing settles. An unknown value
+  // ReShade already has it (or, without any definition, Nexus.fx's own 0): no set, so no recompile. Nothing reloads, so nothing settles. An unknown value
   // never vetoes.
   if (frame.current.has_value() && *frame.current == frame.wanted) return std::nullopt;
   settling_ = true;
   return frame.wanted;
 }
 
-UpliftMvSources ChooseUpliftMvSources(ui::MotionVectorSource setting, bool launchpad_on, bool lumenite_on) {
+NexusMvSources ChooseNexusMvSources(ui::MotionVectorSource setting, bool launchpad_on, bool lumenite_on) {
   switch (setting) {
     case ui::MotionVectorSource::AUTO:      return {.launchpad = launchpad_on, .lumenite = (!launchpad_on && lumenite_on)};
     case ui::MotionVectorSource::LAUNCHPAD: return {.launchpad = launchpad_on};
@@ -31,32 +31,32 @@ UpliftMvSources ChooseUpliftMvSources(ui::MotionVectorSource setting, bool launc
   return {};
 }
 
-bool MotionUsesUpliftMv(ui::MotionVectorSource setting) {
+bool MotionUsesNexusMv(ui::MotionVectorSource setting) {
   return setting == ui::MotionVectorSource::AUTO || setting == ui::MotionVectorSource::LAUNCHPAD || setting == ui::MotionVectorSource::LUMENITE;
 }
 
-UpliftMvSource CompiledUpliftMv(bool launchpad_here, bool launchpad_now, bool lumenite_here, bool lumenite_now) {
-  if (launchpad_here && launchpad_now) return UpliftMvSource::LAUNCHPAD;
-  if (lumenite_here && lumenite_now) return UpliftMvSource::LUMENITE;
-  return UpliftMvSource::NONE;
+NexusMvSource CompiledNexusMv(bool launchpad_here, bool launchpad_now, bool lumenite_here, bool lumenite_now) {
+  if (launchpad_here && launchpad_now) return NexusMvSource::LAUNCHPAD;
+  if (lumenite_here && lumenite_now) return NexusMvSource::LUMENITE;
+  return NexusMvSource::NONE;
 }
 
-bool UpliftMvValid(UpliftMvSource compiled, bool launchpad_on, bool lumenite_on) {
+bool NexusMvValid(NexusMvSource compiled, bool launchpad_on, bool lumenite_on) {
   switch (compiled) {
-    case UpliftMvSource::LAUNCHPAD: return launchpad_on;
-    case UpliftMvSource::LUMENITE:  return lumenite_on;
-    case UpliftMvSource::NONE:      break;
+    case NexusMvSource::LAUNCHPAD: return launchpad_on;
+    case NexusMvSource::LUMENITE:  return lumenite_on;
+    case NexusMvSource::NONE:      break;
   }
   return false;
 }
 
 std::string LumeniteLinkLine(bool value) {
-  return std::format("Lumenite link: UPLIFT_USE_LUMENITE = {}; ReShade recompiles Uplift.fx, and other add-ons that keep ReShade handles across a "
+  return std::format("Lumenite link: NEXUS_USE_LUMENITE = {}; ReShade recompiles Nexus.fx, and other add-ons that keep ReShade handles across a "
                      "recompile may be affected", (value ? 1 : 0));
 }
 
 std::string LaunchPadLinkLine(bool value) {
-  return std::format("LaunchPad link: UPLIFT_USE_LAUNCHPAD = {}; ReShade recompiles Uplift.fx, and other add-ons that keep ReShade handles across a "
+  return std::format("LaunchPad link: NEXUS_USE_LAUNCHPAD = {}; ReShade recompiles Nexus.fx, and other add-ons that keep ReShade handles across a "
                      "recompile may be affected", (value ? 1 : 0));
 }
 
@@ -80,4 +80,4 @@ bool LaunchpadReadiness::Update(bool listed, bool ready, std::chrono::steady_clo
   return ready_at_.has_value() && now - *ready_at_ < HOLD;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

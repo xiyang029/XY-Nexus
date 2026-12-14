@@ -3,7 +3,7 @@
 #include <d3d12.h>
 #include <cstdint>
 
-namespace uplift::sources::native_color {
+namespace nexus::sources::native_color {
 
 // Attached at creation, never inferred from two different resource pointers. IDs are
 // process-unique and live on the objects, so releasing/reusing a pointer is harmless.
@@ -32,4 +32,4 @@ inline bool Disjoint(ID3D12Resource* color, ID3D12Resource* output) {
   return (a.heap && a.committed) || (b.heap && b.committed) || (a.heap && b.heap);
 }
 
-}  // namespace uplift::sources::native_color
+}  // namespace nexus::sources::native_color

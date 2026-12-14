@@ -5,7 +5,7 @@
 #include <string_view>
 #include <utility>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 enum class LogLevel : uint8_t {
   ERR = 0u,
@@ -22,7 +22,7 @@ enum class LogLevel : uint8_t {
 using LogSink = void (*)(LogLevel level, std::string_view message, void* user);
 
 // Routes library diagnostics. A null sink restores the default, which writes
-// to OutputDebugStringA with an "[Uplift]" prefix.
+// to OutputDebugStringA with an "[Nexus]" prefix.
 void SetLogSink(LogSink sink, void* user, LogLevel max_level);
 [[nodiscard]] bool IsLogEnabled(LogLevel level);
 void Log(LogLevel level, std::string_view message);
@@ -33,4 +33,4 @@ void Logf(LogLevel level, std::format_string<Args...> format, Args&&... args) {
   Log(level, std::format(format, std::forward<Args>(args)...));
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

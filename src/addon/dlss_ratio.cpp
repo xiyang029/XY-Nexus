@@ -8,7 +8,7 @@
 #include "ngx_hooks/dlss_overrides.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 using OptimalSettingsFn = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter*);
@@ -107,4 +107,4 @@ void PlantDlssRatio(ngx_hooks::NgxApi api, NVSDK_NGX_Parameter* block) {
   }
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

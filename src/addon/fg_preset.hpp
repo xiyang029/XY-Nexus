@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The DLSS-FG model preset switch (2026-10-25, after dashdogy/MFG-Unlocker's findings): DLSS Frame
 // Generation's A/B/C model presets are not NGX hint keys -- the FG provider reads a driver setting
@@ -48,4 +48,4 @@ bool FgPresetSwitchPending();
 // The provider's reset count, for a caller waiting on the drain to land.
 uint64_t FgPresetResets();
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

@@ -11,7 +11,7 @@
 #include "nr/log.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::bridge {
+namespace nexus::bridge {
 
 using Microsoft::WRL::ComPtr;
 
@@ -35,8 +35,8 @@ void Transition(ID3D12GraphicsCommandList* list, ID3D12Resource* resource, D3D12
   list->ResourceBarrier(1u, &barrier);
 }
 
-// Only the CPU unit target defines UPLIFT_D3D11_BRIDGE_CPU_TEST and supplies Create; add-on builds use this factory.
-#if !defined(UPLIFT_D3D11_BRIDGE_CPU_TEST)
+// Only the CPU unit target defines NEXUS_D3D11_BRIDGE_CPU_TEST and supplies Create; add-on builds use this factory.
+#if !defined(NEXUS_D3D11_BRIDGE_CPU_TEST)
 std::unique_ptr<D3D11Bridge> D3D11Bridge::Create(ID3D11Device* device, ComPtr<ID3D12Device>* created,
                                                  std::string* error, std::string_view label) {
   const auto fail = [error](std::string text) {
@@ -60,7 +60,7 @@ std::unique_ptr<D3D11Bridge> D3D11Bridge::Create(ID3D11Device* device, ComPtr<ID
   }
   // WARP and other vendors are refused, as on D3D12 (addon::IsNvidiaDevice); cross-adapter sharing is out of scope.
   if (adapter_description.VendorId != addon::NVIDIA_VENDOR_ID) {
-    return fail(uplift::text::NVIDIA_GPU_REQUIRED_LINE);
+    return fail(nexus::text::NVIDIA_GPU_REQUIRED_LINE);
   }
   // The private device, queue, ring, list and progress fence are D3D12Side's; `created` is the device as it made it (on the fallback,
   // D3D12CreateDevice's: under ReShade its proxy, whose last release raises destroy_device).
@@ -203,7 +203,7 @@ BridgeFrame D3D11Bridge::BeginFrame(ID3D11Resource* back_buffer, bool enabled, b
       Retire(&color_.shared);
       HRESULT share_result = S_OK;
       if (CreateShared(size, description->Format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, format->bytes_per_pixel,
-                       L"Uplift shared back buffer", &color_.shared, &share_result)) {
+                       L"Nexus shared back buffer", &color_.shared, &share_result)) {
         color_.failure.reset();
       } else {
         color_.failure = ShareFailure{.size = size, .format = description->Format, .cause = share_result};
@@ -255,15 +255,15 @@ bool D3D11Bridge::Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, const
       ring_slot = &ring_[*pick.slot];
     }
   }
-  // LaunchPad's UPLIFT_MV, shared like the mask (RG16F, +32 MiB at 4K). The sharing rule:
+  // LaunchPad's NEXUS_MV, shared like the mask (RG16F, +32 MiB at 4K). The sharing rule:
   // D3D11 can only open a D3D12 shared texture made ALLOW_RENDER_TARGET, and outside R8, R16 and the display formats
   // it also needs ALLOW_SIMULTANEOUS_ACCESS. Kept through a run of up to MOTION_KEEP_PRESENTS recordings without one, and retired past it (LaunchPad off,
   // or NR at the present or after the effects); a kept share is not copied into, bound or stamped, so it holds only its last use. DLSS's ring vectors
-  // retire it at once: UPLIFT_MV does not cross while they do.
+  // retire it at once: NEXUS_MV does not cross while they do.
   ID3D12Resource* motion12 = nullptr;
   const std::optional<D3D11_TEXTURE2D_DESC> motion_description = (ring_slot == nullptr ? TextureDesc11(motion) : std::nullopt);
   if (ring_slot != nullptr) {
-    motion12 = ring_slot->shared.d3d12.Get();  // DLSS's own vectors this frame; UPLIFT_MV does not cross
+    motion12 = ring_slot->shared.d3d12.Get();  // DLSS's own vectors this frame; NEXUS_MV does not cross
     Retire(&motion_.shared);
   } else if (motion_description && motion_description->Format == DXGI_FORMAT_R16G16_FLOAT
       && motion_description->SampleDesc.Count == 1u) {
@@ -274,12 +274,12 @@ bool D3D11Bridge::Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, const
         HRESULT share_result = S_OK;
         if (CreateShared(size, DXGI_FORMAT_R16G16_FLOAT,
                          D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS, MOTION_BYTES_PER_TEXEL,
-                         L"Uplift shared motion", &motion_.shared, &share_result)) {
+                         L"Nexus shared motion", &motion_.shared, &share_result)) {
           motion_.failure.reset();
         } else {
           // Logged once: not retried for this size.
           motion_.failure = ShareFailure{.size = size, .format = DXGI_FORMAT_R16G16_FLOAT, .cause = share_result};
-          nr::Logf(nr::LogLevel::WARN, "UPLIFT_MV could not be shared with the private Direct3D 12 device (HRESULT {:#010x}); NR runs without LaunchPad's motion",
+          nr::Logf(nr::LogLevel::WARN, "NEXUS_MV could not be shared with the private Direct3D 12 device (HRESULT {:#010x}); NR runs without LaunchPad's motion",
                    static_cast<uint32_t>(share_result));
         }
       }
@@ -388,7 +388,7 @@ bool D3D11Bridge::Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, const
       mask_fresh_ = false;
     }
     if (ring_slot != nullptr) {
-      ring_slot->shared.last_use = out;  // the slot, in place of UPLIFT_MV's share
+      ring_slot->shared.last_use = out;  // the slot, in place of NEXUS_MV's share
     } else if (motion12 != nullptr) {
       motion_.shared.last_use = out;
     }
@@ -424,10 +424,10 @@ MaskCopy D3D11Bridge::CopyMask(ID3D11Resource* mask) {
     HRESULT share_result = S_OK;
     if (!CreateShared(size, format->view_format,
                       D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS,
-                      format->bytes_per_pixel, L"Uplift shared mask", &mask_.shared, &share_result)) {
+                      format->bytes_per_pixel, L"Nexus shared mask", &mask_.shared, &share_result)) {
       // Logged once: not retried for this size and format.
       mask_.failure = ShareFailure{.size = size, .format = format->view_format, .cause = share_result};
-      nr::Logf(nr::LogLevel::WARN, "UPLIFT_MASK could not be shared with the private Direct3D 12 device (DXGI_FORMAT {}, HRESULT {:#010x})",
+      nr::Logf(nr::LogLevel::WARN, "NEXUS_MASK could not be shared with the private Direct3D 12 device (DXGI_FORMAT {}, HRESULT {:#010x})",
                static_cast<int>(format->view_format), static_cast<uint32_t>(share_result));
       return {};
     }
@@ -486,8 +486,8 @@ uint64_t D3D11Bridge::RingBytes() const {
 
 std::string D3D11Bridge::StatusLine(addon::Placement placement) const {
   // The Details line names the DLSS stage NR runs at.
-  const std::string_view where = (placement == addon::Placement::AFTER_DLSS        ? "NR after DLSS on Uplift's private Direct3D 12 device"
-                                  : placement == addon::Placement::BEFORE_UPSCALING ? "NR before upscaling on Uplift's private Direct3D 12 device"
+  const std::string_view where = (placement == addon::Placement::AFTER_DLSS        ? "NR after DLSS on Nexus's private Direct3D 12 device"
+                                  : placement == addon::Placement::BEFORE_UPSCALING ? "NR before upscaling on Nexus's private Direct3D 12 device"
                                                                                     : "NR runs on a private Direct3D 12 device");
   std::string line = std::format("{}: {} (shared {:.1f} MiB)", label_, where, static_cast<double>(SharedBytes()) / BYTES_PER_MIB);
   if (busy_skips_ > 0u) {
@@ -500,4 +500,4 @@ std::string D3D11Bridge::StatusLine(addon::Placement placement) const {
   return line;
 }
 
-}  // namespace uplift::bridge
+}  // namespace nexus::bridge

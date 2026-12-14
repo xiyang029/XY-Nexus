@@ -2,8 +2,8 @@
 // This measures generator GPU work; there is no presentation or input-to-display latency here.
 #include "native_nr_test_gpu.hpp"
 #include "nr/log.hpp"
-#ifdef UPLIFT_XMX_BASELINE_HEADER
-#include UPLIFT_XMX_BASELINE_HEADER
+#ifdef NEXUS_XMX_BASELINE_HEADER
+#include NEXUS_XMX_BASELINE_HEADER
 #else
 #include "xmx/generator.hpp"
 #endif
@@ -13,9 +13,9 @@
 #include <iomanip>
 #include <numeric>
 
-using namespace uplift;
-using namespace uplift::native_nr_test;
-namespace generator = uplift::xmx::generator;
+using namespace nexus;
+using namespace nexus::native_nr_test;
+namespace generator = nexus::xmx::generator;
 namespace {
 uint32_t Pixel(double x, double y, double time, unsigned width, unsigned height) {
   const double sx = x - time * 2.0;

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace uplift::testing {
+namespace nexus::testing {
 // Compact edge-aware input fixtures. Only the unchanged bilinear fallback keeps
 // fixed values from 82db9512097c50057676f134e1bbc45a002764ca; ordinary guide
 // weighting is checked against the independent reference in compact_upsampling.hpp.
@@ -37,4 +37,4 @@ inline std::vector<float> EdgeAwareSource(const UpstreamEdgeAwareCase& fixture) 
   }
   return pixels;
 }
-}  // namespace uplift::testing
+}  // namespace nexus::testing

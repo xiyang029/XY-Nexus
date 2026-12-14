@@ -12,9 +12,9 @@
 #include "ui/panel_context.hpp"
 
 namespace {
-using uplift::testing::Check;
+using nexus::testing::Check;
 
-class Sink final : public uplift::ui::PanelFrameSink {
+class Sink final : public nexus::ui::PanelFrameSink {
  public:
   uint64_t CreateAtlas(const void* rgba, uint32_t width, uint32_t height, uint32_t pitch) override {
     Check(rgba && width && height && pitch >= width * 4u, "invalid font atlas");
@@ -48,12 +48,12 @@ class Sink final : public uplift::ui::PanelFrameSink {
 }  // namespace
 
 int main() try {
-  using namespace uplift::ui;
+  using namespace nexus::ui;
   const auto off_card = BuildStatusCard({.enabled = false});
   Check(off_card.title == "NR is off" && off_card.button == CardButton::NONE,
         "disabled NR status card still duplicates the Enable switch");
   const auto failed_card = BuildStatusCard({.enabled = true,
-      .session = {.state = uplift::nr::SessionState::FAILED}});
+      .session = {.state = nexus::nr::SessionState::FAILED}});
   Check(failed_card.button == CardButton::RETRY_NOW, "failed NR lost Retry now");
   const auto latched_card = BuildStatusCard({.enabled = true,
       .placement_note = "latched", .dlss_latched = true});
@@ -103,10 +103,10 @@ int main() try {
           "a completed motion copy must restore DLSS and clear the fallback explanation");
   }
   OverlayView diagnostics;
-  diagnostics.AddBeforeFgNote({.id = uplift::text::BeforeFgNote::DX12_PRESENT});
-  diagnostics.AddBeforeFgNote({.id = uplift::text::BeforeFgNote::DETAIL, .detail = "recorded"});
+  diagnostics.AddBeforeFgNote({.id = nexus::text::BeforeFgNote::DX12_PRESENT});
+  diagnostics.AddBeforeFgNote({.id = nexus::text::BeforeFgNote::DETAIL, .detail = "recorded"});
   Check(diagnostics.details_note.empty(), "diagnostics included Before FG progress absent from upstream Details");
-  const uplift::text::BeforeFgMessage unavailable{.id = uplift::text::BeforeFgNote::NO_STREAMLINE_PRESENT};
+  const nexus::text::BeforeFgMessage unavailable{.id = nexus::text::BeforeFgNote::NO_STREAMLINE_PRESENT};
   diagnostics.AddBeforeFgNote(unavailable);
   Check(diagnostics.details_note == unavailable.Text(), "diagnostics omitted upstream Before FG unavailability");
   diagnostics.details_note = "chain routing reason";
@@ -124,14 +124,14 @@ int main() try {
   settings.resolution_mode = ResolutionMode::CUSTOM;
   settings.resolution_asymmetric = true;
   settings.look.enabled = true;
-  settings.look.stabilize = uplift::look::StabilizeMode::MOTION;
+  settings.look.stabilize = nexus::look::StabilizeMode::MOTION;
   settings.look.stabilize_detail = true;
   settings.look.stabilize_change = true;
   settings.fg_multiplier = FgMultiplierOverride::OFF;
   OverlayView view;
   view.output_size = {2560u, 1440u};
   view.status_line = "Port verification";
-  view.output_space = uplift::color::ColorSpace::HDR10_ST2084;
+  view.output_space = nexus::color::ColorSpace::HDR10_ST2084;
   view.details_backend = "Direct3D 12";
   view.frame_generation_active = true;
   view.frame_generation_line = "Frame generation: on (3x)";
@@ -143,7 +143,7 @@ int main() try {
   view.runtime_bytes = 356u * 1024u * 1024u;
   view.lumenite_motion = true;
   view.stage_runs[3] = {.first = 0u, .count = 1u, .resolution = {1280u, 864u},
-      .motion = uplift::sources::MotionSource::LAUNCHPAD, .planned = 2u, .skip = "Budget"};
+      .motion = nexus::sources::MotionSource::LAUNCHPAD, .planned = 2u, .skip = "Budget"};
   OverlayState state;
   OpenPanel(&state);
   PanelInput input{.width = 1920.f, .height = 1080.f, .dt = 1.f / 60.f,
@@ -194,7 +194,7 @@ int main() try {
     Check(settings.enabled, "status-card drawing changed Enable without a click");
   }
   view.card = BuildStatusCard({.enabled = true,
-      .session = {.state = uplift::nr::SessionState::ACTIVE}, .nr_applied = true});
+      .session = {.state = nexus::nr::SessionState::ACTIVE}, .nr_applied = true});
   view.live = live_card;
   panel.DrawFrame(input, sink, nullptr, view, &settings, &state);
   state.panel_tab = 5;
@@ -245,7 +245,7 @@ int main() try {
   panel.Suspend();
   // A real client rect exercises the stretch correction, including clipping and hit testing.
   struct TestWindow {
-    HWND handle = CreateWindowExW(0, L"STATIC", L"Uplift panel scaling regression", WS_POPUP, 0, 0, 1920, 1080,
+    HWND handle = CreateWindowExW(0, L"STATIC", L"Nexus panel scaling regression", WS_POPUP, 0, 0, 1920, 1080,
         nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     ~TestWindow() { if (handle) DestroyWindow(handle); }
   } window;

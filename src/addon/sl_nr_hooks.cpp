@@ -11,7 +11,7 @@
 
 #include "nr/log.hpp"
 
-namespace uplift::addon::slnr {
+namespace nexus::addon::slnr {
 namespace {
 // Verified against Naraka's sl.dlss_nr.dll, not a declaration of a public NR SDK.
 // See docs/native-nr-replacement-testing.md (Streamline ABI section) for the option->NGX data flow and version sizes.
@@ -189,4 +189,4 @@ void BeforeShutdown() {
   waiting_logged = false;
 }
 
-}  // namespace uplift::addon::slnr
+}  // namespace nexus::addon::slnr

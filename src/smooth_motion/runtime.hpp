@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <chrono>
 
-namespace uplift::smooth_motion {
+namespace nexus::smooth_motion {
 
 enum class Mode : uint32_t { DRIVER = 0, OFF = 1, ON = 2 };
 enum class Api { DX11, DX12, VULKAN };
@@ -36,4 +36,4 @@ class Runtime {
   std::string status_ = "Smooth Motion: driver control";
 };
 
-} // namespace uplift::smooth_motion
+} // namespace nexus::smooth_motion

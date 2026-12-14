@@ -3,7 +3,7 @@
 #include <chrono>
 #include <optional>
 
-namespace uplift::ui {
+namespace nexus::ui {
 
 struct SettingDescriptor;
 struct Settings;
@@ -33,4 +33,4 @@ class NumericEdit {
   bool seen_ = false;
 };
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

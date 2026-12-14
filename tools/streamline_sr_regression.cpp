@@ -6,7 +6,7 @@
 #include "testing/check.hpp"
 
 namespace {
-using uplift::testing::Check;
+using nexus::testing::Check;
 unsigned calls = 0;
 bool expect_added = false;
 bool fail_added = false, cleanup_ok = true;
@@ -41,7 +41,7 @@ sl::Result Capture(const sl::Preferences& p, uint64_t) {
 }
 int wmain(int argc, wchar_t** argv) {
   try {
-    using namespace uplift::fg_host;
+    using namespace nexus::fg_host;
     sl::Preferences p{};
     const sl::Feature sr[] = {sl::kFeatureDLSS};
     p.featuresToLoad = sr; p.numFeaturesToLoad = 1;
@@ -71,14 +71,14 @@ int wmain(int argc, wchar_t** argv) {
           "loading native FG was treated as an enabled mode");
     Check(!AddedFrameGeneration(), "unresolved game FG allowed provider adoption");
     unsigned timing_logs = 0;
-    uplift::nr::SetLogSink([](uplift::nr::LogLevel, std::string_view line, void* user) {
+    nexus::nr::SetLogSink([](nexus::nr::LogLevel, std::string_view line, void* user) {
       if (line.starts_with("FG CPU timing:") || line.starts_with("Add frame generation callbacks:")) ++*static_cast<unsigned*>(user);
-    }, &timing_logs, uplift::nr::LogLevel::INFO);
+    }, &timing_logs, nexus::nr::LogLevel::INFO);
     for (unsigned present = 0; present < 2400; ++present) {
       PresentTiming(.01, .5, .01, 0, 0x200);
       ObservePrimaryPresent();
     }
-    uplift::nr::SetLogSink(nullptr, nullptr, uplift::nr::LogLevel::INFO);
+    nexus::nr::SetLogSink(nullptr, nullptr, nexus::nr::LogLevel::INFO);
     Check(timing_logs == 0, "inactive FG emitted recurring timing diagnostics");
     sl::DLSSGOptions options{};
     options.mode = sl::DLSSGMode::eOn;

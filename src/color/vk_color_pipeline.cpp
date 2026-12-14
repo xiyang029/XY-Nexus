@@ -36,7 +36,7 @@
 #include "resolve_vk.h"
 #include "nr/log.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 namespace {
 
 // Ring slots per recording (Plan 14): one per dispatch, as each dispatch reads its own constants. The encode, the decode, the motion copy, the change
@@ -101,27 +101,27 @@ struct OutputShaders {
   Shader decode;
   Shader meter;
 };
-#define UPLIFT_VK_SHADER(name) \
+#define NEXUS_VK_SHADER(name) \
   Shader { name, sizeof(name) }
 constexpr OutputShaders OUTPUT_SHADERS[VkColorPipeline::OUTPUT_VARIANTS] = {
-    {VK_FORMAT_R16G16B16A16_SFLOAT, UPLIFT_VK_SHADER(g_encode_vk_rgba16f), UPLIFT_VK_SHADER(g_decode_vk_rgba16f), UPLIFT_VK_SHADER(g_meter_vk_rgba16f)},
-    {VK_FORMAT_B10G11R11_UFLOAT_PACK32, UPLIFT_VK_SHADER(g_encode_vk_r11g11b10f), UPLIFT_VK_SHADER(g_decode_vk_r11g11b10f),
-     UPLIFT_VK_SHADER(g_meter_vk_r11g11b10f)},
-    {VK_FORMAT_R8G8B8A8_UNORM, UPLIFT_VK_SHADER(g_encode_vk_rgba8), UPLIFT_VK_SHADER(g_decode_vk_rgba8), UPLIFT_VK_SHADER(g_meter_vk_rgba8)},
-    {VK_FORMAT_A2B10G10R10_UNORM_PACK32, UPLIFT_VK_SHADER(g_encode_vk_rgb10a2), UPLIFT_VK_SHADER(g_decode_vk_rgb10a2), UPLIFT_VK_SHADER(g_meter_vk_rgb10a2)},
-    {VK_FORMAT_R32G32B32A32_SFLOAT, UPLIFT_VK_SHADER(g_encode_vk_rgba32f), UPLIFT_VK_SHADER(g_decode_vk_rgba32f), UPLIFT_VK_SHADER(g_meter_vk_rgba32f)},
+    {VK_FORMAT_R16G16B16A16_SFLOAT, NEXUS_VK_SHADER(g_encode_vk_rgba16f), NEXUS_VK_SHADER(g_decode_vk_rgba16f), NEXUS_VK_SHADER(g_meter_vk_rgba16f)},
+    {VK_FORMAT_B10G11R11_UFLOAT_PACK32, NEXUS_VK_SHADER(g_encode_vk_r11g11b10f), NEXUS_VK_SHADER(g_decode_vk_r11g11b10f),
+     NEXUS_VK_SHADER(g_meter_vk_r11g11b10f)},
+    {VK_FORMAT_R8G8B8A8_UNORM, NEXUS_VK_SHADER(g_encode_vk_rgba8), NEXUS_VK_SHADER(g_decode_vk_rgba8), NEXUS_VK_SHADER(g_meter_vk_rgba8)},
+    {VK_FORMAT_A2B10G10R10_UNORM_PACK32, NEXUS_VK_SHADER(g_encode_vk_rgb10a2), NEXUS_VK_SHADER(g_decode_vk_rgb10a2), NEXUS_VK_SHADER(g_meter_vk_rgb10a2)},
+    {VK_FORMAT_R32G32B32A32_SFLOAT, NEXUS_VK_SHADER(g_encode_vk_rgba32f), NEXUS_VK_SHADER(g_decode_vk_rgba32f), NEXUS_VK_SHADER(g_meter_vk_rgba32f)},
 };
-constexpr Shader ENCODE_SAMPLED_SHADER = UPLIFT_VK_SHADER(g_encode_vk_sampled);
-constexpr Shader DECODE_PRESR_SHADER = UPLIFT_VK_SHADER(g_decode_vk_presr);
-constexpr Shader MOTION_SHADER = UPLIFT_VK_SHADER(g_motion_vk);
-constexpr Shader PYRAMID_SHADER = UPLIFT_VK_SHADER(g_look_pyramid_vk);
-constexpr Shader STABILIZE_SHADER = UPLIFT_VK_SHADER(g_look_stabilize_vk);
-constexpr Shader SHAPE_SHADER = UPLIFT_VK_SHADER(g_look_shape_vk);
-constexpr Shader CHANGE_STABILIZE_SHADER = UPLIFT_VK_SHADER(g_change_stabilize_vk);
-constexpr Shader METER_SAMPLED_SHADER = UPLIFT_VK_SHADER(g_meter_vk_sampled);
-constexpr Shader FACES_SHADER = UPLIFT_VK_SHADER(g_faces_vk);
-constexpr Shader RESOLVE_SHADER = UPLIFT_VK_SHADER(g_resolve_vk);
-#undef UPLIFT_VK_SHADER
+constexpr Shader ENCODE_SAMPLED_SHADER = NEXUS_VK_SHADER(g_encode_vk_sampled);
+constexpr Shader DECODE_PRESR_SHADER = NEXUS_VK_SHADER(g_decode_vk_presr);
+constexpr Shader MOTION_SHADER = NEXUS_VK_SHADER(g_motion_vk);
+constexpr Shader PYRAMID_SHADER = NEXUS_VK_SHADER(g_look_pyramid_vk);
+constexpr Shader STABILIZE_SHADER = NEXUS_VK_SHADER(g_look_stabilize_vk);
+constexpr Shader SHAPE_SHADER = NEXUS_VK_SHADER(g_look_shape_vk);
+constexpr Shader CHANGE_STABILIZE_SHADER = NEXUS_VK_SHADER(g_change_stabilize_vk);
+constexpr Shader METER_SAMPLED_SHADER = NEXUS_VK_SHADER(g_meter_vk_sampled);
+constexpr Shader FACES_SHADER = NEXUS_VK_SHADER(g_faces_vk);
+constexpr Shader RESOLVE_SHADER = NEXUS_VK_SHADER(g_resolve_vk);
+#undef NEXUS_VK_SHADER
 
 std::array<uint32_t, PASS_CONSTANTS> EncodeConstants(const VkEncodePass& pass, uint32_t change_mode, bool second_output) {
   return EncodeConstants(pass, change_mode, second_output, pass.exposure.view != VK_NULL_HANDLE);
@@ -135,7 +135,7 @@ std::array<uint32_t, PASS_CONSTANTS> ChangeStabilizeConstants(const VkChangeStab
   return ChangeStabilizeConstants(pass, pass.motion.rect, pass.motion.vectors.view != VK_NULL_HANDLE);
 }
 
-// An Uplift image read as a sampled image (it rests in GENERAL).
+// An Nexus image read as a sampled image (it rests in GENERAL).
 VkSampledView Own(VkImageView view) {
   return {.view = view, .layout = VK_IMAGE_LAYOUT_GENERAL};
 }
@@ -565,10 +565,10 @@ bool VkColorPipeline::RecordStabilize(VkCommandBuffer buffer, uint32_t slot, con
   Bindings bindings;
   bindings.sampled = {Own(pass.gauss), Own(pass.previous), pass.motion.vectors, VkSampledView{}, VkSampledView{}};
   bindings.storage = {pass.current, pass.state, VK_NULL_HANDLE};
-  Dispatch(buffer, pipeline, slot, STABILIZE_CUT_PASS, StabilizeConstants(UPLIFT_STABILIZE_CUT, pass), bindings, 1u, 1u);
+  Dispatch(buffer, pipeline, slot, STABILIZE_CUT_PASS, StabilizeConstants(NEXUS_STABILIZE_CUT, pass), bindings, 1u, 1u);
   ComputeBarrier(buffer);  // the levels read the scene cut
   const nr::Size size = look::LevelSize(pass.atlas.image, pass.bands.stable_level);
-  Dispatch(buffer, pipeline, slot, STABILIZE_LEVELS_PASS, StabilizeConstants(UPLIFT_STABILIZE_LEVELS, pass), bindings, size.width, size.height);
+  Dispatch(buffer, pipeline, slot, STABILIZE_LEVELS_PASS, StabilizeConstants(NEXUS_STABILIZE_LEVELS, pass), bindings, size.width, size.height);
   return true;
 }
 
@@ -579,7 +579,7 @@ bool VkColorPipeline::RecordDetail(VkCommandBuffer buffer, uint32_t slot, const 
   Bindings bindings;
   bindings.sampled = {Own(pass.gauss), Own(pass.previous), pass.motion.vectors, Own(pass.change), VkSampledView{}};
   bindings.storage = {pass.current, pass.state, VK_NULL_HANDLE};
-  Dispatch(buffer, pipeline, slot, DETAIL_PASS, StabilizeConstants(UPLIFT_STABILIZE_DETAIL, pass), bindings, pass.atlas.image.width, pass.atlas.image.height);
+  Dispatch(buffer, pipeline, slot, DETAIL_PASS, StabilizeConstants(NEXUS_STABILIZE_DETAIL, pass), bindings, pass.atlas.image.width, pass.atlas.image.height);
   return true;
 }
 
@@ -674,7 +674,7 @@ bool VkColorPipeline::RecordFacesPyramid(VkCommandBuffer buffer, uint32_t slot, 
   if (pipeline == VK_NULL_HANDLE || pass.layout.levels > PYRAMID_LEVELS) return false;
   const bool first = (pass.mask == VK_NULL_HANDLE);
   const bool fill = (first && pass.parameters.fill);  // round 5: pass 1 with the fill writes the fill's pyramid too (u1, the set's third storage binding)
-  const uint32_t flags = (first ? UPLIFT_FACES_FLAG_FIRST : 0u) | (fill ? UPLIFT_FACES_FLAG_FILL : 0u);
+  const uint32_t flags = (first ? NEXUS_FACES_FLAG_FIRST : 0u) | (fill ? NEXUS_FACES_FLAG_FILL : 0u);
   Bindings bindings;
   bindings.sampled = {Own(pass.changed), Own(pass.reference), Own(pass.mask), VkSampledView{}, VkSampledView{}};
   bindings.storage = {pass.atlas, VK_NULL_HANDLE, (fill ? pass.fill : VK_NULL_HANDLE)};
@@ -684,7 +684,7 @@ bool VkColorPipeline::RecordFacesPyramid(VkCommandBuffer buffer, uint32_t slot, 
     }
     const nr::Size size = look::LevelSize(pass.layout.image, level);
     Dispatch(buffer, pipeline, slot, (first ? FACES_LEVEL_FIRST_PASS : FACES_LEVEL_PASS) + level - 1u,
-             FacesConstants(pass.layout.image, pass.layout.levels, UPLIFT_FACES_MODE_LEVEL, level, flags, pass.parameters), bindings, size.width, size.height);
+             FacesConstants(pass.layout.image, pass.layout.levels, NEXUS_FACES_MODE_LEVEL, level, flags, pass.parameters), bindings, size.width, size.height);
   }
   return true;
 }
@@ -703,8 +703,8 @@ bool VkColorPipeline::RecordFacesCombine(VkCommandBuffer buffer, uint32_t slot, 
     bindings.storage[0] = pass.changed;
   }
   Dispatch(buffer, pipeline, slot, (first ? FACES_FIRST_PASS : FACES_LATER_PASS),
-           FacesConstants(pass.layout.image, pass.layout.levels, (first ? UPLIFT_FACES_MODE_FIRST : UPLIFT_FACES_MODE_LATER), 0u,
-                          ((first && pass.parameters.fill) ? UPLIFT_FACES_FLAG_FILL : 0u), pass.parameters),
+           FacesConstants(pass.layout.image, pass.layout.levels, (first ? NEXUS_FACES_MODE_FIRST : NEXUS_FACES_MODE_LATER), 0u,
+                          ((first && pass.parameters.fill) ? NEXUS_FACES_FLAG_FILL : 0u), pass.parameters),
            bindings,
            pass.layout.image.width, pass.layout.image.height);
   return true;
@@ -717,7 +717,7 @@ bool VkColorPipeline::RecordFacesDespike(VkCommandBuffer buffer, uint32_t slot, 
   Bindings bindings;
   bindings.sampled = {Own(pass.changed), Own(pass.reference), VkSampledView{}, VkSampledView{}, VkSampledView{}};
   bindings.storage[0] = pass.detail;
-  Dispatch(buffer, pipeline, slot, FACES_DESPIKE_PASS, FacesConstants(pass.layout.image, pass.layout.levels, UPLIFT_FACES_MODE_DESPIKE, 0u, 0u, pass.parameters),
+  Dispatch(buffer, pipeline, slot, FACES_DESPIKE_PASS, FacesConstants(pass.layout.image, pass.layout.levels, NEXUS_FACES_MODE_DESPIKE, 0u, 0u, pass.parameters),
            bindings, pass.layout.image.width, pass.layout.image.height);
   return true;
 }
@@ -729,8 +729,8 @@ bool VkColorPipeline::RecordFacesShow(VkCommandBuffer buffer, uint32_t slot, VkI
   Bindings bindings;
   bindings.sampled[1] = Own(mask);
   bindings.storage[0] = target;
-  Dispatch(buffer, pipeline, slot, FACES_SHOW_PASS, FacesConstants(size, 1u, UPLIFT_FACES_MODE_SHOW, 0u, 0u, {}), bindings, size.width, size.height);
+  Dispatch(buffer, pipeline, slot, FACES_SHOW_PASS, FacesConstants(size, 1u, NEXUS_FACES_MODE_SHOW, 0u, 0u, {}), bindings, size.width, size.height);
   return true;
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

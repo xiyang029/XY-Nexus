@@ -13,7 +13,7 @@
 #include <vulkan/vulkan.h>
 #include "ngx_hooks/minhook_once.hpp"
 
-namespace uplift::smooth_motion {
+namespace nexus::smooth_motion {
 namespace {
 constexpr char kSha256[] = "0bda80be76070a9d22d6bdcf6daffaa6916e64a0b8bfef29da74fcf30f3fc7e4";
 constexpr size_t kConfig = 0x7667d0;
@@ -422,4 +422,4 @@ void* Runtime::Wrapper(void* swapchain) const {
   const auto it = chains_.find(swapchain);
   return it == chains_.end() ? nullptr : it->second.wrapper;
 }
-} // namespace uplift::smooth_motion
+} // namespace nexus::smooth_motion

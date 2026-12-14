@@ -1,6 +1,6 @@
 #pragma once
 // Witness data generated upstream by tests/make_xefg_layout.py; displacements alone are variable.
-// Family descriptors omit the upstream labels, which Uplift does not consume.
+// Family descriptors omit the upstream labels, which Nexus does not consume.
 namespace xess_layout::generated {
 inline constexpr unsigned char fg78_0_bytes[]={128,121,77,0,116,9,128,121,100,0,116,3,176,1,195,50,192,195};
 inline constexpr Edge fg78_0_edges[]={{0,0,-1,0,0}};

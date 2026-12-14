@@ -18,7 +18,7 @@
 #include "nr/keys.hpp"
 #include "nr/log.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 // HUD-less (design §6): DLSS-G's images in its evaluate block. UI alpha is read before UI colour, as the tags are.
@@ -118,7 +118,7 @@ const void* NgxBridge::DeviceOf(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList
 }
 
 void NgxBridge::BeforeCreate(ngx_hooks::CreateCall* call) {
-  // Observe the game's creates, not the creates issued by Uplift's runtime.
+  // Observe the game's creates, not the creates issued by Nexus's runtime.
   if (routing_.IsOwnCode(call->caller)) return;
   // Observe the preset submitted by Streamline. Its options own change detection and feature recreation.
   if (call->api == ngx_hooks::NgxApi::D3D12 && call->parameters != nullptr
@@ -132,7 +132,7 @@ void NgxBridge::BeforeCreate(ngx_hooks::CreateCall* call) {
 
 void NgxBridge::AfterCreate(const ngx_hooks::CreateCall& call, NVSDK_NGX_Handle* handle, NVSDK_NGX_Result result) {
   // The same own-code check as BeforeCreate, checked before anything else,
-  // whatever the feature -- not just Reserved18. Uplift's runtime creates no SuperSampling feature
+  // whatever the feature -- not just Reserved18. Nexus's runtime creates no SuperSampling feature
   // through the core today, but if a future NR version ever did, this must still return
   // before the registry insert below: a registered handle would later reach AfterEvaluate, which calls
   // SwapchainSize() and re-locks the add-on's non-recursive mutex if the calling thread already holds
@@ -228,7 +228,7 @@ void NgxBridge::BeforeEvaluate(ngx_hooks::EvaluateCall* call) {
   if (call->api == ngx_hooks::NgxApi::D3D12 && call->parameters != nullptr &&
       call->list != nullptr) {
     if (feature && ngx_hooks::KindOf(feature->feature) == ngx_hooks::FeatureKind::FRAME_GENERATION) {
-      if (uplift::xmx::Evaluate(call->list, call->parameters)) {
+      if (nexus::xmx::Evaluate(call->list, call->parameters)) {
         static std::atomic<bool> reported_added{false};
         if (fg_host::AddedFrameGeneration() && !reported_added.exchange(true, std::memory_order_relaxed))
           nr::Log(nr::LogLevel::INFO, "Add frame generation: XMX owns generation; Streamline/NGX owns presentation");
@@ -252,7 +252,7 @@ void NgxBridge::BeforeEvaluate(ngx_hooks::EvaluateCall* call) {
     }
   }
   // The live DLSS preset swap (addon/dlss_swap.hpp): the panel's DLSSPreset<Mode> choices, applied by
-  // evaluating Uplift's own feature instead of the game's. Runs whatever pre-upscaling does -- it needs
+  // evaluating Nexus's own feature instead of the game's. Runs whatever pre-upscaling does -- it needs
   // no watching context -- and only on the game's main upscaler handle, like the capture below: any
   // other SuperSampling feature (a second view's, a mod's) keeps the game's own. The swap may create its
   // feature right here, on the evaluate's thread and command list, which is why it runs first: the
@@ -281,7 +281,7 @@ void NgxBridge::BeforeEvaluate(ngx_hooks::EvaluateCall* call) {
   // swap below targets it unchanged.
   if (!record || !PreSrFeatureAllowed(record->feature, call->api)) return;
   const void* const device = DeviceOf(call->api, call->list);
-  if (device == nullptr) return;  // a list Uplift does not track
+  if (device == nullptr) return;  // a list Nexus does not track
   if (registry_.MainHandle(device, routing_.SwapchainSize(device), call->api, call->handle) != call->handle) return;  // within the evaluate's API
   if (call->api == ngx_hooks::NgxApi::D3D11) {
     call->color = routing_.BeforeMainEvaluateD3D11(device, call->list, ngx_hooks::CaptureD3D11DlssFrame(*call->parameters, call->handle, *record));
@@ -300,7 +300,7 @@ void NgxBridge::OnColorSwapRejected(ngx_hooks::NgxApi api, ID3D12GraphicsCommand
   // BeforeEvaluate already gated this call's handle on the main SuperSampling (or allowed Ray Reconstruction) handle before it ever set
   // call->color, so EvaluateSwaps only reaches here for that same handle: no need to re-check the registry.
   const void* const device = DeviceOf(api, list);
-  if (device == nullptr) return;  // a list Uplift does not track
+  if (device == nullptr) return;  // a list Nexus does not track
   if (api == ngx_hooks::NgxApi::VULKAN) {
     routing_.ColorSwapRejectedVk(device, list);
   } else if (api == ngx_hooks::NgxApi::D3D11) {
@@ -334,7 +334,7 @@ void NgxBridge::AfterEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList* 
       return;
     }
     if (ngx_hooks::KindOf(record->feature) == ngx_hooks::FeatureKind::NEURAL_RENDERING) {
-      if (!original_ran) return;  // Uplift completed a pre-evaluate replacement; not a native success.
+      if (!original_ran) return;  // Nexus completed a pre-evaluate replacement; not a native success.
       NoteD3D12Evaluate(D3D12Route::NOT_UPSCALER, list, handle, result, &*record, nullptr, nullptr);
       const void* const tracked_device = list != nullptr ? routing_.DeviceOf(list) : nullptr;
       const void* const device = tracked_device != nullptr ? tracked_device : record->device;
@@ -384,9 +384,9 @@ void NgxBridge::AfterEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList* 
   // pick was undone) no token can be open and nothing is recorded, so beyond the activity stamp above the evaluate is a pure passthrough: no lookup, no add-on lock
   // (SwapchainSize, OnMainEvaluateVk), no capture.
   if (vk_nr_contexts_.load(std::memory_order_relaxed) <= 0) return;
-  // Only a feature the game created can have an Uplift token open on its command buffer (Uplift's own runtime
+  // Only a feature the game created can have a Nexus token open on its command buffer (Nexus's own runtime
   // never registers), so the registry is asked first (its shared lock). From there EndVulkanEvaluate closes the call on every path below, after
-  // NR's own recording: the token's event follows everything Uplift recorded in this call.
+  // NR's own recording: the token's event follows everything Nexus recorded in this call.
   const std::optional<ngx_hooks::FeatureRecord> record = registry_.Find(handle);
   if (!record) return;
   struct CloseEvaluate {
@@ -403,7 +403,7 @@ void NgxBridge::AfterEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList* 
   if (NVSDK_NGX_FAILED(result) || parameters == nullptr) return;
   if (ngx_hooks::KindOf(record->feature) != ngx_hooks::FeatureKind::UPSCALER) return;
   const void* const device = routing_.DeviceOfVk(list, VK_NULL_HANDLE);
-  if (device == nullptr) return;  // a command buffer Uplift does not track
+  if (device == nullptr) return;  // a command buffer Nexus does not track
   if (registry_.MainHandle(device, routing_.SwapchainSize(device), ngx_hooks::NgxApi::VULKAN, handle) != handle) return;
   ngx_hooks::VkDlssResources copies;
   const ngx_hooks::DlssFrame frame = ngx_hooks::CaptureVkDlssFrame(*parameters, handle, *record, &copies);
@@ -412,7 +412,7 @@ void NgxBridge::AfterEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList* 
 
 void NgxBridge::NoteFirstEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList* list, const NVSDK_NGX_Handle* handle,
                                   const NVSDK_NGX_Parameter& parameters) {
-  // Only a game's upscaler: Uplift's own NR is never registered, and a frame-generation evaluate waits for the upscaler's.
+  // Only a game's upscaler: Nexus's own NR is never registered, and a frame-generation evaluate waits for the upscaler's.
   std::optional<ngx_hooks::FeatureRecord> record = registry_.Find(handle);
   if (!record && api == ngx_hooks::NgxApi::D3D11) {
     record = AdoptD3D11Upscaler(handle, list, parameters);  // the summary even before NR was ever on
@@ -473,7 +473,7 @@ std::optional<ngx_hooks::FeatureRecord> NgxBridge::AdoptD3D11Upscaler(const NVSD
     // "not seen being created" is true of a feature made before the hooks and of one the game kept across an NGX shutdown that only dropped
     // a reference count; "HDR inferred" says the IsHDR flag is the Output's float format's, not the game's.
     nr::Logf(nr::LogLevel::INFO,
-             "Direct3D 11: adopted the game's DLSS feature at its first evaluate (not seen being created: created before Uplift's hooks, or kept across an NGX "
+             "Direct3D 11: adopted the game's DLSS feature at its first evaluate (not seen being created: created before Nexus's hooks, or kept across an NGX "
              "shutdown; render {}x{} -> output {}x{}{})",
              snapshot.render.width, snapshot.render.height, snapshot.output.width, snapshot.output.height, (hdr_inferred ? ", HDR inferred" : ""));
   }
@@ -500,10 +500,10 @@ void NgxBridge::BeforeRelease(NVSDK_NGX_Handle* handle) {
 
 void NgxBridge::BeforeCoreShutdown(ngx_hooks::NgxApi api, void* device, const void* caller) {
   if (api == ngx_hooks::NgxApi::D3D11) {
-    // Uplift makes no NGX call on a game's Direct3D 11 device (its NR is on the bridge's private Direct3D 12 device), so the game's
+    // Nexus makes no NGX call on a game's Direct3D 11 device (its NR is on the bridge's private Direct3D 12 device), so the game's
     // shutdown only ends what the core forgets: that device's DLSS features (every Direct3D 11 device's, for the device-less Shutdown). No add-on lock.
     if (routing_.IsOwnCode(caller)) return;
-    // A device Uplift never marked (a mod's own, or one made before the mark) has only the unknown device's features, never a marked device's: `UNMARKED`
+    // A device Nexus never marked (a mod's own, or one made before the mark) has only the unknown device's features, never a marked device's: `UNMARKED`
     // names no record's device, so OnCoreShutdown drops the unknown device's alone (a null owner would drop every Direct3D 11 feature).
     static const char UNMARKED = 0;
     const void* owner = nullptr;
@@ -513,14 +513,14 @@ void NgxBridge::BeforeCoreShutdown(ngx_hooks::NgxApi api, void* device, const vo
     }
     const size_t forgotten = registry_.OnCoreShutdown(ngx_hooks::NgxApi::D3D11, owner);
     swap_.OnCoreShutdown(ngx_hooks::NgxApi::D3D11, owner);  // the swap's features died with the core; drop their bookkeeping
-    nr::Logf(nr::LogLevel::INFO, "Direct3D 11: the game shut NGX down on {} ({} DLSS feature(s) forgotten; NR on Uplift's private device is unaffected)",
+    nr::Logf(nr::LogLevel::INFO, "Direct3D 11: the game shut NGX down on {} ({} DLSS feature(s) forgotten; NR on Nexus's private device is unaffected)",
              (device == nullptr ? "every device" : "its device"), forgotten);
     return;
   }
-  // Never for Uplift's own code: the NR runtime's own teardown, which may reach the core, runs under the add-on's lock (the same rule as the creates').
+  // Never for Nexus's own code: the NR runtime's own teardown, which may reach the core, runs under the add-on's lock (the same rule as the creates').
   if (device == nullptr) return;
   if (api == ngx_hooks::NgxApi::D3D12) {
-    // The routing tells the game's device from any other (a bridge's private device, Uplift's own core init) before it takes the add-on's lock.
+    // The routing tells the game's device from any other (a bridge's private device, Nexus's own core init) before it takes the add-on's lock.
     if (routing_.IsOwnCode(caller)) return;
     swap_.OnCoreShutdown(ngx_hooks::NgxApi::D3D12, nullptr);  // the game's core went for this API: the swap's features died with it
     routing_.BeforeCoreShutdownD3D12(static_cast<ID3D12Device*>(device));
@@ -546,4 +546,4 @@ std::string DlssUnavailableReason(const ui::Settings& settings, const std::optio
   return {};
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

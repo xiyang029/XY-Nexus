@@ -3,10 +3,10 @@
 #include "nr/feature.hpp"
 #include "nr/snippet.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // nr::Feature's body on a Vulkan-bound Snippet. The command list is a VkCommandBuffer and every ID3D12Resource* an
-// EvaluateInputs carries is a pointer to an Uplift-owned NVSDK_NGX_Resource_VK that outlives the call (nr/vk_handles.hpp turns them back, and
+// EvaluateInputs carries is a pointer to a Nexus-owned NVSDK_NGX_Resource_VK that outlives the call (nr/vk_handles.hpp turns them back, and
 // nothing else here may). The keys are exactly Feature's (the research probe checked them on Vulkan). Direct3D 12's Feature is untouched.
 class VkFeature final : public FeatureInterface {
  public:
@@ -38,4 +38,4 @@ class VkFeature final : public FeatureInterface {
   bool has_evaluation_ = false;
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

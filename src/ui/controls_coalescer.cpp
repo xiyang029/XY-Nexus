@@ -6,7 +6,7 @@
 
 #include "ui/settings_schema.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 namespace {
 
 constexpr auto DRAG_PERIOD = std::chrono::milliseconds(100);
@@ -67,4 +67,4 @@ void NumericEdit::Cancel(const SettingDescriptor& row) {
   if (draft_ && draft_->row == &row) Cancel();
 }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

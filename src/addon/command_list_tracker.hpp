@@ -14,9 +14,9 @@
 #include "sources/after_dlss_source.hpp"
 #include "state/compute_shadow.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
-// One game command list as Uplift sees it. It lives in ReShade's private data, and
+// One game command list as Nexus sees it. It lives in ReShade's private data, and
 // its address in the native list's private data, so the NGX hook finds it from the list NGX was given.
 struct __declspec(uuid("3f2a9c64-8b0e-4f1d-9e57-c1a2b3d4e5f6")) ListState {
   reshade::api::command_list* list = nullptr;
@@ -24,7 +24,7 @@ struct __declspec(uuid("3f2a9c64-8b0e-4f1d-9e57-c1a2b3d4e5f6")) ListState {
   state::ComputeShadow shadow;
   std::vector<uint64_t> tokens;  // completion tokens recorded on this list and not yet submitted
   std::vector<uint64_t> recording_tokens;  // resource references until Reset/destroy, including completed executions
-  uint64_t first_token = 0u;     // the first Uplift token since the last Reset; 0 = none
+  uint64_t first_token = 0u;     // the first Nexus token since the last Reset; 0 = none
   bool executed = false;         // submitted at least once since the last Reset
   // SubmitEpochs::AtReset at the list's last Reset (or creation); 0 never counts as a later call. Handed over like `tokens`, `first_token` and
   // `executed`: the game never resets a list while it executes it.
@@ -51,7 +51,7 @@ struct StaleVkList {
 [[nodiscard]] std::optional<StaleVkList> CreateVkListState(reshade::api::command_list* list);
 // destroy_command_list of a Vulkan list: removes its state and returns it.
 [[nodiscard]] std::optional<VkListState> DestroyVkListState(reshade::api::command_list* list);
-// The state of `buffer`, or null for a buffer allocated before Uplift registered its events. Stable until the buffer is freed.
+// The state of `buffer`, or null for a buffer allocated before Nexus registered its events. Stable until the buffer is freed.
 [[nodiscard]] VkListState* FindVkListState(VkCommandBuffer buffer);
 // destroy_device of a Vulkan device. vkDestroyDevice frees its pools without destroy_command_list, so every state of `device`
 // goes now, its tokens with it (they belonged to the device's own completion), and a later device never finds them under a reused handle.
@@ -77,4 +77,4 @@ class ReshadeDlssFrameHost final : public sources::DlssFrameHost {
   ListState* state_;
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

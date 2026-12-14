@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // One module of this process: its handle and full path.
 struct ProcessModule {
@@ -16,4 +16,4 @@ struct ProcessModule {
 // Every module mapped in this process, with its full path; empty when the list cannot be read.
 [[nodiscard]] std::vector<ProcessModule> EnumerateProcessModules();
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

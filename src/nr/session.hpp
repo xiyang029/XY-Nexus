@@ -17,7 +17,7 @@
 #include "nr/skip_reason.hpp"
 #include "nr/timeline.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 
 // Split chain: the passes [first, first + count), 0-based and global, that one stage of the frame runs. `stage` (below
 // SESSION_STAGES; addon::Stage's order: Before upscaling, After DLSS, Present) keys that stage's own sizes, resets and Keep faces twin. The default is every
@@ -268,4 +268,4 @@ class Session {
   std::string message_;
 };
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

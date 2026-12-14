@@ -2,7 +2,7 @@
 #include <vector>
 #include "nr/host.hpp"
 
-namespace uplift::testing {
+namespace nexus::testing {
 // Only linked into explicit regression executables. Production never uses this runtime substitute.
 class IdentityHost final : public nr::Host {
  public:

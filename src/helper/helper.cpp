@@ -18,11 +18,11 @@
 #include "text/helper_messages.hpp"
 #include "ui/status_text.hpp"
 
-#ifdef UPLIFT_HELPER_IDENTITY_NR
+#ifdef NEXUS_HELPER_IDENTITY_NR
 #include "testing/identity_host.hpp"
 #endif
 
-namespace uplift::helper {
+namespace nexus::helper {
 namespace {
 
 constexpr std::chrono::seconds IDLE_EXIT{30};
@@ -105,7 +105,7 @@ int Helper::Loop() {
     }
     if (waited == WAIT_TIMEOUT) {
       if (std::chrono::steady_clock::now() - last_request >= IDLE_EXIT) {
-        nr::Logf(nr::LogLevel::INFO, uplift::text::IDLE_EXIT_LINE, IDLE_EXIT.count());
+        nr::Logf(nr::LogLevel::INFO, nexus::text::IDLE_EXIT_LINE, IDLE_EXIT.count());
         Teardown();
         return 0;
       }
@@ -198,7 +198,7 @@ void Helper::Attach(const ipc::Request& request, ipc::Reply* reply) {
     snippet_found_ = snippet_path.has_value();
     std::string error;
     std::unique_ptr<nr::Host> host;
-#ifdef UPLIFT_HELPER_IDENTITY_NR
+#ifdef NEXUS_HELPER_IDENTITY_NR
     auto identity = std::make_unique<testing::IdentityHost>();
     identity->SetShift(identity_shift_);
     host = std::move(identity);
@@ -214,7 +214,7 @@ void Helper::Attach(const ipc::Request& request, ipc::Reply* reply) {
       return;
     }
     context_->SetDlssUnavailableReason("");  // the bridged reason holds anyway
-#ifdef UPLIFT_HELPER_IDENTITY_NR
+#ifdef NEXUS_HELPER_IDENTITY_NR
     snippet_found_ = true;  // the stand-in has no runtime file to find
 #else
     if (!snippet_found_) {
@@ -279,7 +279,7 @@ void Helper::Frame(const ipc::Request& request, ipc::Reply* reply) {
     last_game_memory_ = nr::MemoryInfo{.budget = frame.game_budget, .usage = frame.game_usage};
   }
   if (frame.mask_running == 0u) {
-    // No enabled effect writes UPLIFT_MASK, so a mask whose effect stopped is neither bound nor kept.
+    // No enabled effect writes NEXUS_MASK, so a mask whose effect stopped is neither bound nor kept.
     context_->PrepareMaskCopy(nullptr);
     transport_->ReleaseMask();
   }
@@ -297,7 +297,7 @@ void Helper::Frame(const ipc::Request& request, ipc::Reply* reply) {
   addon::FrameSettings frame_settings = addon::BuildFrameSettings(
       {.settings = &settings_, .settings_generation = settings_generation_});
   addon::FrameFacts frame_facts = addon::BuildFrameFacts(
-      settings_, {.nr_allowed = (frame.nr_allowed != 0u), .uplift_mv_lumenite = (frame.uplift_mv_lumenite != 0u)});  // the readouts name UPLIFT_MV's source
+      settings_, {.nr_allowed = (frame.nr_allowed != 0u), .nexus_mv_lumenite = (frame.nexus_mv_lumenite != 0u)});  // the readouts name NEXUS_MV's source
   if (frame.game_facing_present != 0u) {
     addon::ApplyGameFacingPresent(frame_settings, frame_facts, settings_);
   }
@@ -405,4 +405,4 @@ void Helper::FillStatus(ipc::Status* out) const {
   ipc::CopyText(out->transport_line, transport_->Line());
 }
 
-}  // namespace uplift::helper
+}  // namespace nexus::helper

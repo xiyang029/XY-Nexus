@@ -1,6 +1,6 @@
 #include "addon/before_fg_decision.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 using text::BeforeFgNote;
 
@@ -120,4 +120,4 @@ BeforeFgDecision DecideBeforeFg(const BeforeFgInputs& inputs) {
   return decision;
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

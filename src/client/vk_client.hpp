@@ -20,9 +20,9 @@
 #include "vk/interop.hpp"
 #include "vk/loader.hpp"
 
-namespace uplift::client {
+namespace nexus::client {
 
-// A Vulkan device's frames to and from NR in gitc-uplift-helper64.exe through an NrLink. D3D11Client's logic on the Vulkan game side
+// A Vulkan device's frames to and from NR in XY-Nexus-helper64.exe through an NrLink. D3D11Client's logic on the Vulkan game side
 // (src/vk/): FENCED when the device has both Win32 extensions and timeline semaphores (the helper's two D3D12 fences imported as timeline
 // semaphores, RunBridgedFrame running unchanged on this side), SHARED_CPU otherwise (the same NT textures with no fences: the copy in, a capped CPU
 // wait, RUN, whose reply comes at completion, then the copy out). Every Vulkan command goes through the GameHost (ReShade's API in the add-on, a native
@@ -60,15 +60,15 @@ class VkClient {
   // stashed from an earlier FRAME, brings is imported with the size and format of that FRAME's target.
   void NoteFrameSent();
   void NoteSecondQueue() { second_queue_ = true; }
-  // One RUN: the back buffer (and `motion`, this frame's UPLIFT_MV: an empty info for none) out, NR, back. True when NR's result reached `back_buffer`.
+  // One RUN: the back buffer (and `motion`, this frame's NEXUS_MV: an empty info for none) out, NR, back. True when NR's result reached `back_buffer`.
   // `entry_state`: the back buffer's state in the calling event. `present_host`: when the game presents from a queue other than the
-  // one Uplift records on: that queue is flushed and waited for on the CPU (WAIT_CAP_MS), once per frame (Describe starts a frame), after the skip checks and
+  // one Nexus records on: that queue is flushed and waited for on the CPU (WAIT_CAP_MS), once per frame (Describe starts a frame), after the skip checks and
   // before the first thing that could submit work (the copy in, or a motion share's retire fence, which flushes the immediate list); this frame goes
   // without NR when that timed out or failed, and bridge::MAX_CONSECUTIVE_TIMEOUTS timeouts in a row stop the client.
   bool Run(vk::GameHost& host, const vk::ImageInfo& back_buffer, vk::Usage entry_state, const vk::ImageInfo& motion, addon::TriggerPoint point,
            NrLink& link, vk::GameHost* present_host = nullptr);
   [[nodiscard]] bool LastRunSent() const { return run_sent_; }  // the last Run put a RUN on the wire
-  // At the end of the effects: UPLIFT_MASK into the shared mask, for the next Run.
+  // At the end of the effects: NEXUS_MASK into the shared mask, for the next Run.
   void CopyMask(vk::GameHost& host, const vk::ImageInfo& mask, NrLink& link);
   void ReleaseMask(vk::GameHost& host);
   // The helper is gone (or this transport is): every shared surface and imported fence goes behind a fence of the queue. True when it held any.
@@ -78,10 +78,10 @@ class VkClient {
   void FreeVulkan(vk::GameHost& host);
   // What this side imported (the helper's transport counts the same textures as its own VRAM, so the overlay never adds it).
   [[nodiscard]] uint64_t ImportedBytes() const { return color_.bytes + mask_.bytes + motion_.bytes; }
-  // On gitc-uplift.addon64, after ReleaseAll, once the device's NR left the helper: frees what the queue has passed. True when nothing is retired and no
+  // On XY-Nexus.addon64, after ReleaseAll, once the device's NR left the helper: frees what the queue has passed. True when nothing is retired and no
   // capped wait is in flight any more; everything is freed then, and the client may go (it holds no Vulkan object).
   bool FreeRetired(vk::GameHost& host);
-  // The Details line. `route_reason` (gitc-uplift.addon64 only): why a 64-bit Vulkan device's NR runs in the helper; the line then names that route.
+  // The Details line. `route_reason` (XY-Nexus.addon64 only): why a 64-bit Vulkan device's NR runs in the helper; the line then names that route.
   [[nodiscard]] std::string Line(std::string_view route_reason = {}) const;
   [[nodiscard]] std::string_view Latch() const { return latch_; }  // non-empty once the client stopped for the session
   // Retry now after the helper stopped (when the front's 2-strike rule allows it): a latch its stop caused (its fences read UINT64_MAX) goes with it.
@@ -120,7 +120,7 @@ class VkClient {
                  NrLink& link, vk::GameHost* present_host);
   bool RunCpuOrdered(vk::GameHost& host, const vk::ImageInfo& back_buffer, vk::Usage entry_state, const vk::ImageInfo& motion, ipc::Run run,
                      NrLink& link, vk::GameHost* present_host);
-  // The UPLIFT_MV to copy in this frame: shares the motion texture for `motion` when it needs one (retired when a recording comes without one). The
+  // The NEXUS_MV to copy in this frame: shares the motion texture for `motion` when it needs one (retired when a recording comes without one). The
   // source to copy, or an empty info (no motion, or a share that failed). A share whose reply is late sets `in_flight_`: the frame must not go on.
   vk::ImageInfo PrepareMotion(vk::GameHost& host, const vk::ImageInfo& motion, NrLink& link);
 
@@ -164,4 +164,4 @@ class VkClient {
   uint64_t busy_skips_ = 0u;
 };
 
-}  // namespace uplift::client
+}  // namespace nexus::client

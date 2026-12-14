@@ -3,7 +3,7 @@
 #include <cstdint>
 #include "sources/look_plan.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 // A config change invalidates the same histories in every stage, independent of the API owning the surfaces.
 template <typename Sets>
@@ -29,4 +29,4 @@ void RetireStageSets(Owner& owner, Sets& sets, uint32_t first, Retire... retire)
   }
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

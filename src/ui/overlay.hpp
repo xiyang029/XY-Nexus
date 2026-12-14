@@ -15,7 +15,7 @@
 #include "ui/status_text.hpp"
 #include "sources/motion_source.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 
 // What the panel shows besides the settings.
 struct OverlayView {
@@ -103,7 +103,7 @@ struct OverlayView {
   bool dlss_explicit = false;
   bool cross_queue_passes_available = false;
   // The Direct3D 9Ex row. `d3d9ex_unavailable` non-empty greys it ("Only for 32-bit Direct3D 9
-  // games" in gitc-uplift.addon32, "Only for Direct3D 9 games" in gitc-uplift.addon64) and is what shows under it; otherwise
+  // games" in XY-Nexus.addon32, "Only for Direct3D 9 games" in XY-Nexus.addon64) and is what shows under it; otherwise
   // `d3d9ex_readout` ("Now: ...") does.
   std::string d3d9ex_readout;
   std::string d3d9ex_unavailable;
@@ -212,4 +212,4 @@ inline void ClearPanelInput(OverlayState* state) {
   state->reshade_overlay_open = false;
 }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui

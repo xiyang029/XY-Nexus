@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace uplift::xmx::policy {
+namespace nexus::xmx::policy {
 // EvaluateFeature has no queue to wait on, so age stands in for a fence: far more real frames than
 // any game keeps in flight.
 constexpr uint64_t kRetireAfterPairs = 16;
@@ -157,4 +157,4 @@ constexpr const char* IdleText(Idle idle) {
     default: return "";
   }
 }
-}  // namespace uplift::xmx::policy
+}  // namespace nexus::xmx::policy

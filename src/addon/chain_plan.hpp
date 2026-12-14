@@ -9,7 +9,7 @@
 #include "nr/types.hpp"
 #include "ui/settings.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // The three stages of the frame NR can run at, in chain order. A Session's stage index (nr::StageSlice::stage) is
 // static_cast<uint8_t>(Stage).
@@ -62,4 +62,4 @@ struct ChainFacts {
 // stage's canvas from `canvas` (Stage order; an empty size is left out). Empty for a chain of one group. Details prefixes "Chain: ", the log "NR chain: ".
 [[nodiscard]] std::string FormatChainLine(const ChainPlan& plan, const std::array<nr::Size, STAGE_COUNT>& canvas);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

@@ -35,8 +35,8 @@
 #include "ngx_hooks/hook_installer.cpp"
 
 using Microsoft::WRL::ComPtr;
-using namespace uplift;
-using namespace uplift::native_nr_test;
+using namespace nexus;
+using namespace nexus::native_nr_test;
 namespace {
 struct XmxResetProbe {
   int result = -4;
@@ -52,14 +52,14 @@ int XmxResetExecute(void* context, void*, void* arguments) {
 }
 
 void XmxBackendSwitch(Gpu& gpu) {
-  namespace generator = uplift::xmx::generator;
+  namespace generator = nexus::xmx::generator;
   auto& state = generator::Get();
   auto saved = std::move(state);
   state = {};
-  const bool enabled = uplift::xmx::Enabled();
+  const bool enabled = nexus::xmx::Enabled();
   Parameters params;
-  uplift::xmx::SetEnabled(true);
-  generator::ObserveBackend(uplift::xmx::ReadMode(), &params);
+  nexus::xmx::SetEnabled(true);
+  generator::ObserveBackend(nexus::xmx::ReadMode(), &params);
   state.frames[0].backbuffer = gpu.Texture(2, 2, DXGI_FORMAT_R32_UINT, nullptr, 0u);
   state.outputs[0] = gpu.Texture(2, 2, DXGI_FORMAT_R32_UINT, nullptr, 0u);
   state.frames[0].valid = true;
@@ -71,9 +71,9 @@ void XmxBackendSwitch(Gpu& gpu) {
   state.batchFrames = 3u;
   state.stampPair[0] = 6u;
   state.contextResetOwed = false;  // the previous successful Execute consumed its reset
-  uplift::xmx::SetEnabled(false);
-  uplift::xmx::SetEnabled(true);
-  generator::ObserveBackend(uplift::xmx::ReadMode(), &params);
+  nexus::xmx::SetEnabled(false);
+  nexus::xmx::SetEnabled(true);
+  generator::ObserveBackend(nexus::xmx::ReadMode(), &params);
   Check(state.contextResetOwed, "XMX re-enable did not reset the retained XeFG context");
   Check(!state.frames[0].valid && state.frames[0].data.reset == 0u && state.current == 0u &&
             state.lastCaptureMs == 0u && !state.lastGenerated && state.batchPair == 0u &&
@@ -82,19 +82,19 @@ void XmxBackendSwitch(Gpu& gpu) {
 
   Check(state.frames[0].backbuffer && state.outputs[0] && state.retired.Size() == 0u,
         "XMX off/on round trip unnecessarily retired reusable buffers");
-  uplift::xmx::SetEnabled(false);
-  generator::ObserveBackend(uplift::xmx::ReadMode(), &params);
+  nexus::xmx::SetEnabled(false);
+  generator::ObserveBackend(nexus::xmx::ReadMode(), &params);
   Check(!state.frames[0].backbuffer && !state.outputs[0] && state.retired.Size() == 2u,
         "XMX disable did not move its frame buffers into deferred retirement");
   params.Set("DLSSG.MultiFrameCount", 2u);
   params.Set("DLSSG.MultiFrameIndex", 2u);
-  generator::ObserveBackend(uplift::xmx::ReadMode(), &params);
+  generator::ObserveBackend(nexus::xmx::ReadMode(), &params);
   Check(state.retirePairs == 1u, "XMX retirement counted a generated frame as a real pair");
   params.Set("DLSSG.MultiFrameIndex", 1u);
   for (uint64_t pair = 1; pair < xmx::policy::kRetireAfterPairs - 1u; ++pair)
-    generator::ObserveBackend(uplift::xmx::ReadMode(), &params);
+    generator::ObserveBackend(nexus::xmx::ReadMode(), &params);
   Check(state.retired.Size() == 2u, "XMX switch released buffers before the in-flight margin");
-  generator::ObserveBackend(uplift::xmx::ReadMode(), &params);
+  generator::ObserveBackend(nexus::xmx::ReadMode(), &params);
   Check(state.retired.Size() == 0u, "XMX switch kept buffers after the in-flight margin");
   // Reuse the prepared context and inspect production Execute arguments without loading XeFG.
   // A refusal must retain the reset until a successful generation consumes it.
@@ -117,8 +117,8 @@ void XmxBackendSwitch(Gpu& gpu) {
   params.Set("DLSSG.MVecs", motion.Get());
   params.Set("DLSSG.OutputInterpolated", output.Get());
   params.Set("DLSSG.MultiFrameCount", 1u);
-  uplift::xmx::SetEnabled(true);
-  generator::ObserveBackend(uplift::xmx::ReadMode(), &params);
+  nexus::xmx::SetEnabled(true);
+  generator::ObserveBackend(nexus::xmx::ReadMode(), &params);
   const auto generate = [&] {
     bool written = false;
     Check(generator::Generate(gpu.list.Get(), &params, written), "XMX reset probe generation failed");
@@ -136,13 +136,13 @@ void XmxBackendSwitch(Gpu& gpu) {
   Check(probe.calls == 3u && probe.previousReset == 0u && probe.nextReset == 0u,
         "XMX kept resetting after successful generation");
   gpu.Submit();  // finish commands before restoring the saved resources
-  uplift::xmx::SetEnabled(enabled);
+  nexus::xmx::SetEnabled(enabled);
   state = std::move(saved);
   std::cout << "PASS XMX backend switch, deferred retirement and Execute history reset/retry\n";
 }
 
 void XmxReuse(Gpu& gpu) {
-  namespace generator = uplift::xmx::generator;
+  namespace generator = nexus::xmx::generator;
   auto& state = generator::Get();
   const auto saved = state.fg;
   // A validated runtime must survive context rebuilds without another DLL load or model install.
@@ -181,7 +181,7 @@ void XmxReuse(Gpu& gpu) {
 }
 
 void XmxRefusedContext(Gpu& gpu) {
-  namespace generator = uplift::xmx::generator;
+  namespace generator = nexus::xmx::generator;
   auto& state = generator::Get();
   auto saved = std::move(state);
   state = {};
@@ -221,7 +221,7 @@ void XmxRefusedContext(Gpu& gpu) {
 }
 
 void XmxCachedShapes(Gpu& gpu) {
-  namespace generator = uplift::xmx::generator;
+  namespace generator = nexus::xmx::generator;
   auto& state = generator::Get();
   auto saved = std::move(state); state = {};
   state.device = gpu.device; state.context = reinterpret_cast<void*>(1);
@@ -250,7 +250,7 @@ void XmxCachedShapes(Gpu& gpu) {
 // Exercise the production Generate path without running a model: a prepared synthetic context
 // reuses already-generated outputs. This checks multi-evaluate timing and capacity fallback.
 void XmxPairCopies(Gpu& gpu) {
-  namespace generator = uplift::xmx::generator;
+  namespace generator = nexus::xmx::generator;
   auto& state = generator::Get();
   auto saved = std::move(state);
   state = {};
@@ -295,8 +295,8 @@ void XmxPairCopies(Gpu& gpu) {
 }
 
 void XmxInputs(Gpu& gpu) {
-  namespace generator = uplift::xmx::generator;
-  namespace policy = uplift::xmx::policy;
+  namespace generator = nexus::xmx::generator;
+  namespace policy = nexus::xmx::policy;
   Parameters params;
   const auto setArea = [&](const char* prefix, policy::Area area) {
     const std::string key(prefix);
@@ -393,7 +393,7 @@ void XmxInputs(Gpu& gpu) {
 }
 
 void XmxCopyBenchmark(Gpu& gpu) {
-  namespace generator = uplift::xmx::generator;
+  namespace generator = nexus::xmx::generator;
   constexpr UINT pairs = 7, repeats = 32, queries = pairs * 4;
   auto source = gpu.Texture(2560, 1440, DXGI_FORMAT_R32G32_FLOAT, nullptr, 8);
   auto target = gpu.Texture(2560, 1440, DXGI_FORMAT_R32G32_FLOAT, nullptr, 8);
@@ -407,8 +407,8 @@ void XmxCopyBenchmark(Gpu& gpu) {
     gpu.list->EndQuery(heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, slot);
     for (UINT i = 0; i < repeats; ++i) {
       generator::CopyBatch copies(gpu.list.Get());
-      copies.Add(target.Get(), READ, source.Get(), READ, mode ? uplift::xmx::policy::Area{320, 180, 1920, 1080}
-                                                           : uplift::xmx::policy::Area{});
+      copies.Add(target.Get(), READ, source.Get(), READ, mode ? nexus::xmx::policy::Area{320, 180, 1920, 1080}
+                                                           : nexus::xmx::policy::Area{});
     }
     gpu.list->EndQuery(heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, slot + 1);
   }
@@ -472,7 +472,7 @@ void NativeModes() {
       values[std::string(key)] = value;
     }
   } store;
-  constexpr std::array<std::string_view, 3> old_keys = {"OverrideNativeNrParameters", "UpliftAfterNativeNr", "ReplaceNativeNr"};
+  constexpr std::array<std::string_view, 3> old_keys = {"OverrideNativeNrParameters", "NexusAfterNativeNr", "ReplaceNativeNr"};
   for (size_t index = 0u; index < modes.size(); ++index) {
     ui::Settings settings; settings.enabled = true;
     Check(ui::ApplySettingText(settings, *descriptor, std::to_string(index)) == std::errc{}
@@ -616,7 +616,7 @@ void CaptureAndPolicy(Gpu& gpu) {
       }
     }
   }
-  // Even an unsanitized caller cannot forward native controls into Uplift.
+  // Even an unsanitized caller cannot forward native controls into Nexus.
   frame.snapshot = record.snapshot; frame.reset = true;
   frame.exposure_texture = color.Get(); frame.pre_exposure = .01f; frame.exposure_scale = 20.f;
   frame.mv_scale_x = 17.f; frame.mv_scale_y = -13.f;
@@ -633,7 +633,7 @@ void CaptureAndPolicy(Gpu& gpu) {
         && game.target.diffuse_white_nits == 200.f && game.target.transfer_strength == .4f && game.target.color_strength == .3f
         && game.inputs.motion_scale_x == .75f && game.inputs.motion_scale_y == -1.25f
         && game.inputs.depth_inverted == int(direction.value_or(false)) && !game.inputs.reset_hint,
-        "native settings overrode Uplift processing parameters");
+        "native settings overrode Nexus processing parameters");
     Check(!game.inputs.control_mask.resource && !game.inputs.backbuffer.resource && !game.inputs.ui.resource
         && !game.inputs.ui_alpha.resource && !game.inputs.ui_correction, "forbidden native auxiliary input forwarded");
     config.motion_vectors = false;
@@ -808,7 +808,7 @@ void NativeRoutingAndOwnership(Gpu& gpu) {
     begin();
     context->MarkNativeNrPassthrough(frame);
     const auto idle = context->Run(&host, D3D12_RESOURCE_STATE_PRESENT, check_present());
-    Check(idle.nr_applied && idle.passes_run == 2u, "disabled native call blocked ordinary Uplift NR");
+    Check(idle.nr_applied && idle.passes_run == 2u, "disabled native call blocked ordinary Nexus NR");
     Check(runtime->last_create.performance == 5u && runtime->last_controls.mask_blend_mode == 2u,
           "restored NR options did not reach Session creation and evaluation");
     submit();
@@ -869,10 +869,10 @@ void NativeRoutingAndOwnership(Gpu& gpu) {
   const auto followed = context->OnNativeNrEvaluate(after_frame, host, now(), ui::NativeNrMode::AFTER);
   Check(followed.nr_applied && followed.passes_run == 2u && runtime->last_controls == settings.controls
         && runtime->last_create.performance == settings.session.performance,
-        "After did not use Uplift's full chain, model options and controls");
+        "After did not use Nexus's full chain, model options and controls");
   read = gpu.Readback(after_output.Get(), UAV); submit();
   Check(read.At<uint32_t>(8u, 4u) == 0xff606060u && read.At<uint32_t>(0u, 0u) == 0xffb0b0b0u,
-        "After read native Output/exposure instead of Color with Uplift settings");
+        "After read native Output/exposure instead of Color with Nexus settings");
   Check(begin() == addon::TriggerPoint::NONE, "After did not own Present");
   settings.native_nr_mode = ui::NativeNrMode::REPLACE;
   check_present();
@@ -881,7 +881,7 @@ void NativeRoutingAndOwnership(Gpu& gpu) {
   read = gpu.Readback(alias.Get(), UAV); submit();
   Check(read.At<uint32_t>(8u, 4u) == 0xff606060u, "aliased replacement ignored the input origin");
   Check(begin() == addon::TriggerPoint::NONE, "aliased replacement did not claim the frame");
-  context->MarkNativeNrPassthrough(frame);  // The enabled original succeeded; no Uplift host was needed.
+  context->MarkNativeNrPassthrough(frame);  // The enabled original succeeded; no Nexus host was needed.
   Check(!replace(frame).nr_applied, "replacement overwrote an earlier native success");
   Check(begin() == addon::TriggerPoint::NONE && !context->FrameReady(), "successful native frame ownership was lost");
   check_present();
@@ -941,7 +941,7 @@ void NativeRoutingAndOwnership(Gpu& gpu) {
         "a duplicate replacement recorded a second NR chain");
   submit();
   Check(begin() == addon::TriggerPoint::NONE, "recovered replacement armed Present");
-  frame.reset = true;  // The game may request resets every frame; Uplift owns its history.
+  frame.reset = true;  // The game may request resets every frame; Nexus owns its history.
 
   std::vector<float> depth_pixels(size_t(width) * height, .5f);
   auto depth = gpu.Texture(width, height, DXGI_FORMAT_R32_FLOAT, depth_pixels.data(), sizeof(float));
@@ -1018,7 +1018,7 @@ void NativeRoutingAndOwnership(Gpu& gpu) {
       // Neither a disabled primary call nor an enabled auxiliary view can renew the route.
       frame.native_nr->enabled = false;
       if (mode != ui::NativeNrMode::PARAMETERS) Check(!context->OnNativeNrEvaluate(frame, host, now(), mode).nr_applied,
-          "disabled native NR ran Uplift");
+          "disabled native NR ran Nexus");
       context->MarkNativeNrPassthrough(frame);
       context->MarkNativeNrPassthrough(auxiliary);  // Auxiliary views cannot renew primary-native activity.
       ordinary_call();
@@ -1067,9 +1067,9 @@ void NativeRoutingAndOwnership(Gpu& gpu) {
     submit();
     begin();
     runtime->fail = true;
-    Check(!context->OnNativeNrEvaluate(frame, host, now(), mode).nr_applied, "failed native Uplift pass reported success");
+    Check(!context->OnNativeNrEvaluate(frame, host, now(), mode).nr_applied, "failed native Nexus pass reported success");
     context->MarkNativeNrPassthrough(frame);
-    Check(!ordinary(), "failed native Uplift pass retried through ordinary Source");
+    Check(!ordinary(), "failed native Nexus pass retried through ordinary Source");
     runtime->fail = false;
     submit();
     begin();
@@ -1086,7 +1086,7 @@ void NativeRoutingAndOwnership(Gpu& gpu) {
   settings.session.enabled = false;
   begin();
   frame.native_nr->enabled = true;
-  context->MarkNativeNrPassthrough(frame);  // The game kept evaluating while Uplift was off.
+  context->MarkNativeNrPassthrough(frame);  // The game kept evaluating while Nexus was off.
   settings.session.enabled = true;
   Check(begin() == addon::TriggerPoint::NONE && !context->FrameReady(),
         "enabling with active native NR armed the ordinary Present fallback");

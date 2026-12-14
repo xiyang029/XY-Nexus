@@ -10,7 +10,7 @@
 #include "nr/types.hpp"
 #include "look/look_math.hpp"
 
-namespace uplift::testing {
+namespace nexus::testing {
 struct ChangeStabilityCase {
   std::string name;
   nr::Size image{17u, 13u};
@@ -147,4 +147,4 @@ void CheckChangeStabilityGpu(Run run, Check check) {
   }
   CheckChangeStabilitySequences(run, check);
 }
-}  // namespace uplift::testing
+}  // namespace nexus::testing

@@ -6,7 +6,7 @@
 #include "nr/ngx.hpp"
 #include <nvsdk_ngx_defs_dlssd.h>  // the Ray Reconstruction preset keys (RR_PRESET_KEYS below)
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 // The preset swap's render presets (addon/dlss_swap.hpp). The key mapping follows the NGX SDK header.
 struct SrOverrides {
@@ -54,4 +54,4 @@ inline constexpr std::array<const char*, 6> RR_PRESET_KEYS = {
     NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_UltraPerformance,
 };
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

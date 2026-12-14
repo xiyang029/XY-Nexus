@@ -28,18 +28,18 @@ cbuffer EncodeConstants : register(b0) {
 };
 
 // On Vulkan's After DLSS the source is DLSS's output, read in place from its storage view (u2).
-#if UPLIFT_VK_SOURCE_STORAGE
-UPLIFT_IMAGE_FORMAT(UPLIFT_VK_TARGET_FORMAT) RWTexture2D<float4> source_texture : register(u2);
-#define UPLIFT_LOAD_SOURCE(pixel) source_texture[uint2(pixel)]
+#if NEXUS_VK_SOURCE_STORAGE
+NEXUS_IMAGE_FORMAT(NEXUS_VK_TARGET_FORMAT) RWTexture2D<float4> source_texture : register(u2);
+#define NEXUS_LOAD_SOURCE(pixel) source_texture[uint2(pixel)]
 #else
 Texture2D<float4> source_texture : register(t0);
-#define UPLIFT_LOAD_SOURCE(pixel) source_texture.Load(int3((pixel), 0))
+#define NEXUS_LOAD_SOURCE(pixel) source_texture.Load(int3((pixel), 0))
 #endif
 Texture2D<float4> nr_texture : register(t1);
 Texture2D<float> exposure_texture : register(t2);
 Texture2D<float4> model_input_texture : register(t3);
-UPLIFT_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> output_texture : register(u0);  // the model texture, or the change field in change mode
-UPLIFT_IMAGE_FORMAT("rg16f") RWTexture2D<float2> motion_texture : register(u1);
+NEXUS_IMAGE_FORMAT("rgba16f") RWTexture2D<float4> output_texture : register(u0);  // the model texture, or the change field in change mode
+NEXUS_IMAGE_FORMAT("rg16f") RWTexture2D<float2> motion_texture : register(u1);
 
 // Per side of one footprint. A foveated axis' coarsest local slope is 1/Edge of the uniform grid's, and the
 // uniform grid is at least Custom's 25 %, so the widest footprint is sixteen source pixels; one more covers a
@@ -66,7 +66,7 @@ float3 AreaModel(uint2 pixel, float scale) {
   const int2 last = min(int2(ceil(high)) - 1, int2(source_width, source_height) - 1);
   const int2 source = int2(source_x, source_y);
   if (all(first == last)) {
-    return QuantizeHalf(EncodeModel(encoding, primaries, UPLIFT_LOAD_SOURCE(source + first).rgb, scale));
+    return QuantizeHalf(EncodeModel(encoding, primaries, NEXUS_LOAD_SOURCE(source + first).rgb, scale));
   }
   float3 sum = float3(0.f, 0.f, 0.f);
   float total = 0.f;
@@ -81,7 +81,7 @@ float3 AreaModel(uint2 pixel, float scale) {
     [loop] for (int tap = begin; tap <= end; ++tap) {
       const int2 offset = vertical ? int2(first.x, tap) : int2(tap, first.y);
       const float cover = min(span_high, float(tap + 1)) - max(span_low, float(tap));
-      sum += cover * LinearLight(encoding, primaries, UPLIFT_LOAD_SOURCE(source + offset).rgb, scale);
+      sum += cover * LinearLight(encoding, primaries, NEXUS_LOAD_SOURCE(source + offset).rgb, scale);
       total += cover;
     }
   } else {
@@ -89,7 +89,7 @@ float3 AreaModel(uint2 pixel, float scale) {
       const float cover_y = min(high.y, float(y + 1)) - max(low.y, float(y));
       [loop] for (int x = first.x; x <= min(last.x, first.x + MAX_TAPS - 1); ++x) {
         const float cover = cover_y * (min(high.x, float(x + 1)) - max(low.x, float(x)));
-        sum += cover * LinearLight(encoding, primaries, UPLIFT_LOAD_SOURCE(source + int2(x, y)).rgb, scale);
+        sum += cover * LinearLight(encoding, primaries, NEXUS_LOAD_SOURCE(source + int2(x, y)).rgb, scale);
         total += cover;
       }
     }
@@ -102,7 +102,7 @@ float3 AreaModel(uint2 pixel, float scale) {
 float3 ModelAt(uint2 pixel, float scale) {
   if (source_width == width && source_height == height) {
     return QuantizeHalf(EncodeModel(encoding, options & OPTION_PRIMARIES_MASK,
-                                    UPLIFT_LOAD_SOURCE(uint2(source_x, source_y) + pixel).rgb, scale));
+                                    NEXUS_LOAD_SOURCE(uint2(source_x, source_y) + pixel).rgb, scale));
   }
   return AreaModel(pixel, scale);
 }

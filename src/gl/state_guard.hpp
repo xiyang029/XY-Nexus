@@ -2,7 +2,7 @@
 
 #include "gl/functions.hpp"
 
-namespace uplift::gl {
+namespace nexus::gl {
 
 // Around every copy where one side is the default framebuffer, i.e. only at the present event, where
 // changed GL state persists as the game's own (ReShade captures it there). ReShade's copy restores the READ and DRAW framebuffer bindings, the scissor test
@@ -28,4 +28,4 @@ class DefaultFramebufferGuard {
   bool discard_ = false;
 };
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

@@ -5,7 +5,7 @@
 
 #include "nr/ngx.hpp"
 
-namespace uplift::ngx_hooks {
+namespace nexus::ngx_hooks {
 
 // Typed reads of a game's NGX parameter block. Each tries the type NGX's helper macros set the key
 // with first (unsigned int for sizes and subrect bases, int for flags, quality and Reset, float for
@@ -19,4 +19,4 @@ namespace uplift::ngx_hooks {
 // first, then a void* (some engines set that), else null. Never dereferences the pointer.
 [[nodiscard]] ID3D11Resource* ReadD3D11Resource(const NVSDK_NGX_Parameter& parameters, const char* key);
 
-}  // namespace uplift::ngx_hooks
+}  // namespace nexus::ngx_hooks

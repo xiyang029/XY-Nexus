@@ -4,10 +4,10 @@
 
 #include <dxgiformat.h>
 
-namespace uplift::vk {
+namespace nexus::vk {
 
 // The VkFormat that shares memory with a Direct3D 12 texture of `format`. Covers the display formats (BGRA8 and RGBA8,
-// UNORM and sRGB, RGB10A2, RGBA16F) and the UPLIFT_MASK and UPLIFT_MV formats (color::DescribeMaskFormat's set). VK_FORMAT_UNDEFINED for anything else,
+// UNORM and sRGB, RGB10A2, RGBA16F) and the NEXUS_MASK and NEXUS_MV formats (color::DescribeMaskFormat's set). VK_FORMAT_UNDEFINED for anything else,
 // typeless ones included: see SharedFormatOf.
 [[nodiscard]] VkFormat VkFormatOf(DXGI_FORMAT format);
 
@@ -17,4 +17,4 @@ namespace uplift::vk {
 // reads the values as stored either way. Any other format is its own.
 [[nodiscard]] DXGI_FORMAT SharedFormatOf(DXGI_FORMAT format);
 
-}  // namespace uplift::vk
+}  // namespace nexus::vk

@@ -5,7 +5,7 @@
 #include "nvfp4/NrNvfp4.h"
 #include "nr/vk_handles.hpp"
 
-namespace uplift::nr {
+namespace nexus::nr {
 namespace {
 
 // The block holds each resource as a void* to its NVSDK_NGX_Resource_VK (what NGX_VULKAN_EVALUATE_DLSS_EXT writes), not an ID3D12Resource.
@@ -124,4 +124,4 @@ void VkFeature::Abandon() {
   capacity_ = {};
 }
 
-}  // namespace uplift::nr
+}  // namespace nexus::nr

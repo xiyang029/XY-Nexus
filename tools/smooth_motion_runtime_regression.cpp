@@ -6,10 +6,10 @@
 #include <vector>
 #include <cstring>
 namespace {
-using uplift::smooth_motion::Mode;
-using uplift::testing::Check;
+using nexus::smooth_motion::Mode;
+using nexus::testing::Check;
 
-struct BackupStore final : uplift::ui::ConfigStore {
+struct BackupStore final : nexus::ui::ConfigStore {
   std::string saved;
   unsigned writes = 0;
   std::optional<std::string> Get(std::string_view) const override { return saved; }
@@ -21,7 +21,7 @@ void TestProfileSync(const std::filesystem::path& game) {
   static std::promise<void> started, resume;
   static std::vector<Mode> calls;
   BackupStore config;
-  uplift::addon::SmoothMotionProfile profile([](const std::filesystem::path&, Mode mode, std::string& backup) {
+  nexus::addon::SmoothMotionProfile profile([](const std::filesystem::path&, Mode mode, std::string& backup) {
     calls.push_back(mode);
     if (mode == Mode::ON) {
       started.set_value();
@@ -84,7 +84,7 @@ bool QueueWait(void* source, void* queue, bool future) {
 #define ReadProcessMemory CountRead
 #include "smooth_motion/runtime.cpp"
 #undef ReadProcessMemory
-namespace uplift::smooth_motion {
+namespace nexus::smooth_motion {
 struct RuntimeTestAccess {
   static void Bind(Runtime& runtime, void* memory) { runtime.module_ = static_cast<HMODULE>(memory); }
   static void* Find(const Runtime& runtime, void* chain, Api api) { return runtime.FindWrapper(chain, api); }
@@ -95,7 +95,7 @@ struct RuntimeTestAccess {
 };
 }
 int main() {
-  using namespace uplift::smooth_motion;
+  using namespace nexus::smooth_motion;
   try {
     std::string snapshot;
     Check(SyncProfile({}, Mode::DRIVER, snapshot) == 0, "unmanaged Driver should skip NVAPI");

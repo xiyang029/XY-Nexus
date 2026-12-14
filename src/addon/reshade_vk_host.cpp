@@ -5,7 +5,7 @@
 #include "addon/environment.hpp"
 #include "text/nr_messages.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 namespace {
 
 namespace api = reshade::api;
@@ -42,7 +42,7 @@ vk::ImageInfo VulkanImageInfo(api::device* device, api::resource resource) {
 bool VulkanAdapterLuid(api::device* device, LUID* luid, std::string* error) {
   uint32_t vendor_id = 0u;
   if (!device->get_property(api::device_properties::vendor_id, &vendor_id) || vendor_id != NVIDIA_VENDOR_ID) {
-    *error = uplift::text::NVIDIA_GPU_REQUIRED_LINE;
+    *error = nexus::text::NVIDIA_GPU_REQUIRED_LINE;
     return false;
   }
   bool found = device->get_property(api::device_properties::adapter_luid, luid);
@@ -100,4 +100,4 @@ void ReshadeVkHost::DestroyImage(VkImage image) {
   }
 }
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

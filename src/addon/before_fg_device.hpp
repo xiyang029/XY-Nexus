@@ -8,7 +8,7 @@
 #include "addon/helper_front.hpp"
 #include "ui/overlay.hpp"
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // A present's settings and facts, kept for the Before FG present that records them later (the outer present, or the native context's prelude).
 struct BeforeFgFrame {
@@ -58,4 +58,4 @@ void ApplyBeforeFgDx12(BeforeFgDevice& device, FrameSettings& settings, FrameFac
 void ApplyBeforeFgHelper(BeforeFgDevice& device, HelperFrame& frame, const BeforeFgDecision& decision);
 void DrainBeforeFgHelper(BeforeFgDevice& device, bool early_active);
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

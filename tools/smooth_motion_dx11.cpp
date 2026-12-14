@@ -14,7 +14,7 @@
 #include <string>
 
 using Microsoft::WRL::ComPtr;
-using uplift::smooth_motion::Mode;
+using nexus::smooth_motion::Mode;
 namespace {
 std::atomic<bool> requested{false};
 bool readback = false;
@@ -86,11 +86,11 @@ int wmain(int argc, wchar_t** argv) {
   }
   std::ofstream log("smooth-motion-dx11.log",std::ios::trunc);
   auto report = [&](const std::string& line) { std::printf("%s\n",line.c_str()); std::fflush(stdout); log<<line<<std::endl; };
-  uplift::smooth_motion::Runtime runtime;
+  nexus::smooth_motion::Runtime runtime;
   HINSTANCE instance=GetModuleHandleW(nullptr);
-  WNDCLASSW wc{}; wc.lpfnWndProc=Proc; wc.hInstance=instance; wc.lpszClassName=L"UpliftSmoothMotionDX11"; wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
+  WNDCLASSW wc{}; wc.lpfnWndProc=Proc; wc.hInstance=instance; wc.lpszClassName=L"NexusSmoothMotionDX11"; wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
   RegisterClassW(&wc);
-  HWND hwnd=CreateWindowW(wc.lpszClassName,L"Uplift DX11 Smooth Motion",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
+  HWND hwnd=CreateWindowW(wc.lpszClassName,L"Nexus DX11 Smooth Motion",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
                          80,80,1000,740,nullptr,nullptr,instance,nullptr);
   ShowWindow(hwnd,SW_SHOW);
   ComPtr<ID3D11Device> device; ComPtr<ID3D11DeviceContext> context; ComPtr<IDXGISwapChain> swap;
@@ -178,9 +178,9 @@ int wmain(int argc, wchar_t** argv) {
       report("t="+std::to_string(seconds)+" requested="+std::to_string(requested.load())+" outputs="+std::to_string(outputs)+" unique="+std::to_string(unique)+" presents="+std::to_string(presents));
       report("stage="+std::to_string(stage)+" app_fps="+std::to_string(presents/std::chrono::duration<double>(now-last).count())+" baseline="+std::to_string(baseline));
       csv<<seconds<<','<<requested.load()<<','<<outputs<<','<<unique<<','<<presents<<','<<runtime.Status()<<std::endl;
-      SetWindowTextA(hwnd,("Uplift DX11 | "+runtime.Status()+" | outputs/s "+std::to_string(outputs)).c_str());
+      SetWindowTextA(hwnd,("Nexus DX11 | "+runtime.Status()+" | outputs/s "+std::to_string(outputs)).c_str());
       if(seconds-stage*5>1.5) {
-        const bool valid = uplift::testing::SmoothMotionSample(seconds,stage,presents,outputs,requested) &&
+        const bool valid = nexus::testing::SmoothMotionSample(seconds,stage,presents,outputs,requested) &&
                            (!readback || unique>=outputs*0.9);
         if (!requested && !valid) off_ok=false;
         if (valid) passed[stage]=true;

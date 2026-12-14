@@ -4,7 +4,7 @@
 #include <array>
 #include <utility>
 
-namespace uplift::addon {
+namespace nexus::addon {
 
 // Scoped to one Present interval. Failed or disabled native calls alone never claim the image.
 struct NativeNrFrame {
@@ -26,7 +26,7 @@ struct NativeNrFrame {
   }
   [[nodiscard]] bool NativeOwns() const { return native_applied || GameOwns(); }
   [[nodiscard]] bool CanApplyNative(const void* output) const {
-    // One Uplift temporal chain per primary frame, irrespective of the number of native evaluations.
+    // One Nexus temporal chain per primary frame, irrespective of the number of native evaluations.
     return !native_applied && !GameOwns(output) && !ordinary_dlss_applied;
   }
   [[nodiscard]] bool ReservesGameListRoute() const {
@@ -35,4 +35,4 @@ struct NativeNrFrame {
   [[nodiscard]] NativeNrFrame Close() { return std::exchange(*this, {}); }
 };
 
-}  // namespace uplift::addon
+}  // namespace nexus::addon

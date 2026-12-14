@@ -2,7 +2,7 @@
 
 #include <format>
 
-namespace uplift::gl {
+namespace nexus::gl {
 namespace {
 
 // ReShade's api::format values that DXGI has no number for (reshade_api_format.hpp): r8g8b8x8_unorm and r8g8b8x8_unorm_srgb.
@@ -47,7 +47,7 @@ GLenum InternalFormatOf(DXGI_FORMAT shared) {
 
 std::string BackBufferProblem(const ImageInfo& frame, bool at_present) {
   if (at_present && frame.samples != 1u) {
-    return "Multisampled back buffers need the Uplift technique on OpenGL: NR then runs on ReShade's resolved copy";
+    return "Multisampled back buffers need the Nexus technique on OpenGL: NR then runs on ReShade's resolved copy";
   }
   if (SharedFormatOf(frame.format) == DXGI_FORMAT_UNKNOWN) {
     return std::format("Unsupported back-buffer format (DXGI_FORMAT {})", static_cast<int>(frame.format));
@@ -55,4 +55,4 @@ std::string BackBufferProblem(const ImageInfo& frame, bool at_present) {
   return {};
 }
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

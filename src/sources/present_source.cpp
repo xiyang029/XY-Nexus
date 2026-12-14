@@ -1,6 +1,6 @@
 #include "sources/present_source.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 PresentSource::PresentSource(ID3D12Device* device, nr::Session& session, nr::Timeline& timeline)
     : pipeline_(device, session, timeline) {}
@@ -23,4 +23,4 @@ uint64_t PresentSource::HeldBytes() const {
   return pipeline_.HeldBytes();
 }
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

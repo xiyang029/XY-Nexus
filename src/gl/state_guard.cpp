@@ -1,6 +1,6 @@
 #include "gl/state_guard.hpp"
 
-namespace uplift::gl {
+namespace nexus::gl {
 
 DefaultFramebufferGuard::DefaultFramebufferGuard(const Functions& gl) : gl_(gl) {
   gl_.GetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_binding_);
@@ -30,4 +30,4 @@ DefaultFramebufferGuard::~DefaultFramebufferGuard() {
   }
 }
 
-}  // namespace uplift::gl
+}  // namespace nexus::gl

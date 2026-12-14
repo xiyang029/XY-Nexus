@@ -8,7 +8,7 @@
 #include "look/look_math.hpp"
 #include "nr/types.hpp"
 
-namespace uplift::sources {
+namespace nexus::sources {
 
 inline constexpr size_t LATER_PASSES = nr::MAX_PASSES - 1u;
 
@@ -81,4 +81,4 @@ struct LookPlan {
 // Optional shaping surfaces; the required change field belongs to the main processing set.
 [[nodiscard]] LookPlan PlanLook(const LookConfig& config, nr::Size image, bool look_loads);
 
-}  // namespace uplift::sources
+}  // namespace nexus::sources

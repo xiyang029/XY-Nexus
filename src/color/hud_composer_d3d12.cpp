@@ -9,7 +9,7 @@
 #include "hud_compose_ps.h"
 #include "nr/log.hpp"
 
-namespace uplift::color {
+namespace nexus::color {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -176,10 +176,10 @@ bool HudComposerD3D12::EnsureRing(ID3D12Resource* back_buffer, uint64_t present_
   bool made = true;
   for (Slot& slot : ring->slots) {
     slot.n = std::make_shared<Image>();
-    slot.n->resource = MakeImage(device_.Get(), wanted, wanted.Format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, N_REST_STATE, L"Uplift HUD-less N");
+    slot.n->resource = MakeImage(device_.Get(), wanted, wanted.Format, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, N_REST_STATE, L"Nexus HUD-less N");
     made = made && slot.n->resource;
   }
-  ring->final_copy = MakeImage(device_.Get(), wanted, info->copy_format, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, L"Uplift HUD-less F");
+  ring->final_copy = MakeImage(device_.Get(), wanted, info->copy_format, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, L"Nexus HUD-less F");
   made = made && ring->final_copy;
   if (!made) {
     if (!std::exchange(allocation_warned_, true)) {
@@ -377,4 +377,4 @@ void HudComposerD3D12::Destroy() {
   begun_ = false;
 }
 
-}  // namespace uplift::color
+}  // namespace nexus::color

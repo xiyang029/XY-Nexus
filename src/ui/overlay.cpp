@@ -19,7 +19,7 @@
 #include "text/hudless_messages.hpp"
 #include "ui/overlay_widgets.hpp"
 
-namespace uplift::ui {
+namespace nexus::ui {
 namespace {
 
 // The tooltip line of a highlighted option while the highlight is not the stored preference (what runs differs from what ReShade.ini holds).
@@ -471,8 +471,8 @@ bool DrawMotionRow(const OverlayView& view, Settings* settings, OverlayState* st
       "No motion vectors, anywhere.",
       "The game's own DLSS motion vectors: bound directly inside the frame, and copied for Present when "
       "NR stage is Present.",
-      "iMMERSE Launchpad on, and Uplift.fx's Uplift technique below it. The presented image only.",
-      "LumeniteFX's Kernel on, and Uplift.fx's Uplift technique below it. The presented image only. Auto uses Launchpad when both are on.",
+      "iMMERSE Launchpad on, and Nexus.fx's Nexus technique below it. The presented image only.",
+      "LumeniteFX's Kernel on, and Nexus.fx's Nexus technique below it. The presented image only. Auto uses Launchpad when both are on.",
   };
   std::array<std::string_view, 4> why = {};
   for (size_t index = 0u; index < why.size(); ++index) {
@@ -836,7 +836,7 @@ bool DrawPanelHeader(OverlayState* state) {
   const float close_x = at.x + width - cross;
   const float title_limit = close_x - style::RowGap();
   ImGui::PushFont(PanelBoldFont(), ImGui::GetStyle().FontSizeBase * style::tokens::kTitleScale);
-  const std::string title = widgets::Ellipsize(gui::Display("GITC Uplift").c_str(), title_limit - at.x);
+  const std::string title = widgets::Ellipsize(gui::Display("XY Nexus").c_str(), title_limit - at.x);
   widgets::DrawAlignedText(draw, {at.x, center_y}, style::ToU32(style::tokens::kTextPrimary), title.c_str(), false);
   ImGui::PopFont();
   gui::SetCursorScreenPos(ImVec2(close_x, at.y + (height - cross) * 0.5f));
@@ -1107,7 +1107,7 @@ bool DrawLayersTab(const OverlayView& view, Settings* settings, OverlayState* st
 bool DrawLookTab(const OverlayView& view, Settings* settings, OverlayState* state) {
   bool changed = false;
   // MaskBlendMode is not drawn: it only takes effect when a game ControlMask is bound, which no
-  // Uplift pass does, so the row would be a dead control. The INI key stays (the schema still loads it).
+  // Nexus pass does, so the row would be a dead control. The INI key stays (the schema still loads it).
   changed |= DrawStageRow(view, settings, state);
   changed |= DrawSetupGroups(view, settings, state);
   changed |= DrawLookGroups(view, settings, state);
@@ -1251,9 +1251,9 @@ void DrawRuntimeDiagnostics(const OverlayView& view, const Settings& settings, O
   DrawFgActivity(view, settings, state);
   const double intermediates_mib = static_cast<double>(view.intermediate_bytes) / BYTES_PER_MIB;
   const std::string vram = view.runtime_bytes
-      ? std::format("VRAM: NR runtime {:.0f} MiB, Uplift intermediates {:.0f} MiB",
+      ? std::format("VRAM: NR runtime {:.0f} MiB, Nexus intermediates {:.0f} MiB",
                     static_cast<double>(*view.runtime_bytes) / BYTES_PER_MIB, intermediates_mib)
-      : std::format("VRAM: Uplift intermediates {:.0f} MiB", intermediates_mib);
+      : std::format("VRAM: Nexus intermediates {:.0f} MiB", intermediates_mib);
   widgets::SecondaryWrapped(vram.c_str());
 }
 
@@ -1431,7 +1431,7 @@ bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState
   {
     style::StyleScope window;
     window.Var(ImGuiStyleVar_Alpha, intro_eased);
-    const bool visible = gui::Begin("GITC Uplift###UpliftPanel", nullptr,
+    const bool visible = gui::Begin("XY Nexus###NexusPanel", nullptr,
                                     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove
                                         | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings
                                         | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -1470,4 +1470,4 @@ void OpenPanel(OverlayState* state) {
   state->panel_open = true;
 }
 
-}  // namespace uplift::ui
+}  // namespace nexus::ui
