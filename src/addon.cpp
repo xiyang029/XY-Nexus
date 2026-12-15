@@ -4187,8 +4187,9 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
                                                   view.dlss_render.width, view.dlss_render.height,
                                                   view.dlss_output.width, view.dlss_output.height);
           view.rr_live_line = (rr ? ui::FormatRrLive(name_of("RayReconstructionPreset", rr_choice)) : std::string());
-          view.fg_live_line =
-              ui::FormatFgPresetLive(name_of("DLSSFGPreset", static_cast<uint32_t>(state.settings.fg_preset)), fg.switching);
+          if (fg_mode != addon::streamline::FgMode::OFF && !fg.panel_fg_off_active && !fg.switching) {
+            view.fg_live_line = ui::FormatFgPresetLive(addon::LiveFgPreset(hud_tick));
+          }
           view.fg_multiplier_line = ui::FormatMultiplierLive(fg.dynamic, fg.multiplier, fg.panel_multiplier,
                                                             FgMultiplierChoice(state.settings.fg_multiplier));
           view.dynamic_mfg_line = ui::FormatDynamicMfgLive({

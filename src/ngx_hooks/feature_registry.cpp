@@ -85,12 +85,13 @@ void FeatureRegistry::OnRelease(const NVSDK_NGX_Handle* handle) {
   not_adopted_.erase(handle);  // the core may hand the handle out again
 }
 
-void FeatureRegistry::OnEvaluate(const NVSDK_NGX_Handle* handle, std::chrono::steady_clock::time_point when) {
+FeatureKind FeatureRegistry::OnEvaluate(const NVSDK_NGX_Handle* handle, std::chrono::steady_clock::time_point when) {
   const std::unique_lock lock(mutex_);
   const auto found = features_.find(handle);
-  if (found == features_.end()) return;
+  if (found == features_.end()) return FeatureKind::OTHER;
   FeatureRecord& record = found->second;
-  switch (KindOf(record.feature)) {
+  const auto kind = KindOf(record.feature);
+  switch (kind) {
     case FeatureKind::UPSCALER: {
       if (when <= record.last_active) break;  // a racing thread's older stamp never moves the record back
       const std::chrono::steady_clock::duration gap = when - record.last_active;
@@ -104,6 +105,7 @@ void FeatureRegistry::OnEvaluate(const NVSDK_NGX_Handle* handle, std::chrono::st
     case FeatureKind::FRAME_GENERATION:
     case FeatureKind::OTHER:            break;
   }
+  return kind;
 }
 
 std::optional<std::chrono::steady_clock::time_point> FeatureRegistry::LastEvaluated(FeatureKind kind) const {

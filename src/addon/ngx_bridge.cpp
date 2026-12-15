@@ -314,7 +314,10 @@ void NgxBridge::AfterEvaluate(ngx_hooks::NgxApi api, ID3D12GraphicsCommandList* 
                               const NVSDK_NGX_Parameter* parameters, NVSDK_NGX_Result result, bool original_ran) {
   // Every API's evaluate of a feature the game created, whatever watches: an upscaler's activity, which MainHandle reads, and the foreign NR
   // producer's liveness (ForeignNr = Yield). The registry's exclusive lock, for one lookup and one store.
-  if (NVSDK_NGX_SUCCEED(result)) registry_.OnEvaluate(handle);
+  if (NVSDK_NGX_SUCCEED(result) && registry_.OnEvaluate(handle) == ngx_hooks::FeatureKind::FRAME_GENERATION) {
+    // A replacement (e.g. XeFG) also reports success, but did not run DLSS-G.
+    NoteFgPresetEvaluate(original_ran);
+  }
   // The process's first game DLSS evaluate is summarised once, whatever watches; one relaxed load from then on.
   if (!summary_logged_.load(std::memory_order_relaxed) && NVSDK_NGX_SUCCEED(result) && parameters != nullptr) {
     NoteFirstEvaluate(api, list, handle, *parameters);

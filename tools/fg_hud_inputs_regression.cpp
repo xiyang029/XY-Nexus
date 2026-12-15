@@ -658,7 +658,14 @@ void FgPresetRestore() {
   Check(addon::CachedReaderDetour(addon::FG_PRESET_ID, &value)
         && value == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_B,
         "forced preset was not served by the real reader wrapper");
+  Check(ui::FormatFgPresetLive(LiveFgPreset(GetTickCount64())).empty(), "idle FG displayed a preset");
+  NoteFgPresetEvaluate(true);
+  Check(LiveFgPreset(GetTickCount64() + 1001u).empty(), "idle timeout retained a stale preset");
+  NoteFgPresetEvaluate(false);
+  Check(LiveFgPreset(GetTickCount64()).empty(), "replacement FG displayed a DLSS-G preset");
+  NoteFgPresetEvaluate(true);
   SetFgPresetDesired(static_cast<uint32_t>(ui::FgPresetOverride::GAME));
+  Check(LiveFgPreset(GetTickCount64()) == "B", "panel change replaced the running preset");
   const auto resets = FgPresetResets();
   const auto before = submitted.size();
   FgPresetTick();
@@ -666,6 +673,7 @@ void FgPresetRestore() {
         && !(submitted.back().flags & sl::DLSSGFlags::eRetainResourcesWhenOff),
         "B to Game did not submit real Off for model recreation");
   NotifyFgQuiescent();
+  Check(LiveFgPreset(GetTickCount64()).empty(), "released FG retained a preset");
   Check(slot[0] == nullptr && slot[1] == configuration.get() && FgPresetResets() == resets + 1u,
         "Game restoration did not reset the validated provider configuration");
   FgPresetTick();
@@ -674,6 +682,13 @@ void FgPresetRestore() {
   Check(addon::CachedReaderDetour(addon::FG_PRESET_ID, &value)
         && value == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_A,
         "Game restoration did not preserve the original provider preset");
+  NoteFgPresetEvaluate(true);
+  Check(LiveFgPreset(GetTickCount64()) == "A", "driver preset was lost in Game mode");
+  native_preset_found = false;
+  Check(!addon::CachedReaderDetour(addon::FG_PRESET_ID, &value), "failed preset read reported success");
+  native_preset_found = true;
+  NoteFgPresetEvaluate(true);
+  Check(LiveFgPreset(GetTickCount64()).empty(), "failed read retained the previous preset");
   const auto after = submitted.size();
   for (unsigned i = 0u; i < 3u; ++i) FgPresetTick();
   Check(submitted.size() == after, "completed Game restoration kept draining every Present");
@@ -681,6 +696,7 @@ void FgPresetRestore() {
   // Switch forward again, then reject a reset. Timeout must resume FG and avoid a drain loop.
   slot[0] = &configuration->object;
   SetFgPresetDesired(static_cast<uint32_t>(ui::FgPresetOverride::C));
+  Check(ui::FormatFgPresetLive(LiveFgPreset(GetTickCount64())).empty(), "HUD fell back to the panel preset");
   FgPresetTick();
   Check(Draining(), "Game to C did not request model recreation");
   NotifyFgQuiescent();

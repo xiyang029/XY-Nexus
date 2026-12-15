@@ -513,10 +513,9 @@ std::string FormatRrLive(const std::string& preset_name) {
   return std::format("Ray Reconstruction: selected preset {}", preset_name);
 }
 
-std::string FormatFgPresetLive(const std::string& preset_name, bool pending_drain) {
+std::string FormatFgPresetLive(std::string_view preset_name) {
   if (preset_name.empty()) return {};
-  if (pending_drain) return std::format("Frame generation model: selected {} (switch in progress)", preset_name);
-  return std::format("Frame generation model: selected {}", preset_name);
+  return std::format("Frame generation preset read by DLSS-G: {}", preset_name);
 }
 
 std::string FormatMultiplierLive(bool dynamic, uint32_t multiplier, bool panel_multiplier, uint32_t panel_choice) {

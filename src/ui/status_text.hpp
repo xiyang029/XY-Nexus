@@ -267,11 +267,11 @@ struct StatusView {
 // The DLSS / Reflex card's status block: observed runtime state and explicitly named preset selections.
 // Each returns an empty string when it has nothing to say, and each is ONE format string
 // (Localize matches whole lines, never a concatenation).
-// Preset names describe the panel's selection, not proof of a backend model change.
+// SR/RR preset names describe the panel's selection, not proof of a backend model change.
 [[nodiscard]] std::string FormatDlssLive(const std::string& mode_name, const std::string& preset_name, uint32_t render_width,
                                         uint32_t render_height, uint32_t output_width, uint32_t output_height);
 [[nodiscard]] std::string FormatRrLive(const std::string& preset_name);
-[[nodiscard]] std::string FormatFgPresetLive(const std::string& preset_name, bool pending_drain);
+[[nodiscard]] std::string FormatFgPresetLive(std::string_view preset_name);
 [[nodiscard]] std::string FormatMultiplierLive(bool dynamic, uint32_t multiplier, bool panel_multiplier, uint32_t panel_choice);
 struct HudInputsFacts {
   bool wanted = false, streamline = false, off_applied = false, refused = false, unsupported = false;

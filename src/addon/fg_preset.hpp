@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 namespace nexus::addon {
 
@@ -30,6 +31,10 @@ namespace nexus::addon {
 // Game follows the game/driver; A/B/C select their corresponding presets (C is DLSS-G 310.9.16+'s
 // "performance mode"; older providers ignore it). Pushed by the add-on at init and on SaveAndApply.
 void SetFgPresetDesired(uint32_t preset);
+
+// Only report a known provider read followed by a recent successful native DLSS-G evaluate.
+void NoteFgPresetEvaluate(bool native);
+[[nodiscard]] std::string_view LiveFgPreset(uint64_t now_ms);
 
 // Installs the DRS read hooks when nvapi64.dll is in the process (cheap once-flagged polls; call
 // from the add-on's PollHooks). Never throws; a failed install latches and is logged once.

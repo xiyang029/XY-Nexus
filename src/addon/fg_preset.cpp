@@ -49,13 +49,12 @@ constexpr uint32_t NativeFgPreset(uint32_t choice) {
   }
 }
 
-constexpr bool IsForcedFgPreset(uint32_t preset) {
+constexpr std::string_view FgPresetName(uint32_t preset) {
   switch (preset) {
-    case NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_A:
-    case NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_B:
-    case NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_C:
-      return true;
-    default: return false;
+    case NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_A: return "A";
+    case NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_B: return "B";
+    case NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_C: return "C";
+    default: return {};
   }
 }
 
@@ -80,6 +79,9 @@ struct OriginalFgSetting {
   bool found;
   uint32_t preset;
 };
+// Separate from switch bookkeeping: Game can also supply an explicit driver preset.
+std::atomic<uint32_t> g_provider_preset{NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_OFF};
+std::atomic<uint64_t> g_native_fg_ms{0};
 std::mutex g_original_settings_mutex;
 std::unordered_map<HMODULE, OriginalFgSetting> g_original_settings;
 
@@ -161,9 +163,10 @@ bool __cdecl CachedReaderDetour(uint32_t id, uint32_t* value) {
   const auto original = reinterpret_cast<bool (__cdecl*)(uint32_t, uint32_t*)>(g_reader_original.load(std::memory_order_acquire));
   if (original == nullptr) return false;
   bool result = original(id, value);
+  if (id != FG_PRESET_ID) return result;
   const uint32_t desired = g_desired.load(std::memory_order_relaxed);
-  if (result && id == FG_PRESET_ID && value != nullptr) {
-    if (IsForcedFgPreset(desired)) {
+  if (result && value) {
+    if (!FgPresetName(desired).empty()) {
       *value = desired;
       g_last_served.store(desired, std::memory_order_relaxed);
     } else if (const auto native = OriginalSetting(g_reader_target.load(std::memory_order_acquire))) {
@@ -171,20 +174,17 @@ bool __cdecl CachedReaderDetour(uint32_t id, uint32_t* value) {
       if (native->found) *value = native->preset;
     }
   }
-  // Diagnostics: what this read answered, at most once a second, so a rebuild that asks again shows
-  // up as another line. It runs after the rewrite, so `value given` is what the provider sees.
-  if (id == FG_PRESET_ID) {
-    static std::atomic<uint64_t> reported_ms{0};
-    const uint64_t now = GetTickCount64();
-    uint64_t last = reported_ms.load(std::memory_order_relaxed);
-    if (now - last >= 1000u
-        && reported_ms.compare_exchange_strong(last, now, std::memory_order_relaxed)) {
-      nr::Logf(nr::LogLevel::INFO,
-               "the FG preset override answered the provider's cached preset read: cache hit {}, value given {}, panel {}, last served {}, caller {}",
-               result, value == nullptr ? 0u : *value, desired,
-               g_last_served.load(std::memory_order_relaxed),
-               reinterpret_cast<void*>(_ReturnAddress()));
-    }
+  const uint32_t served = result && value ? *value : NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_OFF;
+  g_native_fg_ms.store(0u, std::memory_order_relaxed);
+  g_provider_preset.store(served, std::memory_order_relaxed);
+
+  static std::atomic<uint64_t> reported_ms{0};
+  const uint64_t now = GetTickCount64();
+  uint64_t last = reported_ms.load(std::memory_order_relaxed);
+  if (now - last >= 1000u && reported_ms.compare_exchange_strong(last, now, std::memory_order_relaxed)) {
+    nr::Logf(nr::LogLevel::INFO,
+             "the FG preset override answered the provider's cached preset read: cache hit {}, value given {}, panel {}, last served {}, caller {}",
+             result, served, desired, g_last_served.load(std::memory_order_relaxed), reinterpret_cast<void*>(_ReturnAddress()));
   }
   return result;
 }
@@ -473,7 +473,8 @@ NvAPI_Status FilterRead(const void* caller, uint32_t id, NvAPI_Status result, Dr
                setting != nullptr ? setting->settingId : 0u, setting != nullptr ? setting->settingType : 0u);
     }
   }
-  if (id != FG_PRESET_ID || !IsForcedFgPreset(desired) || setting == nullptr) return result;
+  const auto preset_name = FgPresetName(desired);
+  if (id != FG_PRESET_ID || preset_name.empty() || setting == nullptr) return result;
   if (!CompatibleRead(result, *setting)) return result;
   RememberOriginalSetting(caller, g_reader_target.load(std::memory_order_acquire), result, *setting);
   OverrideRead(*setting, desired);
@@ -484,8 +485,7 @@ NvAPI_Status FilterRead(const void* caller, uint32_t id, NvAPI_Status result, Dr
   static std::atomic<bool> logged{false};
   if (!logged.exchange(true)) {
     nr::Logf(nr::LogLevel::INFO, "the FG preset override rewrote the driver's answer ({}); it lands at the game's next DLSS-FG create",
-             (desired == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_A ? "A"
-              : desired == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_B ? "B" : "C"));
+             preset_name);
   }
   return NVAPI_OK;
 }
@@ -530,6 +530,16 @@ NvAPI_Status __cdecl PublicGetSettingDetour(void* session, void* profile, uint32
 std::atomic<uint32_t> g_install{0};  // 0 = not tried, 1 = hooked, 2 = failed (nvapi64 absent counts as retryable)
 
 }  // namespace
+
+void NoteFgPresetEvaluate(bool native) {
+  g_native_fg_ms.store(native ? GetTickCount64() : 0u, std::memory_order_release);
+}
+
+std::string_view LiveFgPreset(uint64_t now_ms) {
+  const auto last = g_native_fg_ms.load(std::memory_order_acquire);
+  if (!last || (now_ms > last && now_ms - last > 1000u)) return {};
+  return FgPresetName(g_provider_preset.load(std::memory_order_relaxed));
+}
 
 void SetFgPresetDesired(uint32_t preset) {
   const uint32_t native = NativeFgPreset(preset);
@@ -643,6 +653,7 @@ void InstallFgPresetHook() {
 }
 
 void NotifyFgQuiescent() {
+  g_native_fg_ms.store(0u, std::memory_order_release);
   void** const slot = g_config_slot.load(std::memory_order_acquire);
   const uint32_t desired = g_desired.load(std::memory_order_relaxed);
   if (slot == nullptr || desired == g_last_served.load(std::memory_order_relaxed)) return;
@@ -684,6 +695,7 @@ void NotifyFgQuiescent() {
   if (InterlockedCompareExchangePointer(reinterpret_cast<void* volatile*>(slot), nullptr, object) == object) {
     // The cache is empty. On the next create the reader serves the chosen forced preset, or
     // leaves the provider's original game/driver answer untouched when returning to Game.
+    g_provider_preset.store(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_OFF, std::memory_order_relaxed);
     g_last_served.store(NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_OFF, std::memory_order_relaxed);
     g_resets.fetch_add(1u, std::memory_order_release);
     nr::Logf(nr::LogLevel::INFO, "the FG preset override reset the provider's cached configuration; the next FG create rebuilds it with the panel's choice");

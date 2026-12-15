@@ -78,7 +78,7 @@ class FeatureRegistry {
   // starts a new run after a gap over DLSS_IDLE_MINIMUM (MainHandle); a `when` no later than the record's changes nothing. A registered NEURAL_RENDERING feature's is
   // kept for LastEvaluated (Nexus never registers its own NR). Any other handle, known or not, is ignored. Any game thread may call it; it takes
   // the exclusive lock, since it writes a record.
-  void OnEvaluate(const NVSDK_NGX_Handle* handle, std::chrono::steady_clock::time_point when = std::chrono::steady_clock::now());
+  FeatureKind OnEvaluate(const NVSDK_NGX_Handle* handle, std::chrono::steady_clock::time_point when = std::chrono::steady_clock::now());
   // When a registered NEURAL_RENDERING feature last evaluated; nullopt when none has. A release keeps the time (the reader ages it out), and so
   // does a core shutdown. Limit: a feature the game created before Nexus's hooks were installed is never registered, so its
   // evaluations are not seen. Other kinds read as nullopt (an upscaler's activity is its record's).

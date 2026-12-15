@@ -25,7 +25,7 @@ struct OverlayView {
   // it (ui/status_text.hpp's FormatXLive). Empty lines are left out.
   std::string dlss_live_line;       // the mode, its preset, and a driver override that wins over it
   std::string rr_live_line;         // Ray Reconstruction's preset, when the game runs RR
-  std::string fg_live_line;         // the frame-generation model preset, and whether it landed live
+  std::string fg_live_line;         // preset read by an active DLSS-G provider
   std::string added_fg_line;
   bool game_owns_fg = false;
   std::string fg_hud_inputs_line;
