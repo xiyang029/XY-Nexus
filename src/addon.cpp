@@ -30,7 +30,6 @@
 #include "addon/bridge_strikes.hpp"
 #include "addon/streamline_present.hpp"
 #include "smooth_motion/runtime.hpp"
-#include "addon/smooth_motion_profile.hpp"
 #include "addon/before_fg_device.hpp"
 #include "addon/before_fg_dx12.hpp"
 #include "addon/before_fg_report.hpp"
@@ -409,7 +408,6 @@ class AddonRouting final : public addon::NgxRouting {
 struct AddonState {
   nexus::smooth_motion::Runtime smooth_motion;
   std::string smooth_motion_logged_status;
-  addon::SmoothMotionProfile smooth_motion_profile;
   std::shared_mutex mutex;
   std::shared_mutex queue_mutex;
   struct QueueRecord { api::command_queue* queue; api::device* device; };
@@ -578,22 +576,10 @@ void PushPresetGates(AddonState& state, const ui::Settings& settings) {
 
 void StartPresentationObservation();
 
-void LogSmoothMotionError(const AddonState& state) {
-  if (const int error = state.smooth_motion_profile.Error())
-    nr::Logf(nr::LogLevel::INFO, "Smooth Motion DRS mode {} failed ({})", state.settings.smooth_motion_mode, error);
-}
-
-void RequestSmoothMotion(AddonState& state) {
-  const auto mode = static_cast<nexus::smooth_motion::Mode>(state.settings.smooth_motion_mode);
-  state.smooth_motion_profile.Request(state.game_exe_path, mode, state.config);
-  LogSmoothMotionError(state);
-}
-
 // After the overlay or the hotkey changed a setting.
 void SaveAndApply(AddonState* state) {
   state->settings = ui::Sanitized(state->settings);
   ui::SaveSettings(state->settings, &state->config);
-  RequestSmoothMotion(*state);
   {
     // Preserve other early addons. ReShade stores this list separated by NULs.
     size_t size = 0;
@@ -2220,10 +2206,6 @@ void BeforeFgInitDevice(api::device* device) {
     if (t_holds_lock_for_nr) return;  // Nexus's private D3D12 device.
     const auto graphics = device->get_api();
     if (graphics != api::device_api::d3d11 && graphics != api::device_api::d3d12 && graphics != api::device_api::vulkan) return;
-    {
-      const std::unique_lock lock(g_state->mutex);
-      RequestSmoothMotion(*g_state);
-    }
     if (graphics == api::device_api::d3d11) return;
     if (graphics == api::device_api::d3d12) {
       nexus::fg_host::PrepareHost();
@@ -2977,7 +2959,6 @@ void OnPresent(api::command_queue* queue, api::swapchain* swapchain, const api::
     const HoldsLockForNr holds;
     AddonState& state = *g_state;
 
-    if (state.smooth_motion_profile.Poll(state.game_exe_path, state.config)) LogSmoothMotionError(state);
     addon::host::PollEnabled(state, now);
     // Collect tags for Before FG correction, including the forced-Off case while the game still requests FG.
     state.bridge.SetHideHudless(state.settings.hide_hudless);
@@ -3964,18 +3945,17 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
     const auto now = std::chrono::steady_clock::now();
     ui::OverlayView view = {.status_line = "OFF", .last_key_pressed = runtime->last_key_pressed()};
     view.game_owns_fg = nexus::fg_host::GameOwnsFrameGeneration();
-    if (state.settings.smooth_motion_mode != 0u) {
-      view.smooth_motion_line = ui::Localize(state.settings.language,
-          (runtime->get_device()->get_api() == api::device_api::d3d11 || runtime->get_device()->get_api() == api::device_api::d3d12 || runtime->get_device()->get_api() == api::device_api::vulkan)
-              ? state.smooth_motion.Status() : std::string("Smooth Motion: Nexus live control for this API is not implemented yet"));
+    const auto smooth_mode = static_cast<nexus::smooth_motion::Mode>(state.settings.smooth_motion_mode);
+    const std::string_view smooth_status = state.smooth_motion.Status();
+    const bool smooth_hook_installed = nexus::smooth_motion::Installed();
+    if (smooth_hook_installed && smooth_mode == nexus::smooth_motion::Mode::DRIVER) {
+      // Driver mode leaves the enabled driver feature in control.
+      view.smooth_motion_line = ui::Localize(state.settings.language, "Smooth Motion: On");
+    } else if (smooth_hook_installed &&
+               (smooth_status == "Smooth Motion: On" || smooth_status == "Smooth Motion: Off")) {
+      view.smooth_motion_line = ui::Localize(state.settings.language, smooth_status);
     }
-    if (state.smooth_motion_profile.Pending()) {
-      view.smooth_motion_line = ui::Localize(state.settings.language, "Smooth Motion: saving NVIDIA profile");
-    } else if (const int error = state.smooth_motion_profile.Error()) {
-      view.smooth_motion_line = ui::Localize(state.settings.language, "Smooth Motion: DRS sync failed") +
-                                std::format(" ({})", error);
-    }
-    if (state.settings.add_frame_generation || view.game_owns_fg) view.added_fg_line = ui::Localize(state.settings.language, nexus::fg_host::Status());
+    if (state.settings.add_frame_generation && !view.game_owns_fg) view.added_fg_line = ui::Localize(state.settings.language, nexus::fg_host::Status());
     const auto found = state.devices.find(runtime->get_device());
     const api::device_api overlay_device_api = runtime->get_device()->get_api();
     // On Vulkan, Before upscaling and After DLSS are explicit choices, offered where native NR can run.
@@ -4173,25 +4153,23 @@ void OnReshadeOverlay(api::effect_runtime* runtime) {
           };
           view.fg_hud_inputs_line = ui::FormatHudInputsLive(hud_inputs);
           view.fg_hud_tags_line = ui::FormatHudInputsTags(hud_inputs);
+          const bool rr = (observed_feature && *observed_feature == NVSDK_NGX_Feature_RayReconstruction);
           const auto name_of = [](std::string_view key, uint32_t value) {
             const auto* row = ui::FindSetting(key);
             return std::string(row && value != 0u && value < row->choices.size() ? row->choices[value] : std::string_view());
           };
-          const bool rr = (observed_feature && *observed_feature == NVSDK_NGX_Feature_RayReconstruction);
-          // The panel's choice for the mode the game runs in (RR has one choice for every mode).
           const int mode = view.dlss_preset_mode;
-          const uint32_t sr_choice = (mode >= 0 && static_cast<size_t>(mode) < state.settings.dlss_presets.size()
-              ? static_cast<uint32_t>(state.settings.dlss_presets[static_cast<size_t>(mode)]) : 0u);
-          const uint32_t rr_choice = static_cast<uint32_t>(state.settings.rr_preset);
-          view.dlss_live_line = ui::FormatDlssLive(view.dlss_mode_name, (rr ? std::string() : name_of("DLSSPresetDLAA", sr_choice)),
+          const uint32_t choice = rr ? static_cast<uint32_t>(state.settings.rr_preset)
+              : (mode >= 0 && static_cast<size_t>(mode) < state.settings.dlss_presets.size()
+                     ? static_cast<uint32_t>(state.settings.dlss_presets[static_cast<size_t>(mode)]) : 0u);
+          const std::string model = name_of(rr ? "RayReconstructionPreset" : "DLSSPresetDLAA", choice);
+          view.dlss_live_line = ui::FormatDlssLive(view.dlss_mode_name, model, rr,
                                                   view.dlss_render.width, view.dlss_render.height,
                                                   view.dlss_output.width, view.dlss_output.height);
-          view.rr_live_line = (rr ? ui::FormatRrLive(name_of("RayReconstructionPreset", rr_choice)) : std::string());
-          if (fg_mode != addon::streamline::FgMode::OFF && !fg.panel_fg_off_active && !fg.switching) {
-            view.fg_live_line = ui::FormatFgPresetLive(addon::LiveFgPreset(hud_tick));
-          }
+          const std::string_view fg_model = (fg_mode != addon::streamline::FgMode::OFF && !fg.panel_fg_off_active && !fg.switching)
+              ? addon::LiveFgPreset(hud_tick) : std::string_view{};
           view.fg_multiplier_line = ui::FormatMultiplierLive(fg.dynamic, fg.multiplier, fg.panel_multiplier,
-                                                            FgMultiplierChoice(state.settings.fg_multiplier));
+                                                            FgMultiplierChoice(state.settings.fg_multiplier), fg_model);
           view.dynamic_mfg_line = ui::FormatDynamicMfgLive({
               .wanted = fg.dynamic_wanted && !fg.panel_fg_off_wanted,
               .in_force = fg.dynamic,
@@ -4622,11 +4600,6 @@ extern "C" __declspec(dllexport) bool AddonInit(HMODULE addon_module, HMODULE re
 
 extern "C" __declspec(dllexport) void AddonUninit(HMODULE addon_module, HMODULE reshade_module) {
   if (!g_state || g_process_exiting.load(std::memory_order_acquire)) return;
-  // The last Present may have queued a save. Finish it while ReShade still owns the config.
-  {
-    const std::unique_lock lock(g_state->mutex);
-    g_state->smooth_motion_profile.Drain(g_state->game_exe_path, g_state->config);
-  }
   // With the NGX hooks running Nexus is pinned: its detours and events live as long as the process,
   // so it stays registered (ReShade 6.5.1+ keeps it; older versions keep its events, not its tab).
   // The Vulkan, Streamline and Reflex hooks also keep their detours and events for the process.

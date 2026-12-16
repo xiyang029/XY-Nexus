@@ -10,7 +10,7 @@
 - [FG Off 与 UI 校正](fg-off-ui-correction.md)：持久化值、HUD 路由、合成、资源寿命和 GPU 诊断。
 - [原生 NR 模式与验证](native-nr-replacement-testing.md)：Parameters / After / Replace、严格输入策略、Streamline ABI 及验证命令。
 - [XMX 运行说明](xmx-runtime.md)：运行库要求、DLSS-G 参数、输入尺寸、CUDA/DXIL 路径、移植决策及验证入口。
-- [Smooth Motion](../README.md#smooth-motion) 介绍 DRS 启动配置、实时开关和旧版 Vulkan Layer 的卸载方式。
+- [Smooth Motion](../README.md#smooth-motion) 介绍实时开关、驱动端启用方式和旧版 Vulkan Layer 的卸载方式。
 - [XeMFG 构建输入](xmx-build-inputs.md)：获取、校验、离线缓存和构建来源记录。
 
 ## 维护决策与实验

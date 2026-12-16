@@ -46,7 +46,7 @@ For an external NR mask, enable the technique in `NexusMask.fx`. Nexus automatic
 
 ## Profiles
 
-Open the **Profiles** tab. Choose the groups to save and use **Save as** to create a named INI file in `XY-Nexus/Profiles` beside the add-on. NR look (including layers and face masks) and DLSS / Reflex are selected by default. Frame generation includes FG, XMX and Smooth Motion. Smooth Motion can change the game's NVIDIA driver profile.
+Open the **Profiles** tab. Choose the groups to save and use **Save as** to create a named INI file in `XY-Nexus/Profiles` beside the add-on. NR look (including layers and face masks) and DLSS / Reflex are selected by default. Frame generation includes FG, XMX and Smooth Motion.
 
 **Load** applies all groups stored in the selected file. **Undo load** restores those groups once during the current session. The profile list marks the active profile as **Modified** when its settings change. **Overwrite** replaces the selected file with the currently checked groups. Overwrite and delete require confirmation. Rename or refresh the list to manage shared profiles. Hotkeys, paths, placement, language and safety settings stay local.
 
@@ -61,11 +61,9 @@ XMX is a separate D3D12 frame-generation option. It requires user-supplied `libx
 
 ## Smooth Motion
 
-The 64-bit DLSS / Reflex tab saves On or Off in the game's NVIDIA DRS profile for DX11, DX12 and Vulkan. This affects every executable sharing that profile. Save On and restart once if NvPresent is missing. With an active wrapper, On and Off also switch live. Save Off to prevent loading on the next launch.
+The 64-bit DLSS / Reflex tab switches Smooth Motion live for DX11, DX12 and Vulkan when the driver runtime and wrapper are active. Select Driver to return control to the driver. These choices are saved locally in Nexus and do not modify the NVIDIA driver profile.
 
-Profile changes save in the background. If you switch several times during a save, only the last pending choice is applied afterward. Wait for the saving message to clear and check for errors before restarting or uninstalling.
-
-Select Driver before uninstalling to stop live control and restore the previous values saved in ReShade.ini. Driver 621.47 rejects deletion of the two private settings. Previously absent values become explicit defaults (Off and all three APIs), and newly created profiles remain in place.
+If NvPresent is missing, enable Smooth Motion for the game in the NVIDIA app and restart the game. Manage startup behavior and any previously written driver profile settings there as well.
 
 Vulkan uses the driver's native integration. When upgrading from the old Nexus Vulkan layer, unregister only its `gitc-smooth-motion-vulkan.json` entry under `Software\Khronos\Vulkan\ImplicitLayers` (HKCU or HKLM) and remove its companion DLL, manifest and `smooth-motion-vulkan.ini`.
 

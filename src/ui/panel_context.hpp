@@ -16,7 +16,7 @@ struct PanelInput {
   float width, height, dt, mouse_x, mouse_y, wheel_x, wheel_y;
   bool mouse_down[5];
   bool mouse_released[5];
-  bool ctrl, shift, alt, super, focused;
+  bool ctrl, shift, alt, super, focused, cursor_visible;
   std::span<const bool> keys;
   std::span<const unsigned short> characters;
 };

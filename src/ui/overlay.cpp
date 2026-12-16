@@ -202,7 +202,6 @@ bool DrawRow(const SettingDescriptor& descriptor, const OverlayView& view, Setti
   const std::string_view white_unavailable = DiffuseWhiteUnavailable(view.encoding);
   const std::string_view fix_unavailable = ColorFixUnavailable(descriptor.key, view.encoding);
   const std::string_view disabled_reason =
-      descriptor.key == "AddFrameGeneration" && view.game_owns_fg ? std::string_view("the game already requests FG; game controls retained") :
       ((descriptor.flags & setting_flags::NETWORK_PRESET) != 0u && view.legacy_runtime)                   ? std::string_view("NR 310.8 only provides the Legacy network.")
       : (descriptor.key == "StateRestore" && !view.dlss_unavailable.empty())   ? std::string_view(view.dlss_unavailable)
       : (descriptor.key == "UseD3D9Ex" && !view.d3d9ex_unavailable.empty())    ? std::string_view(view.d3d9ex_unavailable)
@@ -224,7 +223,7 @@ bool DrawRow(const SettingDescriptor& descriptor, const OverlayView& view, Setti
   const std::string_view tooltip = SettingTooltip(descriptor, *settings);
   const std::string detail_body = detail_note.empty() ? std::string(tooltip)
                                                      : std::format("{}\n\n{}", tooltip, detail_note);
-  gui::BeginDisabled(!disabled_reason.empty());
+  gui::BeginDisabled(!disabled_reason.empty() || (descriptor.key == "AddFrameGeneration" && view.game_owns_fg));
   bool changed = false;
   if (descriptor.key == "SkinStructure") {
     bool follows = (settings->skin_structure < 0.f);
@@ -637,7 +636,7 @@ bool DrawDlssReflexTab(const OverlayView& view, Settings* settings, OverlayState
   }
   // What actually runs, gathered in one place at the bottom: a row says what was asked for, these say what the
   // runtime is doing with it.
-  const std::array<const std::string*, 12> live = {&view.dlss_live_line,     &view.rr_live_line,     &view.fg_live_line, &view.added_fg_line,
+  const std::array<const std::string*, 10> live = {&view.dlss_live_line,     &view.added_fg_line,
                                                   &view.fg_hud_inputs_line, &view.fg_hud_tags_line,
                                                   &view.fg_multiplier_line, &view.dynamic_mfg_line, &view.frame_rate_line,
                                                   &view.reflex_live_line, &view.xmx_live_line, &view.smooth_motion_line};
@@ -962,7 +961,7 @@ void DrawStatusPanel(const OverlayView& view, OverlayState* state) {
           label_width + gui::GetFontSize() * style::tokens::kStatusValueMinEm;
       {
         style::StyleScope readouts;
-        readouts.Var(ImGuiStyleVar_CellPadding, {0.f, style::RowGap()});
+        readouts.Var(ImGuiStyleVar_CellPadding, {0.f, 0.f});
         constexpr auto table_flags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings
             | ImGuiTableFlags_NoPadOuterX | ImGuiTableFlags_NoPadInnerX;
         if (gui::BeginTable("##status_readouts", two_columns ? 2 : 1, table_flags)) {
@@ -1556,7 +1555,8 @@ bool DrawPanel(const OverlayView& view, Settings* settings, OverlayState* state)
   return changed;
 }
 
-bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState* state, void* window_handle) {
+bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState* state, void* window_handle,
+                       bool draw_cursor) {
   state->numeric_edit.BeginFrame();
   state->text_input_this_frame = false;
   // Resolve at runtime so the panel can still load on Windows versions without GetDpiForWindow.
@@ -1564,7 +1564,8 @@ bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState
   static const auto get_window_dpi = reinterpret_cast<GetWindowDpi>(
       GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
   const UINT dpi = get_window_dpi && window_handle ? get_window_dpi(static_cast<HWND>(window_handle)) : 0u;
-  const ImVec2 room = gui::GetIO().DisplaySize;
+  auto& io = gui::GetIO();
+  const ImVec2 room = io.DisplaySize;
   const style::PanelStyle panel_style(dpi);
   const ImVec2 size = style::PanelBox(room);  // needs the panel font pushed by panel_style
   const double now = ImGui::GetTime();
@@ -1598,8 +1599,8 @@ bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState
                                     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove
                                         | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings
                                         | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    state->panel_drew = visible;
     if (visible) {
-      state->panel_drew = true;  // the present handler blocks the game's input only while this window really draws
       // Sample both sides of the draw: Enter or Escape can close an input that consumed this press.
       state->text_input_this_frame = ImGui::GetInputTextState(ImGui::GetActiveID()) != nullptr;
       changed = DrawPanel(view, settings, state);
@@ -1607,6 +1608,8 @@ bool DrawOverlayWindow(const OverlayView& view, Settings* settings, OverlayState
     }
     gui::End();
   }
+  // Use the panel's own draw list and hit-test position, including on stretched swapchains.
+  io.MouseDrawCursor = draw_cursor && state->panel_drew && ImGui::IsMousePosValid();
   changed |= state->numeric_edit.EndFrame(*settings);
   return changed;
 }

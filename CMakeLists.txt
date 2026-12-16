@@ -344,10 +344,10 @@ add_library(nexus_ui STATIC
   src/ui/status_text.cpp)
 target_link_libraries(nexus_ui PUBLIC nexus_color)
 
-add_library(nexus_smooth_motion STATIC src/smooth_motion/runtime.cpp src/smooth_motion/drs.cpp)
+add_library(nexus_smooth_motion STATIC src/smooth_motion/runtime.cpp)
 target_include_directories(nexus_smooth_motion PUBLIC "${CMAKE_SOURCE_DIR}/src")
-target_include_directories(nexus_smooth_motion SYSTEM PRIVATE "${NEXUS_VULKAN_INCLUDE}" "${NEXUS_NVAPI_INCLUDE}")
-target_link_libraries(nexus_smooth_motion PRIVATE bcrypt shell32 ole32 "${NEXUS_NVAPI_INCLUDE}/amd64/nvapi64.lib" nexus_minhook nexus_minhook_once)
+target_include_directories(nexus_smooth_motion SYSTEM PRIVATE "${NEXUS_VULKAN_INCLUDE}")
+target_link_libraries(nexus_smooth_motion PRIVATE bcrypt nexus_minhook nexus_minhook_once)
 add_executable(nexus_smooth_motion_vk EXCLUDE_FROM_ALL tools/smooth_motion_vulkan.cpp)
 set(NEXUS_SM_FIXTURE_SPIRV "${NEXUS_SHADER_OUTPUT}/smooth_motion_fixture.h")
 add_custom_command(OUTPUT "${NEXUS_SM_FIXTURE_SPIRV}"

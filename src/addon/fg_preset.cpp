@@ -535,9 +535,13 @@ void NoteFgPresetEvaluate(bool native) {
   g_native_fg_ms.store(native ? GetTickCount64() : 0u, std::memory_order_release);
 }
 
-std::string_view LiveFgPreset(uint64_t now_ms) {
+bool NativeFgActive(uint64_t now_ms) {
   const auto last = g_native_fg_ms.load(std::memory_order_acquire);
-  if (!last || (now_ms > last && now_ms - last > 1000u)) return {};
+  return last != 0 && (now_ms <= last || now_ms - last <= 1000u);
+}
+
+std::string_view LiveFgPreset(uint64_t now_ms) {
+  if (!NativeFgActive(now_ms)) return {};
   return FgPresetName(g_provider_preset.load(std::memory_order_relaxed));
 }
 
@@ -556,6 +560,9 @@ bool FgPresetSwitchPending() {
   if (g_config_slot.load(std::memory_order_acquire) == nullptr) return false;
   const uint32_t desired = g_desired.load(std::memory_order_relaxed);
   if (desired == g_last_served.load(std::memory_order_relaxed)) return false;
+  // SetOptions(On) can precede the first FG create. Its preset read will
+  // apply the choice directly. An Off now would wait for a nonexistent release.
+  if (!NativeFgActive(GetTickCount64())) return false;
   // ponytail: one drain per distinct choice. A provider that refuses the reset leaves the switch until
   // the panel changes again or the game restarts; a retry loop would keep driving FG off every frame.
   return g_switch_requested.exchange(desired, std::memory_order_acq_rel) != desired;

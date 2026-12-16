@@ -490,7 +490,7 @@ void Configure(bool enabled, const std::filesystem::path& addon) {
   }
   wanted = enabled;
   if (pending_disable) { Report("waiting for FG Off acceptance; retrying"); return; }
-  if (game_fg) { Report("the game already requests FG; game controls retained"); return; }
+  if (game_fg) { status.clear(); return; }
   if (waiting_game_fg) { Report("waiting for the game's current FG mode"); return; }
   if (added) { Report(enabled ? "DLSS-G, Reflex and PCL added; waiting for DLSS SR/RR and presentation" : "off"); return; }
   Report(enabled ? "waiting for the game's slInit; early addon loading is required if initialization was missed" : "off");
@@ -1020,8 +1020,8 @@ void ObserveGameFgOptions(const sl::ViewportHandle& viewport, const sl::DLSSGOpt
   if (changed) {
     RestoreReflex();
     ClearFrames();
-    Report(enabled ? "the game already requests FG; game controls retained"
-                   : wanted ? "game FG is off; added FG may take over" : "off");
+    if (enabled) status.clear();
+    else Report(wanted ? "game FG is off; added FG may take over" : "off");
   }
 }
 void ObserveFrameGeneration(bool active, bool reliable, std::chrono::steady_clock::time_point now) {
@@ -1042,7 +1042,7 @@ void ObserveFrameGeneration(bool active, bool reliable, std::chrono::steady_cloc
       waiting_game_fg = false;
       RestoreReflex();
       ClearFrames();
-      Report("the game already requests FG; game controls retained");
+      status.clear();
     }
     return;
   }
@@ -1207,7 +1207,7 @@ void BeforeResize(IDXGISwapChain* chain) {
 }
 std::string Status() {
   const std::lock_guard guard(mutex);
-  return game_fg ? "the game already requests FG; game controls retained" : status;
+  return status;
 }
 bool GameOwnsFrameGeneration() { return game_fg.load(std::memory_order_acquire); }
 bool AddedFrameGeneration() {

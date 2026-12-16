@@ -654,15 +654,25 @@ void FgPresetRestore() {
   native_cached_preset = setting.u32CurrentValue;  // The provider caches the rewritten answer.
   Check(native_cached_preset == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_B,
         "driver-setting setup did not reproduce the provider's forced cache");
+  const auto initial_requests = submitted.size();
+  FgPresetTick();
+  Check(!Draining() && submitted.size() == initial_requests,
+        "FG startup was interrupted before the first model was created");
   uint32_t value = 0u;
   Check(addon::CachedReaderDetour(addon::FG_PRESET_ID, &value)
         && value == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_B,
         "forced preset was not served by the real reader wrapper");
-  Check(ui::FormatFgPresetLive(LiveFgPreset(GetTickCount64())).empty(), "idle FG displayed a preset");
+  Check(ui::FormatMultiplierLive(false, 4u, true, 4u, "C")
+        == "Frame generation: 4x (the panel's choice, DLSS-G model C)",
+        "FG preset was not shown alongside the multiplier");
+  Check(!NativeFgActive(GetTickCount64()), "model creation was counted as an FG evaluate");
   NoteFgPresetEvaluate(true);
-  Check(LiveFgPreset(GetTickCount64() + 1001u).empty(), "idle timeout retained a stale preset");
+  const auto active_time = GetTickCount64();
+  Check(NativeFgActive(active_time) && !NativeFgActive(active_time + 1001u) &&
+        LiveFgPreset(active_time + 1001u).empty(), "idle timeout retained stale FG activity");
   NoteFgPresetEvaluate(false);
-  Check(LiveFgPreset(GetTickCount64()).empty(), "replacement FG displayed a DLSS-G preset");
+  Check(!NativeFgActive(GetTickCount64()) && LiveFgPreset(GetTickCount64()).empty(),
+        "replacement FG was counted as native DLSS-G");
   NoteFgPresetEvaluate(true);
   SetFgPresetDesired(static_cast<uint32_t>(ui::FgPresetOverride::GAME));
   Check(LiveFgPreset(GetTickCount64()) == "B", "panel change replaced the running preset");
@@ -672,6 +682,7 @@ void FgPresetRestore() {
   Check(Draining() && submitted.size() == before + 1u && submitted.back().mode == sl::DLSSGMode::eOff
         && !(submitted.back().flags & sl::DLSSGFlags::eRetainResourcesWhenOff),
         "B to Game did not submit real Off for model recreation");
+  Check(!NativeFgActive(GetTickCount64()), "FG Off retained the previous model's activity");
   NotifyFgQuiescent();
   Check(LiveFgPreset(GetTickCount64()).empty(), "released FG retained a preset");
   Check(slot[0] == nullptr && slot[1] == configuration.get() && FgPresetResets() == resets + 1u,
@@ -688,7 +699,8 @@ void FgPresetRestore() {
   Check(!addon::CachedReaderDetour(addon::FG_PRESET_ID, &value), "failed preset read reported success");
   native_preset_found = true;
   NoteFgPresetEvaluate(true);
-  Check(LiveFgPreset(GetTickCount64()).empty(), "failed read retained the previous preset");
+  Check(NativeFgActive(GetTickCount64()) && LiveFgPreset(GetTickCount64()).empty(),
+        "a missing preset hid native FG activity or retained the previous preset");
   const auto after = submitted.size();
   for (unsigned i = 0u; i < 3u; ++i) FgPresetTick();
   Check(submitted.size() == after, "completed Game restoration kept draining every Present");
@@ -696,7 +708,8 @@ void FgPresetRestore() {
   // Switch forward again, then reject a reset. Timeout must resume FG and avoid a drain loop.
   slot[0] = &configuration->object;
   SetFgPresetDesired(static_cast<uint32_t>(ui::FgPresetOverride::C));
-  Check(ui::FormatFgPresetLive(LiveFgPreset(GetTickCount64())).empty(), "HUD fell back to the panel preset");
+  Check(ui::FormatMultiplierLive(false, 4u, true, 4u, LiveFgPreset(GetTickCount64())).find("model") == std::string::npos,
+        "idle FG displayed a stale DLSS-G model");
   FgPresetTick();
   Check(Draining(), "Game to C did not request model recreation");
   NotifyFgQuiescent();
@@ -707,6 +720,9 @@ void FgPresetRestore() {
   slot[0] = &configuration->object;
   configuration->strong = 2u;
   SetFgPresetDesired(static_cast<uint32_t>(ui::FgPresetOverride::GAME));
+  FgPresetTick();
+  Check(!Draining(), "a switch interrupted the first evaluate of the recreated model");
+  NoteFgPresetEvaluate(true);
   FgPresetTick();
   Check(Draining(), "C to Game did not start its drain");
   const auto before_refused = FgPresetResets();
@@ -728,6 +744,7 @@ void FgPresetRestore() {
   SetFgPresetDesired(static_cast<uint32_t>(ui::FgPresetOverride::C));
   SetFgPresetDesired(static_cast<uint32_t>(ui::FgPresetOverride::GAME));
   configuration->strong = 1u;
+  NoteFgPresetEvaluate(true);
   FgPresetTick();
   Check(Draining(), "a new Game selection did not rearm restoration after refusal");
   NotifyFgQuiescent();

@@ -136,10 +136,13 @@ bool PanelRenderer::Draw(api::effect_runtime* runtime, const ui::OverlayView& vi
   if (io.AppFocusLost) panel.pending_lead = 0;
   const auto characters = DecodePanelText(
       {io.InputQueueCharacters.Data, static_cast<size_t>(io.InputQueueCharacters.Size)}, panel.pending_lead);
+  CURSORINFO cursor{sizeof(CURSORINFO)};
+  const bool system_cursor = GetCursorInfo(&cursor) && (cursor.flags & CURSOR_SHOWING) && cursor.hCursor;
   ui::PanelInput input{
       .width = io.DisplaySize.x, .height = io.DisplaySize.y, .dt = io.DeltaTime,
       .mouse_x = io.MousePos.x, .mouse_y = io.MousePos.y, .wheel_x = io.MouseWheelH, .wheel_y = io.MouseWheel,
       .ctrl = io.KeyCtrl, .shift = io.KeyShift, .alt = io.KeyAlt, .super = io.KeySuper, .focused = !io.AppFocusLost,
+      .cursor_visible = system_cursor || io.MouseDrawCursor,
       .keys = keys, .characters = characters,
   };
   for (uint32_t button = 0; button < IM_ARRAYSIZE(input.mouse_down); ++button) {
@@ -150,7 +153,6 @@ bool PanelRenderer::Draw(api::effect_runtime* runtime, const ui::OverlayView& vi
   state->panel_drew = false;
   const bool edited = panel.context.DrawFrame(input, sink, runtime->get_hwnd(), view, settings, state);
   if (!state->panel_open) Suspend(runtime);
-  if (state->panel_drew) io.MouseDrawCursor = true;
   return edited;
 }
 

@@ -994,7 +994,7 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .kind = SettingKind::CHOICE,
         .section = SettingSection::DLSS_REFLEX,
         .label = "Smooth Motion",
-        .tooltip = "On and Off save Smooth Motion in the NVIDIA game profile. Driver restores the previous values. Restart if NvPresent is missing. Live switching supports DX11, DX12 and Vulkan on driver 621.47.",
+        .tooltip = "On and Off switch Smooth Motion live. Driver returns control to the driver. Enable Smooth Motion in the NVIDIA app and restart the game if NvPresent is missing.",
         .choices = SMOOTH_MOTION_MODES,
         .get = [](const Settings& s) { return static_cast<double>(s.smooth_motion_mode); },
         .set = [](Settings& s, double v) { s.smooth_motion_mode = static_cast<uint32_t>(v); },

@@ -483,8 +483,8 @@ std::string FormatXmxLive(const XmxFacts& facts) {
   return "XMX: waiting for the game's DLSS-G to be evaluated";
 }
 
-std::string FormatDlssLive(const std::string& mode_name, const std::string& preset_name, uint32_t render_width,
-                            uint32_t render_height, uint32_t output_width, uint32_t output_height) {
+std::string FormatDlssLive(const std::string& mode_name, const std::string& model_name, bool ray_reconstruction,
+                            uint32_t render_width, uint32_t render_height, uint32_t output_width, uint32_t output_height) {
   // One complete line, whichever parts exist: Localize matches whole strings, so a concatenation would
   // never be translated. The sizes come from the game's own create, so they are what DLSS is rendering
   // into -- the one place a render-scale override becomes visible.
@@ -496,37 +496,30 @@ std::string FormatDlssLive(const std::string& mode_name, const std::string& pres
                                 ? std::format("{} ({}%)", mode_name, (render_width * 100u + output_width / 2u) / output_width)
                                 : mode_name;
   std::string line;
-  if (preset_name.empty()) {
-    if (mode_name.empty()) return {};
-    line = std::format("DLSS: {}", named);
-  } else {
-    line = std::format("DLSS: {} (selected preset {})", named, preset_name);
-  }
+  if (mode_name.empty()) return {};
+  line = model_name.empty() ? std::format("DLSS: {}", named)
+                            : std::format("DLSS: {} ({} model {})", named, ray_reconstruction ? "RR" : "SR", model_name);
   if (sized) line += std::format(" {}x{} -> {}x{}", render_width, render_height, output_width, output_height);
   // Localize has patterns both with and without the size suffix, so the selection stays translated
   // when the game has supplied dimensions.
   return line;
 }
 
-std::string FormatRrLive(const std::string& preset_name) {
-  if (preset_name.empty()) return {};
-  return std::format("Ray Reconstruction: selected preset {}", preset_name);
-}
-
-std::string FormatFgPresetLive(std::string_view preset_name) {
-  if (preset_name.empty()) return {};
-  return std::format("Frame generation preset read by DLSS-G: {}", preset_name);
-}
-
-std::string FormatMultiplierLive(bool dynamic, uint32_t multiplier, bool panel_multiplier, uint32_t panel_choice) {
-  if (dynamic) return "Frame generation: Dynamic MFG picks the multiplier";
+std::string FormatMultiplierLive(bool dynamic, uint32_t multiplier, bool panel_multiplier, uint32_t panel_choice,
+                                 std::string_view fg_model) {
+  if (dynamic) return fg_model.empty() ? "Frame generation: Dynamic MFG picks the multiplier"
+      : std::format("Frame generation: Dynamic MFG picks the multiplier (DLSS-G model {})", fg_model);
   if (multiplier < 2u) return {};
-  if (panel_multiplier) return std::format("Frame generation: {}x (the panel's choice)", multiplier);
+  if (panel_multiplier) return fg_model.empty() ? std::format("Frame generation: {}x", multiplier)
+      : std::format("Frame generation: {}x (DLSS-G model {})", multiplier, fg_model);
   // A game whose own request already equals the panel's choice is forwarded untouched, so the count is
   // the game's -- but saying that choice was "refused" while the row shows that very multiplier reads as
   // a contradiction. The refusal is only a fact when the two numbers differ.
-  if (panel_choice >= 2u && panel_choice != multiplier) return std::format("Frame generation: {}x (the game's own; {}x was refused)", multiplier, panel_choice);
-  return std::format("Frame generation: {}x (the game's own)", multiplier);
+  if (panel_choice >= 2u && panel_choice != multiplier) return fg_model.empty()
+      ? std::format("Frame generation: {}x (the game's own; {}x was refused)", multiplier, panel_choice)
+      : std::format("Frame generation: {}x (the game's own; {}x was refused, DLSS-G model {})", multiplier, panel_choice, fg_model);
+  return fg_model.empty() ? std::format("Frame generation: {}x (the game's own)", multiplier)
+      : std::format("Frame generation: {}x (the game's own, DLSS-G model {})", multiplier, fg_model);
 }
 
 std::string FormatHudInputsLive(const HudInputsFacts& facts) {

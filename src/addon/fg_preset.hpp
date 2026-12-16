@@ -34,6 +34,7 @@ void SetFgPresetDesired(uint32_t preset);
 
 // Only report a known provider read followed by a recent successful native DLSS-G evaluate.
 void NoteFgPresetEvaluate(bool native);
+[[nodiscard]] bool NativeFgActive(uint64_t now_ms);
 [[nodiscard]] std::string_view LiveFgPreset(uint64_t now_ms);
 
 // Installs the DRS read hooks when nvapi64.dll is in the process (cheap once-flagged polls; call

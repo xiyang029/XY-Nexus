@@ -94,6 +94,14 @@ bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void
   io.AddFocusEvent(input.focused);
   ImVec2 mouse(input.mouse_x, input.mouse_y);
   if (scaled && ImGui::IsMousePosValid(&mouse)) mouse = {mouse.x / scale.x, mouse.y / scale.y};
+  const bool draw_cursor = input.focused && !input.cursor_visible;
+  if (draw_cursor && window && (mouse.x < 0.f || mouse.y < 0.f || mouse.x >= display.x || mouse.y >= display.y)) {
+    // A game can hide the pointer and leave the host with an off-screen position.
+    POINT pos{};
+    if (GetCursorPos(&pos) && ScreenToClient(static_cast<HWND>(window), &pos) && PtInRect(&client, pos)) {
+      mouse = {static_cast<float>(pos.x), static_cast<float>(pos.y)};
+    }
+  }
   io.AddMousePosEvent(mouse.x, mouse.y);
   for (int i = 0; i < IM_ARRAYSIZE(input.mouse_down); ++i) {
     // ReShade retains the release when a whole click happens between polls. Queue the missing
@@ -117,7 +125,7 @@ bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void
   suspended_ = false;
 
   ImGui::NewFrame();
-  const bool edited = DrawOverlayWindow(view, settings, state, window);
+  const bool edited = DrawOverlayWindow(view, settings, state, window, draw_cursor);
   ImGui::Render();
   auto& data = *ImGui::GetDrawData();
   if (!SyncAtlas(data, sink)) {

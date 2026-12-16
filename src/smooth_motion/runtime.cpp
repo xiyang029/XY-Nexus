@@ -29,15 +29,9 @@ size_t WrapperVtable(Api api) {
   }
   return 0;
 }
-const char* StatusText(Mode mode, Api api) {
+const char* StatusText(Mode mode) {
   if (mode == Mode::DRIVER) return "Smooth Motion: driver control";
-  const bool on = mode == Mode::ON;
-  switch (api) {
-    case Api::VULKAN: return on ? "Smooth Motion: On (Vulkan)" : "Smooth Motion: Off (Vulkan)";
-    case Api::DX12: return on ? "Smooth Motion: On (DX12)" : "Smooth Motion: Off (DX12)";
-    case Api::DX11: return on ? "Smooth Motion: On (DX11)" : "Smooth Motion: Off (DX11)";
-  }
-  return "Smooth Motion: driver control";
+  return mode == Mode::ON ? "Smooth Motion: On" : "Smooth Motion: Off";
 }
 constexpr size_t kFeatureVtable = 0x1f1f10;
 constexpr size_t kEnabled = 0x2e3c0;
@@ -324,7 +318,7 @@ void* Runtime::FindWrapper(void* swapchain, Api api) const {
 bool Runtime::Apply(void* swapchain, Mode mode, Api api) {
   if (mode == Mode::DRIVER) {
     Forget(swapchain);
-    status_ = StatusText(mode, api);
+    status_ = StatusText(mode);
     return true;
   }
   if (!module_) {
@@ -332,10 +326,10 @@ bool Runtime::Apply(void* swapchain, Mode mode, Api api) {
     if (!module) {
       // Without the runtime there is no wrapper to disable: Off is already satisfied.
       if (mode == Mode::OFF) {
-        status_ = StatusText(mode, api);
+        status_ = StatusText(mode);
         return true;
       }
-      status_ = "Smooth Motion: runtime not loaded; save On and restart the game";
+      status_ = "Smooth Motion: runtime not loaded; enable it in the NVIDIA app and restart the game";
       return false;
     }
     if (module == rejected_.module) {
@@ -405,7 +399,7 @@ bool Runtime::Apply(void* swapchain, Mode mode, Api api) {
     }
     found->second.applied = mode;
   }
-  status_ = StatusText(mode, api);
+  status_ = StatusText(mode);
   return true;
 }
 

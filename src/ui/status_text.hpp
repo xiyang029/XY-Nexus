@@ -268,11 +268,10 @@ struct StatusView {
 // Each returns an empty string when it has nothing to say, and each is ONE format string
 // (Localize matches whole lines, never a concatenation).
 // SR/RR preset names describe the panel's selection, not proof of a backend model change.
-[[nodiscard]] std::string FormatDlssLive(const std::string& mode_name, const std::string& preset_name, uint32_t render_width,
-                                        uint32_t render_height, uint32_t output_width, uint32_t output_height);
-[[nodiscard]] std::string FormatRrLive(const std::string& preset_name);
-[[nodiscard]] std::string FormatFgPresetLive(std::string_view preset_name);
-[[nodiscard]] std::string FormatMultiplierLive(bool dynamic, uint32_t multiplier, bool panel_multiplier, uint32_t panel_choice);
+[[nodiscard]] std::string FormatDlssLive(const std::string& mode_name, const std::string& model_name, bool ray_reconstruction,
+                                        uint32_t render_width, uint32_t render_height, uint32_t output_width, uint32_t output_height);
+[[nodiscard]] std::string FormatMultiplierLive(bool dynamic, uint32_t multiplier, bool panel_multiplier, uint32_t panel_choice,
+                                               std::string_view fg_model = {});
 struct HudInputsFacts {
   bool wanted = false, streamline = false, off_applied = false, refused = false, unsupported = false;
   bool hudless_recent = false, opacity_recent = false;

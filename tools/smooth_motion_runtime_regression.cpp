@@ -1,6 +1,5 @@
 // Exercise the real adapter without loading or patching a driver DLL.
-#include "smooth_motion/drs.hpp"
-#include "addon/smooth_motion_profile.hpp"
+#include "smooth_motion/runtime.hpp"
 #include "testing/check.hpp"
 #include <iostream>
 #include <vector>
@@ -8,61 +7,6 @@
 namespace {
 using nexus::smooth_motion::Mode;
 using nexus::testing::Check;
-
-struct BackupStore final : nexus::ui::ConfigStore {
-  std::string saved;
-  unsigned writes = 0;
-  std::optional<std::string> Get(std::string_view) const override { return saved; }
-  void Set(std::string_view, std::string_view value) override { saved = value; ++writes; }
-};
-
-void TestProfileSync(const std::filesystem::path& game) {
-  using namespace std::chrono_literals;
-  static std::promise<void> started, resume;
-  static std::vector<Mode> calls;
-  BackupStore config;
-  nexus::addon::SmoothMotionProfile profile([](const std::filesystem::path&, Mode mode, std::string& backup) {
-    calls.push_back(mode);
-    if (mode == Mode::ON) {
-      started.set_value();
-      if (resume.get_future().wait_for(5s) != std::future_status::ready) return -2;
-      backup = "0:3";
-    } else if (mode == Mode::DRIVER) {
-      if (backup != "0:3") return -3;
-      backup.clear();
-    } else if (calls.size() == 3) {
-      backup = "discard";
-      return -4;
-    } else {
-      backup = "1:7";
-    }
-    return 0;
-  });
-  profile.Request(game, Mode::DRIVER, config);
-  Check(!profile.Pending(), "unmanaged Driver launched a worker");
-  profile.Request(game, Mode::ON, config);
-  Check(started.get_future().wait_for(5s) == std::future_status::ready, "DRS worker never ran");
-  Check(!profile.Poll(game, config), "unfinished DRS job reported completion");
-  profile.Request(game, Mode::OFF, config);
-  profile.Request(game, Mode::DRIVER, config);
-  Check(profile.Pending() && config.writes == 0, "pending save blocked or modified config prematurely");
-  resume.set_value();
-  profile.Drain(game, config);
-  Check(!profile.Error() && calls == std::vector{Mode::ON, Mode::DRIVER} && config.writes == 2 && config.saved.empty(),
-        "rapid toggles lost the original backup or applied a stale mode");
-  profile.Request(game, Mode::OFF, config);
-  const auto deadline = std::chrono::steady_clock::now() + 5s;
-  while (profile.Pending() && std::chrono::steady_clock::now() < deadline) {
-    profile.Poll(game, config);
-    Sleep(1);
-  }
-  Check(!profile.Pending() && profile.Error() == -4 && config.writes == 2, "failed save lost its error or changed backup");
-  Check(!profile.Poll(game, config), "idle polling repeated a completed DRS job");
-  profile.Request(game, Mode::OFF, config);
-  profile.Drain(game, config);
-  profile.Request(game, Mode::OFF, config);
-  Check(!profile.Pending() && !profile.Error() && calls.size() == 4 && config.saved == "1:7", "retry or deduplication failed");
-}
 
 unsigned memory_reads = 0;
 BOOL WINAPI CountRead(HANDLE process, LPCVOID address, LPVOID buffer, SIZE_T size, SIZE_T* read) {
@@ -97,15 +41,6 @@ struct RuntimeTestAccess {
 int main() {
   using namespace nexus::smooth_motion;
   try {
-    std::string snapshot;
-    Check(SyncProfile({}, Mode::DRIVER, snapshot) == 0, "unmanaged Driver should skip NVAPI");
-    const std::filesystem::path game = L"C:/Games/Example.exe";
-    TestProfileSync(game);
-    Check(BackupKey(game) == BackupKey(L"c:/games/example.exe"), "case changed backup key");
-    Check(BackupKey(game) != BackupKey(L"C:/Games/Other.exe"), "shared backup key");
-    snapshot = "broken";
-    Check(SyncProfile(game, Mode::DRIVER, snapshot) != 0 && snapshot == "broken",
-          "malformed backup accepted or lost");
     {
       std::array<uintptr_t, 2> pacer{};
       std::array<unsigned char, 96> frames{};
@@ -254,6 +189,6 @@ int main() {
     missing.Forget(no_wrapper);
     missing.Apply(no_wrapper, Mode::OFF, Api::DX12);
     Check(memory_reads > after_retry, "swapchain destruction retained retry delay");
-    std::cout << "PASS async DRS sync, DX11/DX12/Vulkan Off wait isolation, Vulkan native queue dependency and driver-only loading\n";
+    std::cout << "PASS DX11/DX12/Vulkan Off wait isolation, Vulkan native queue dependency and driver-only loading\n";
   } catch (const std::exception& e) { std::cerr << e.what() << std::endl; return 1; }
 }
