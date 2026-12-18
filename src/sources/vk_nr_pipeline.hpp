@@ -227,11 +227,8 @@ class VkNrPipeline final : private nr::PassResolver {
     std::array<vk::NrImage, 2> history;         // the stabilised levels, ping-pong
     std::array<vk::NrImage, 2> detail_history;  // the stabilised fine band, ping-pong
     vk::NrImage state;                          // 1x1 RGBA32F: the scene cut
-    std::array<vk::NrImage, 2> change_history;  // the change field's own stabiliser's, ping-pong, at the work image
     uint32_t current = 0u;                      // the history this frame writes
-    uint32_t change_current = 0u;               // the change field's history this frame writes
     bool history_valid = false;                 // the histories hold a previous frame
-    bool change_valid = false;                  // and the change field's do
     bool carried = false;                       // the histories and the state were moved UNDEFINED -> GENERAL (once: they carry across frames)
     uint64_t bytes = 0u;
     nr::Mark last_use;
@@ -308,7 +305,6 @@ class VkNrPipeline final : private nr::PassResolver {
     nr::Mark last_use;
     std::shared_ptr<vk::NrCompletion::MotionProducer> producer;
   };
-  static constexpr size_t PRESENT_MOTION_SLOTS = ::nexus::sources::PRESENT_MOTION_SLOTS;  // room for 8; 4 in use until the ring grows
   [[nodiscard]] std::array<uint64_t, PRESENT_MOTION_SLOTS> PresentMotionFrames(const MotionReady& ready = {}) const;
   static constexpr size_t MAX_OPENED = 24u;              // the images one recording moves UNDEFINED -> GENERAL at its start (Before upscaling: 20)
   static constexpr uint64_t EXPOSURE_STATE_BYTES = 32u;  // the meter's 2x1 RGBA32F state
@@ -348,16 +344,10 @@ class VkNrPipeline final : private nr::PassResolver {
     ExposureCheck check;
     AutoExposure auto_exposure;  // kept for the pipeline's life (a latch never flips back)
     ExposureReport exposure_report;
-    PresentChangeHistory present_change_history;
   };
 
-  struct PresentChangeInput {
-    PresentChangeMotion motion;
-    bool reset;  // excludes the model's per-frame provider switch hint
-  };
   PipelineResult RecordAfterDlssImpl(VkCommandBuffer buffer, const VkDlssTarget& target, const nr::FrameInputs& inputs, const nr::Controls& controls,
-                                     const WorkLayout& layout, const ChainPart& part, bool motion_is_canvas,
-                                     std::optional<PresentChangeInput> present_change);
+                                     const WorkLayout& layout, const ChainPart& part, bool motion_is_canvas, bool replayable);
 
   // `set`'s surfaces, freed now if the GPU is done with them, else at their mark: the recording's set, or any from ReleaseNrSurfaces and RetireSetsFrom.
   void RetireSet(StageSet* set);
@@ -421,8 +411,7 @@ class VkNrPipeline final : private nr::PassResolver {
   float NoteEncoding(const VkDlssTarget& target);
   // Generate the required change field, optionally shape it, and make the writes visible to composition.
   AfterNr RecordAfterNr(VkCommandBuffer buffer, uint32_t slot, const color::VkEncodePass& encode, VkImageView nr_output, uint32_t passes_run, bool reduced, bool look_ready,
-                        color::Upsampling upsampling, const color::VkStabilizeMotion& motion, bool reset,
-                        std::optional<ChangeStabilizeInput> change_input = std::nullopt);
+                        color::Upsampling upsampling, const color::VkStabilizeMotion& motion, bool reset);
   void LogAllocationFailure(nr::Size size);  // once until an allocation works again
 
   vk::NrFunctions functions_;
@@ -450,7 +439,7 @@ class VkNrPipeline final : private nr::PassResolver {
   PresentSurfaces present_;
   MotionSource present_motion_source_ = MotionSource::NONE;         // the latest Present recording's provider (a switch restarts NR's history)
   std::vector<RetiredImage> reshade_retired_;  // retired slots and mask copies whose mark is not complete yet
-  std::array<nr::Mark, color::VkColorPipeline::RING_SLOTS> slot_marks_ = {};
+  std::array<nr::Mark, color::COLOR_PIPELINE_RING_SLOTS> slot_marks_ = {};
   uint32_t next_slot_ = 0u;
   bool allocation_failure_logged_ = false;
 };

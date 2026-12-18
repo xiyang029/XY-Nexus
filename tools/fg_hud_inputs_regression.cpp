@@ -43,14 +43,14 @@ bool __cdecl NativePresetReader(uint32_t, uint32_t* value) {
   return native_preset_found;
 }
 
-NvAPI_Status __cdecl NativeDrsReader(void*, void*, uint32_t id, addon::DrsSetting* setting) {
+NvAPI_Status __cdecl NativeDrsReader(NvDRSSessionHandle, NvDRSProfileHandle, NvU32 id, addon::DrsSetting* setting) {
   setting->settingId = id;
   setting->settingType = NVDRS_DWORD_TYPE;
   setting->u32CurrentValue = NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_A;
   return native_driver_result;
 }
 
-NvAPI_Status __cdecl PublicDrsReader(void* session, void* profile, uint32_t id, addon::DrsSetting* setting) {
+NvAPI_Status __cdecl PublicDrsReader(NvDRSSessionHandle session, NvDRSProfileHandle profile, NvU32 id, addon::DrsSetting* setting) {
   return addon::InternalGetSettingDetour(session, profile, id, setting);
 }
 
@@ -99,15 +99,20 @@ sl::Result FeatureResolver(sl::Feature, const char* name, void*& function) {
   return function ? sl::Result::eOk : sl::Result::eErrorFeatureMissing;
 }
 
+sl::DLSSGOptions RetainedGameOptions() {
+  sl::DLSSGOptions game{};
+  game.mode = sl::DLSSGMode::eOn;
+  game.numFramesToGenerate = 2u;
+  game.flags = sl::DLSSGFlags::eRetainResourcesWhenOff | sl::DLSSGFlags::eDynamicResolutionEnabled;
+  return game;
+}
+
 void Wrappers() {
   Check(!GameRequestsFrameGeneration(), "correction allowed before any original game request");
   g_real_set_options.store(&Backend);
   g_real_get_state.store(&BackendState);
   const sl::ViewportHandle viewport{};
-  sl::DLSSGOptions game{};
-  game.mode = sl::DLSSGMode::eOn;
-  game.numFramesToGenerate = 2u;
-  game.flags = sl::DLSSGFlags::eRetainResourcesWhenOff | sl::DLSSGFlags::eDynamicResolutionEnabled;
+  auto game = RetainedGameOptions();
   game.hudLessBufferFormat = 10u;
   game.uiBufferFormat = 28u;
   game.colorWidth = 2560u;
@@ -344,10 +349,7 @@ void FixedMultiplierRetry() {
 
 void ReplayAndDrain() {
   sl::ViewportHandle viewport{7u};
-  sl::DLSSGOptions game{};
-  game.mode = sl::DLSSGMode::eOn;
-  game.numFramesToGenerate = 2u;
-  game.flags = sl::DLSSGFlags::eRetainResourcesWhenOff | sl::DLSSGFlags::eDynamicResolutionEnabled;
+  auto game = RetainedGameOptions();
   sl::DLSSGOptions extension{};
 
   // A borrowed viewport chain must invalidate an older, otherwise replayable request too.
@@ -475,6 +477,18 @@ void ShutdownAndReinitialize() {
   std::cout << "PASS shutdown invalidation, blocked stale calls, fresh plugin acquisition and live replay\n";
 }
 
+void ReportDynamicSupport() {
+  NotifyDynamicD3D12(true);
+  g_streamline_owner_seen.store(true);
+  g_dynamic_support_seen.store(true);
+  g_dynamic_supported.store(true);
+}
+
+void SetupDynamicMfgSupported() {
+  SetDynamicMfg(true, 144u);
+  ReportDynamicSupport();
+}
+
 void UnknownModes() {
   g_real_set_options.store(&Backend);
   const sl::ViewportHandle viewport{7u};
@@ -482,11 +496,7 @@ void UnknownModes() {
   game.mode = sl::DLSSGMode::eOn;
   game.numFramesToGenerate = 2u;
   SetForceMultiplier(4u);
-  SetDynamicMfg(true, 144u);
-  NotifyDynamicD3D12(true);
-  g_streamline_owner_seen.store(true);
-  g_dynamic_support_seen.store(true);
-  g_dynamic_supported.store(true);
+  SetupDynamicMfgSupported();
   for (const auto mode : {sl::DLSSGMode::eCount, static_cast<sl::DLSSGMode>(99u), static_cast<sl::DLSSGMode>(UINT32_MAX)}) {
     for (const unsigned policy : {0u, 1u, 2u}) {
       for (const auto result : {sl::Result::eOk, sl::Result::eErrorInvalidState}) {
@@ -527,10 +537,7 @@ void DynamicFallback() {
   g_real_set_options.store(&DynamicBackend);
   SetForceMultiplier(0u);
   SetPanelFgOff(false);
-  NotifyDynamicD3D12(true);
-  g_streamline_owner_seen.store(true);
-  g_dynamic_support_seen.store(true);
-  g_dynamic_supported.store(true);
+  ReportDynamicSupport();
   for (const auto failure : {sl::Result::eErrorUnsupportedInterface, sl::Result::eErrorInvalidState}) {
     SetDynamicMfg(false, 0u);
     SetDynamicMfg(true, 144u);
@@ -583,11 +590,7 @@ void XmxPriority() {
   SetXmxMode(false);
   SetForceMultiplier(4u);
   SetDynamicMfg(false, 0u);
-  SetDynamicMfg(true, 144u);
-  NotifyDynamicD3D12(true);
-  g_streamline_owner_seen.store(true);
-  g_dynamic_support_seen.store(true);
-  g_dynamic_supported.store(true);
+  SetupDynamicMfgSupported();
   Check(HookedSetOptions(viewport, game) == sl::Result::eOk && ReadLiveState().dynamic, "Dynamic setup failed");
   const auto before = dynamic_calls;
   SetXmxMode(true);
@@ -663,7 +666,7 @@ void FgPresetRestore() {
         && value == NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_RENDER_PRESET_B,
         "forced preset was not served by the real reader wrapper");
   Check(ui::FormatMultiplierLive(false, 4u, true, 4u, "C")
-        == "Frame generation: 4x (the panel's choice, DLSS-G model C)",
+        == "Frame generation: 4x (DLSS-G model C)",
         "FG preset was not shown alongside the multiplier");
   Check(!NativeFgActive(GetTickCount64()), "model creation was counted as an FG evaluate");
   NoteFgPresetEvaluate(true);
@@ -726,6 +729,19 @@ void FgPresetRestore() {
   FgPresetTick();
   Check(Draining(), "C to Game did not start its drain");
   const auto before_refused = FgPresetResets();
+  slot[1] = nullptr;
+  NotifyFgQuiescent();
+  slot[1] = configuration.get();
+  configuration->strong = 1u;
+  configuration->weak = 2u;
+  NotifyFgQuiescent();
+  configuration->weak = 1u;
+  slot[0] = configuration.get();
+  NotifyFgQuiescent();
+  Check(slot[0] == configuration.get() && FgPresetResets() == before_refused,
+        "incompatible provider configuration was reset");
+  slot[0] = &configuration->object;
+  configuration->strong = 2u;
   NotifyFgQuiescent();
   Check(slot[0] == &configuration->object && FgPresetResets() == before_refused,
         "Game restoration bypassed shared-configuration lifetime validation");

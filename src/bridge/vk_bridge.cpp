@@ -111,7 +111,7 @@ void VkBridge::LatchVulkan(std::string_view failure) {
 
 void VkBridge::NoteTimeout(uint32_t* consecutive, std::string_view what) {
   if (++*consecutive >= MAX_CONSECUTIVE_TIMEOUTS) {
-    LatchVulkan(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
+    LatchVulkan(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{CPU_WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
   }
 }
 
@@ -245,7 +245,7 @@ bool VkBridge::Run(vk::GameHost& host, const VkImageInfo& back_buffer, vk::Usage
   // Only for a frame that will go on, and before anything below can submit (a motion share's retire fence
   // flushes the immediate list, which at the technique holds the effects before the marker: they must not reach the queue ahead of the game's frame).
   if (present_host != nullptr && !present_synced_) {
-    switch (interop_.FlushAndWait(vk::WaitSlot::PRESENT_QUEUE, *present_host, WAIT_CAP_MS)) {
+    switch (interop_.FlushAndWait(vk::WaitSlot::PRESENT_QUEUE, *present_host, CPU_WAIT_CAP_MS)) {
       case vk::WaitResult::DONE:
         present_queue_timeouts_ = 0u;
         present_synced_ = true;
@@ -377,7 +377,7 @@ bool VkBridge::RunCpuOrdered(vk::GameHost& host, const VkImageInfo& back_buffer,
   // GPU, so there is no fence to strand and no watchdog; a timeout skips this frame, and MAX_CONSECUTIVE_TIMEOUTS in a row stop the bridge. Run has skipped
   // the frames on which an earlier recording is still in flight.
   vk::RecordCopyIn(host, back_buffer.image, entry_state, color_.vulkan.image, motion.image, motion_.vulkan.image);
-  switch (interop_.FlushAndWait(vk::WaitSlot::CPU_ORDER, host, WAIT_CAP_MS)) {
+  switch (interop_.FlushAndWait(vk::WaitSlot::CPU_ORDER, host, CPU_WAIT_CAP_MS)) {
     case vk::WaitResult::DONE: break;
     case vk::WaitResult::TIMEOUT:
       NoteTimeout(&cpu_timeouts_, "the game's queue");
@@ -411,7 +411,7 @@ bool VkBridge::RunCpuOrdered(vk::GameHost& host, const VkImageInfo& back_buffer,
   }
   // The event is set later (from the interrupt path) than the fence's value reaches the GPU, so a stale completion of an
   // older recording could still end this wait early; the fence's own value, which only `value` reaching it can satisfy, decides.
-  if (WaitForSingleObject(progress_event_, WAIT_CAP_MS) != WAIT_OBJECT_0 || side_->Completed() < value) {
+  if (WaitForSingleObject(progress_event_, CPU_WAIT_CAP_MS) != WAIT_OBJECT_0 || side_->Completed() < value) {
     NoteTimeout(&cpu_timeouts_, "NR on the private Direct3D 12 queue");  // the surfaces stay stamped; Run skips frames until it ends
     return false;
   }

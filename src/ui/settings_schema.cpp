@@ -639,16 +639,6 @@ const auto BASE_ROWS = std::to_array<SettingDescriptor>({
         .hidden = StabilizeOff,
     },
     {
-        .key = "StabilizeChange",
-        .kind = SettingKind::BOOL,
-        .section = SettingSection::LIMITS,
-        .label = "Stabilise NR's change",
-        .tooltip = "Smooths the change NR itself makes, along the motion vectors, so a residue the network is unsure of stops shimmering. Real edits "
-                   "still come through; the cost is a little lag on them.",
-        .get = [](const Settings& s) { return Flag(s.look.stabilize_change); },
-        .set = [](Settings& s, double v) { s.look.stabilize_change = (v != 0.0); },
-    },
-    {
         .key = "Source",
         .kind = SettingKind::CHOICE,
         .section = SettingSection::PLACEMENT,

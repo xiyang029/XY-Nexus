@@ -1,6 +1,7 @@
 #include "addon/dlss_swap.hpp"
 
 #include <array>
+#include <nvsdk_ngx.h>
 #include <atomic>
 #include <format>
 #include <string_view>
@@ -19,8 +20,8 @@ constexpr uint64_t RETIRE_FRAMES = 3u;
 constexpr uint64_t RETRY_FRAMES = 600u;
 
 // The core's unhooked parameter allocator per API, resolved on the copy that received the hooked call.
-using AllocateFn = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter**);
-using DestroyFn = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter*);
+using AllocateFn = decltype(&NVSDK_NGX_D3D12_AllocateParameters);
+using DestroyFn = decltype(&NVSDK_NGX_D3D12_DestroyParameters);
 constexpr const char* AllocateName(ngx_hooks::NgxApi api) {
   return (api == ngx_hooks::NgxApi::D3D12 ? "NVSDK_NGX_D3D12_AllocateParameters"
           : api == ngx_hooks::NgxApi::D3D11 ? "NVSDK_NGX_D3D11_AllocateParameters"

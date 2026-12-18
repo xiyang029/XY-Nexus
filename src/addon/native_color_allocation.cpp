@@ -32,34 +32,35 @@ void Observe(Device* device, Args... args) {
   ComPtr<ID3D12Resource> resource;
   if (FAILED(static_cast<IUnknown*>(*output)->QueryInterface(IID_PPV_ARGS(&resource)))) return;
   Clear(resource.Get());  // a newer/shared creation must not inherit a nested older API's tag
-  Allocation allocation{};
-  if constexpr (Placed) {
-    // CreatePlacedResource2's castable formats may affect allocation size. Keep its
-    // snapshot rather than infer a range using the older allocation-info API.
-    if constexpr (Castable) return;
-    ID3D12Heap* heap = std::get<0u>(arguments);
-    if (!heap) return;
-    const auto heap_desc = heap->GetDesc();
-    if (!PrivateHeap(heap_desc.Flags)) return;
-    const auto desc = resource->GetDesc();
-    const auto info = device->GetResourceAllocationInfo(0u, 1u, &desc);
-    if (!info.SizeInBytes || info.SizeInBytes == UINT64_MAX) return;
-    allocation.offset = std::get<1u>(arguments);
-    allocation.bytes = info.SizeInBytes;
-    if (allocation.offset > heap_desc.SizeInBytes || allocation.bytes > heap_desc.SizeInBytes - allocation.offset) return;
-    const std::lock_guard lock(heap_mutex);
-    UINT size = sizeof(allocation.heap);
-    if (FAILED(heap->GetPrivateData(HEAP_ID, &size, &allocation.heap)) || size != sizeof(allocation.heap) || !allocation.heap) {
+  // CreatePlacedResource2's castable formats can change the allocation size.
+  // Keep its snapshot without inferring a range from the older API.
+  if constexpr (!(Placed && Castable)) {
+    Allocation allocation{};
+    if constexpr (Placed) {
+      ID3D12Heap* heap = std::get<0u>(arguments);
+      if (!heap) return;
+      const auto heap_desc = heap->GetDesc();
+      if (!PrivateHeap(heap_desc.Flags)) return;
+      const auto desc = resource->GetDesc();
+      const auto info = device->GetResourceAllocationInfo(0u, 1u, &desc);
+      if (!info.SizeInBytes || info.SizeInBytes == UINT64_MAX) return;
+      allocation.offset = std::get<1u>(arguments);
+      allocation.bytes = info.SizeInBytes;
+      if (allocation.offset > heap_desc.SizeInBytes || allocation.bytes > heap_desc.SizeInBytes - allocation.offset) return;
+      const std::lock_guard lock(heap_mutex);
+      UINT size = sizeof(allocation.heap);
+      if (FAILED(heap->GetPrivateData(HEAP_ID, &size, &allocation.heap)) || size != sizeof(allocation.heap) || !allocation.heap) {
+        allocation.heap = next_id.fetch_add(1u, std::memory_order_relaxed);
+        if (FAILED(heap->SetPrivateData(HEAP_ID, sizeof(allocation.heap), &allocation.heap))) return;
+      }
+    } else {
+      if (!PrivateHeap(std::get<1u>(arguments))) return;
+      if constexpr (sizeof...(Args) >= 8u) { if (std::get<5u>(arguments)) return; } // protected session
       allocation.heap = next_id.fetch_add(1u, std::memory_order_relaxed);
-      if (FAILED(heap->SetPrivateData(HEAP_ID, sizeof(allocation.heap), &allocation.heap))) return;
+      allocation.committed = true;
     }
-  } else {
-    if (!PrivateHeap(std::get<1u>(arguments))) return;
-    if constexpr (sizeof...(Args) >= 8u) { if (std::get<5u>(arguments)) return; } // protected session
-    allocation.heap = next_id.fetch_add(1u, std::memory_order_relaxed);
-    allocation.committed = true;
+    resource->SetPrivateData(ALLOCATION_ID, sizeof(allocation), &allocation);
   }
-  resource->SetPrivateData(ALLOCATION_ID, sizeof(allocation), &allocation);
 }
 
 // ABI slots from ID3D12Device{,4,8,10}. Each signature has its own trampoline map:

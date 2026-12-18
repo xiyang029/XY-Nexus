@@ -111,9 +111,9 @@ bool HudComposerD3D12::Initialize(ID3D12Device* native_device, std::string* erro
     *error = "the HUD-less composer's root signature could not be made";
     return false;
   }
-  const D3D12_DESCRIPTOR_HEAP_DESC srv = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, .NumDescriptors = RING * SHADER_RESOURCES,
+  const D3D12_DESCRIPTOR_HEAP_DESC srv = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, .NumDescriptors = HUD_COMPOSER_RING_SLOTS * SHADER_RESOURCES,
                                           .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE};
-  const D3D12_DESCRIPTOR_HEAP_DESC rtv = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV, .NumDescriptors = RING};
+  const D3D12_DESCRIPTOR_HEAP_DESC rtv = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV, .NumDescriptors = HUD_COMPOSER_RING_SLOTS};
   if (FAILED(device_->CreateDescriptorHeap(&srv, IID_PPV_ARGS(&srv_heap_))) || FAILED(device_->CreateDescriptorHeap(&rtv, IID_PPV_ARGS(&rtv_heap_)))
       || FAILED(device_->CreateFence(0u, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_)))) {
     *error = "the HUD-less composer's descriptors or fence could not be made";
@@ -204,8 +204,8 @@ ID3D12Resource* HudComposerD3D12::Begin(ID3D12GraphicsCommandList* list, const I
   const uint64_t completed = fence_->GetCompletedValue();
   std::optional<uint32_t> free;
   if (completed == UINT64_MAX) return nullptr;
-  for (uint32_t step = 0u; step < RING; ++step) {
-    const uint32_t index = (next_slot_ + step) % RING;
+  for (uint32_t step = 0u; step < HUD_COMPOSER_RING_SLOTS; ++step) {
+    const uint32_t index = (next_slot_ + step) % HUD_COMPOSER_RING_SLOTS;
     Slot& slot = ring_->slots[index];
     if (slot.pending || completed < slot.fence_value) continue;
     for (size_t i = 0; i < slot.capture.size(); ++i) {
@@ -227,7 +227,7 @@ ID3D12Resource* HudComposerD3D12::Begin(ID3D12GraphicsCommandList* list, const I
   if (!free) return nullptr;
   if (!PipelineFor(DescribeFormat(ring_->format)->source_view_format)) return nullptr;
   slot_ = *free;
-  next_slot_ = (slot_ + 1u) % RING;
+  next_slot_ = (slot_ + 1u) % HUD_COMPOSER_RING_SLOTS;
   Slot& slot = ring_->slots[slot_];
   slot.pending = true;
   slot.capture = inputs.capture;
@@ -400,7 +400,7 @@ std::shared_ptr<const void> HudComposerD3D12::Owner() const {
 void HudComposerD3D12::Retire(uint64_t present_number) {
   const uint64_t completed = (fence_ ? fence_->GetCompletedValue() : 0u);
   std::erase_if(retiring_, [&](const std::unique_ptr<Ring>& ring) {
-    if (present_number < ring->retired_at + RETIRE_PRESENTS) return false;
+    if (present_number < ring->retired_at + HUD_COMPOSER_RETIRE_PRESENTS) return false;
     for (const Slot& slot : ring->slots) {
       if (slot.pending || completed < slot.fence_value || slot.n.use_count() != 1) return false;
     }

@@ -10,6 +10,7 @@
 #include <string>
 
 #include "color/encoding.hpp"
+#include "color/pipeline_limits.hpp"
 #include "look/look_math.hpp"
 #include "nr/foveation.hpp"
 #include "nr/types.hpp"
@@ -147,19 +148,6 @@ struct VkShapePass {
   bool sdr = false;
 };
 
-// The change field's own stabiliser (Change stabilisation): NR's field, after the shape, averaged along the vectors so a residue the network is unsure of
-// stops shimmering. It is not part of the look: it runs with shaping off, and it reads and writes the field the decode consumes. Every image GENERAL.
-struct VkChangeStabilizePass {
-  VkImageView change = VK_NULL_HANDLE;    // C, RGBA16F, sampled: this frame's field after the shape
-  VkImageView previous = VK_NULL_HANDLE;  // the other buffer of the pair: last frame's, RGBA16F sampled
-  VkImageView current = VK_NULL_HANDLE;   // this frame's, RGBA16F storage
-  nr::Size image;                         // the work image the field is at
-  float rate = 1.f;                       // look::StabilizeRate of the change field's own time
-  bool reset = false;
-  VkStabilizeMotion motion;
-  bool flat_denoise = false;  // Present only, as on D3D12
-};
-
 // The exposure meter and governor, one thread group before the encode. The state image's x is the encode's
 // and the decode's exposure multiplier.
 struct VkMeterPass {
@@ -209,14 +197,13 @@ struct VkFacesPass {
 
 // The SPIR-V compute implementation of ColorPipeline: one push-descriptor layout (sampled images 0-4, storage images 16-18, a uniform buffer 32),
 // one pipeline layout and lazily built variant pipelines.
-// A host-visible coherent constants ring gives every dispatch its own slot (RING_BYTES in vk_color_pipeline.cpp: RING_SLOTS recordings x
+// A host-visible coherent constants ring gives every dispatch its own slot (RING_BYTES in vk_color_pipeline.cpp: COLOR_PIPELINE_RING_SLOTS recordings x
 // PASSES_PER_RECORDING slots x CONSTANTS_STRIDE). Unused image bindings use RGBA16F sampled/storage and RG16F storage placeholders.
 // ReShade-free: raw Vulkan through vk::NrFunctions. Never blocks. Not thread-safe: the caller's lock.
 class VkColorPipeline {
  public:
   // As ColorPipeline: reused only after the slot's mark completed.
   static constexpr uint32_t RESOLVE_PASSES = nr::MAX_PASSES - 1u;
-  static constexpr uint32_t RING_SLOTS = 128u;
   // The output formats a DLSS Output can have here (an sRGB-typed or BGRA view cannot be a storage image of these).
   static constexpr uint32_t OUTPUT_VARIANTS = 5u;
   VkColorPipeline() = default;
@@ -254,7 +241,6 @@ class VkColorPipeline {
   bool RecordStabilize(VkCommandBuffer buffer, uint32_t slot, const VkStabilizePass& pass);
   bool RecordDetail(VkCommandBuffer buffer, uint32_t slot, const VkStabilizePass& pass);
   bool RecordShape(VkCommandBuffer buffer, uint32_t slot, const VkShapePass& pass);
-  bool RecordChangeStabilize(VkCommandBuffer buffer, uint32_t slot, const VkChangeStabilizePass& pass);  // the change field's own stabiliser
   bool RecordResolve(VkCommandBuffer buffer, uint32_t slot, uint32_t index, const VkResolvePass& pass);
   // Orders Nexus's compute writes before its next compute reads/writes.
   void ComputeBarrier(VkCommandBuffer buffer) const;
@@ -292,7 +278,7 @@ class VkColorPipeline {
   VkPhysicalDeviceMemoryProperties memory_ = {};
   VkDescriptorSetLayout set_layout_ = VK_NULL_HANDLE;
   VkPipelineLayout pipeline_layout_ = VK_NULL_HANDLE;
-  // The sampled encode, the in-place encodes, the private-colour decode, the in-place decodes, the motion copy, the look's three, the change stabiliser,
+  // The sampled encode, the in-place encodes, the private-colour decode, the in-place decodes, the motion copy, the look's three,
   // the sampled meter, the in-place meters, Keep faces and per-pass resolve.
   static constexpr size_t PIPELINES = 1u + OUTPUT_VARIANTS + 1u + OUTPUT_VARIANTS + 1u + 3u + 2u + OUTPUT_VARIANTS + 2u;
   std::array<VkPipeline, PIPELINES> pipelines_ = {};

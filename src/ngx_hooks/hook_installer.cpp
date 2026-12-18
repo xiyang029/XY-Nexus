@@ -1,4 +1,8 @@
+// Older D3D11 games still call the device-less shutdown export.
+#define NGX_ENABLE_DEPRECATED_SHUTDOWN
 #include "ngx_hooks/hook_installer.hpp"
+#include <nvsdk_ngx.h>
+#undef NGX_ENABLE_DEPRECATED_SHUTDOWN
 
 #include <intrin.h>
 #include <psapi.h>
@@ -23,6 +27,8 @@
 #include "nr/keys.hpp"
 #include "nr/log.hpp"
 #include "nr/vk_handles.hpp"
+#include <nvsdk_ngx_vk.h>
+#include <type_traits>
 
 namespace nexus::ngx_hooks {
 namespace {
@@ -59,37 +65,31 @@ struct ModuleExports {
   void* vk_cap_params = nullptr;
 };
 
-using CreateFn = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature, NVSDK_NGX_Parameter*,
-                                               NVSDK_NGX_Handle**);
-using EvaluateFn = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, const NVSDK_NGX_Handle*,
-                                                 const NVSDK_NGX_Parameter*, PFN_NVSDK_NGX_ProgressCallback);
-using EvaluateCFn = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D12GraphicsCommandList*, const NVSDK_NGX_Handle*,
-                                                  const NVSDK_NGX_Parameter*, PFN_NVSDK_NGX_ProgressCallback_C);
-using ReleaseFn = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Handle*);
+using CreateFn = decltype(&NVSDK_NGX_D3D12_CreateFeature);
+using EvaluateFn = decltype(&NVSDK_NGX_D3D12_EvaluateFeature);
+using EvaluateCFn = decltype(&NVSDK_NGX_D3D12_EvaluateFeature_C);
+using ReleaseFn = decltype(&NVSDK_NGX_D3D12_ReleaseFeature);
 // The core's Vulkan entry points (nvsdk_ngx_vk.h). ReleaseFeature has the Direct3D 12 signature.
-using VkCreateFn = NVSDK_NGX_Result(NVSDK_CONV*)(VkCommandBuffer, NVSDK_NGX_Feature, NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**);
-using VkCreate1Fn = NVSDK_NGX_Result(NVSDK_CONV*)(VkDevice, VkCommandBuffer, NVSDK_NGX_Feature, NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**);
-using VkEvaluateFn = NVSDK_NGX_Result(NVSDK_CONV*)(VkCommandBuffer, const NVSDK_NGX_Handle*, const NVSDK_NGX_Parameter*,
-                                                   PFN_NVSDK_NGX_ProgressCallback);
-using VkEvaluateCFn = NVSDK_NGX_Result(NVSDK_CONV*)(VkCommandBuffer, const NVSDK_NGX_Handle*, const NVSDK_NGX_Parameter*,
-                                                    PFN_NVSDK_NGX_ProgressCallback_C);
+using VkCreateFn = decltype(&NVSDK_NGX_VULKAN_CreateFeature);
+using VkCreate1Fn = decltype(&NVSDK_NGX_VULKAN_CreateFeature1);
+using VkEvaluateFn = decltype(&NVSDK_NGX_VULKAN_EvaluateFeature);
+using VkEvaluateCFn = decltype(&NVSDK_NGX_VULKAN_EvaluateFeature_C);
 // The core's NVSDK_NGX_VULKAN_Shutdown1 is NOT the SDK header's one-argument function. Read from the driver's own code
 // (_nvngx.dll 32.0.16.1714, the export at RVA 0xCFD0): it keeps RCX (the VkDevice) and RDX, and tail-jumps to the shared shutdown routine
 // (RVA 0x44DC0) with RDX as that routine's fourth argument, a pointer it writes a 32-bit count through (`mov dword ptr [r13], eax` at
 // +0x44E54, the crash of a one-argument call). It reads neither R8, R9 nor any stack argument. Streamline 2.12's NGX library (sl.common.dll)
 // calls it so: `mov rcx, device; lea rdx, [remaining]; call`, then checks the count. The detour takes four pointer-sized parameters (x64: RCX,
 // RDX, R8, R9) and forwards them unchanged, so whatever the caller passed reaches the original as it was.
+static_assert(sizeof(void*) == 8, "NGX core Shutdown1 forwarding requires the x64 ABI");
 using VkShutdown1Fn = NVSDK_NGX_Result(NVSDK_CONV*)(void*, void*, void*, void*);
 // NVSDK_NGX_D3D12_Shutdown1 has the same shape (the same core, the export at RVA 0x682B0): it keeps RCX (the ID3D12Device) and RDX, calls the
 // device's GetAdapterLuid (vtable +0x158) for its LUID, and calls the shared shutdown routine (RVA 0x44DC0) with the device, the LUID and RDX as the count
 // pointer; it reads neither R8, R9 nor any stack argument. Detoured with the same four pointer-sized parameters, forwarded unchanged.
 using D3D12Shutdown1Fn = VkShutdown1Fn;
 // The core's Direct3D 11 entry points (nvsdk_ngx.h, the non-snippet declarations). ReleaseFeature has the Direct3D 12 signature.
-using D3D11CreateFn = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D11DeviceContext*, NVSDK_NGX_Feature, NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**);
-using D3D11EvaluateFn = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D11DeviceContext*, const NVSDK_NGX_Handle*, const NVSDK_NGX_Parameter*,
-                                                      PFN_NVSDK_NGX_ProgressCallback);
-using D3D11EvaluateCFn = NVSDK_NGX_Result(NVSDK_CONV*)(ID3D11DeviceContext*, const NVSDK_NGX_Handle*, const NVSDK_NGX_Parameter*,
-                                                       PFN_NVSDK_NGX_ProgressCallback_C);
+using D3D11CreateFn = decltype(&NVSDK_NGX_D3D11_CreateFeature);
+using D3D11EvaluateFn = decltype(&NVSDK_NGX_D3D11_EvaluateFeature);
+using D3D11EvaluateCFn = decltype(&NVSDK_NGX_D3D11_EvaluateFeature_C);
 // NVSDK_NGX_D3D11_Shutdown1 has the Direct3D 12 one's shape (the same core, the export at RVA 0x659E0): it keeps RCX (the ID3D11Device) and RDX,
 // reads the device's LUID (a call at RVA 0x64F30), and tail-jumps to the shared shutdown routine (RVA 0x44DC0) with RDX as the count pointer; it reads neither
 // R8, R9 nor any stack argument. Detoured with the same four pointer-sized parameters, forwarded unchanged.
@@ -98,8 +98,14 @@ using D3D11Shutdown1Fn = VkShutdown1Fn;
 // Games on an SDK older than Shutdown1 (Final Fantasy XV's DLSS 1) call it.
 // The process-wide DLSS capability block (device-less, cached by the core): the render scale override
 // (addon/dlss_ratio.hpp) plants its OptimalSettings callback into it.
-using CapParamsFn = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter**);
+using CapParamsFn = decltype(&NVSDK_NGX_D3D12_GetCapabilityParameters);
+// The deprecated device-less export is conditionally declared by the SDK header.
+// Some consumers include that header before NGX_ENABLE_DEPRECATED_SHUTDOWN is set.
 using D3D11ShutdownFn = NVSDK_NGX_Result(NVSDK_CONV*)();
+static_assert(std::is_same_v<ReleaseFn, decltype(&NVSDK_NGX_D3D11_ReleaseFeature)>);
+static_assert(std::is_same_v<ReleaseFn, decltype(&NVSDK_NGX_VULKAN_ReleaseFeature)>);
+static_assert(std::is_same_v<CapParamsFn, decltype(&NVSDK_NGX_D3D11_GetCapabilityParameters)>);
+static_assert(std::is_same_v<CapParamsFn, decltype(&NVSDK_NGX_VULKAN_GetCapabilityParameters)>);
 
 // The trampolines of one hooked module copy; stored before its detours are enabled. `poisoned`
 // latches when MinHook fails to disable or remove one of this slot's hooks: the hook may still be

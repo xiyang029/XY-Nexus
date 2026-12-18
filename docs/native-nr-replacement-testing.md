@@ -152,12 +152,6 @@ sampled/storage reads, odd and long dimensions, plus bit-exact encode/change
 recomputation. Full plateau values are checked bit for bit; non-affine values
 allow FP32 inverse error and FP16 storage error in linear light.
 
-## NR change stabilization
-
-`StabilizeChange` uses a fixed 60 ms time constant in the shared D3D12/Vulkan shader. The retired `StabilizeChangeMs` key is ignored on load and omitted on save. Look stabilization retains its own time setting. Motion is mapped into work pixels; invalid vectors and invalid FP16 history taps reject history rather than contaminating valid reprojection. Reset/rate-one frames without spatial filtering bypass the shared tile.
-
-Both backend regressions retain stationary flicker and moving-line sequences, invalid-motion/history checks, partial groups, clipping and flat-filter fixtures. These checks establish behavior on controlled inputs; visual motion quality still requires a game test.
-
 ## Historical optimization decisions (2026-12-06)
 
 Compact 2x2 reconstruction and exact input-area boundaries were retained. An RTX 5070 Ti / driver 621.47 experiment with NR runtime 310.9.16.0 measured reduced/foveated Edge-aware reconstruction savings of 0.0494–0.0616 ms; whole-chain deltas were small and noisy. Narrower nearest/triangle candidates were rejected because their synthetic image deviations did not establish preserved quality. Stability timings improved some matching-history cases and regressed dense spatial/reprojection cases; neither experiment established a universal speedup or lower game latency.

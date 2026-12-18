@@ -39,7 +39,6 @@ namespace nexus::client {
 class GlClient {
  public:
   // The cap on the game thread's waits.
-  static constexpr uint32_t WAIT_CAP_MS = 2000u;
 
   // `functions`: gl::Functions::Load's (the runtime's context current); `allow_fences` false forces SHARED_CPU (the smoke uses it to test it on a context that
   // could do both).

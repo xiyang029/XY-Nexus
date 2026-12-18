@@ -7,8 +7,6 @@
 
 namespace nexus::look {
 
-inline constexpr float CHANGE_STABILIZE_MS = 60.f;
-
 // The Stabilize combo, in stored-index order.
 enum class StabilizeMode : uint32_t {
   OFF = 0u,
@@ -43,9 +41,6 @@ struct LookSettings {
   StabilizeMode stabilize = StabilizeMode::OFF;
   float stabilize_ms = 250.f;  // τ
   bool stabilize_detail = false;
-  // NR's own change field, averaged along the vectors whatever the look does with it (the pass runs after the shape, and without Shape result too): NR's
-  // output flickers by a grey level or two where the input is still. `stabilize_change` switches it off.
-  bool stabilize_change = false;  // independent of `enabled`: it alters the picture, so it is opted into
   friend bool operator==(const LookSettings&, const LookSettings&) = default;
 };
 

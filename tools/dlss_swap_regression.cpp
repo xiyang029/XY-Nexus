@@ -65,7 +65,7 @@ void RetrySelection(bool rr) {
   desired.presets[2] = first;
   Check(evaluate() == accepted && attempts == start + 5u, "reselecting after a working model retained stale rejection");
   desired.presets.fill(0u);
-  Check(evaluate() == game && live_handles.empty(), "Game did not release the active swap");
+  Check(evaluate() == game && live_handles.empty() && attempts == start + 5u, "Game did not release the active swap");
   desired.presets[2] = first;
   Check(evaluate() == game && attempts == start + 6u, "Game did not clear the failed-create cooldown");
   for (unsigned i = 0u; i < 599u; ++i) Check(evaluate() == game, "refused selection replaced the game handle");
@@ -123,8 +123,13 @@ HMODULE CurrentNgxCore() { return GetModuleHandleW(nullptr); }
 NVSDK_NGX_Result OwnCreate(NgxApi, ID3D12GraphicsCommandList*, NVSDK_NGX_Feature feature,
                           NVSDK_NGX_Parameter* params, NVSDK_NGX_Handle** out) {
   ++attempts;
-  const auto& keys = feature == NVSDK_NGX_Feature_RayReconstruction ? RR_PRESET_KEYS : PRESET_KEYS;
-  Check(params->Get(keys[2], &last_preset) == NVSDK_NGX_Result_Success, "create used the wrong feature's official preset keys");
+  const bool rr = feature == NVSDK_NGX_Feature_RayReconstruction;
+  const char* sr_key = NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality;
+  const char* rr_key = NVSDK_NGX_Parameter_RayReconstruction_Hint_Render_Preset_Quality;
+  Check(params->Get(rr ? rr_key : sr_key, &last_preset) == NVSDK_NGX_Result_Success, "missing Quality preset");
+  unsigned unexpected = 0u;
+  Check(params->Get(rr ? sr_key : rr_key, &unexpected) == NVSDK_NGX_Result_FAIL_MissingInput,
+        "Quality preset leaked into the other feature");
   *out = nullptr;
   if (refuse_create) return NVSDK_NGX_Result_FAIL_FeatureNotSupported;
   *out = reinterpret_cast<NVSDK_NGX_Handle*>(uintptr_t{100u} + attempts);

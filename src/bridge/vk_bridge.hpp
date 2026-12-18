@@ -17,6 +17,7 @@
 #include "bridge/motion_share_keep.hpp"
 #include "bridge/private_device_bridge.hpp"
 #include "bridge/share_failure.hpp"
+#include "bridge/wait_limits.hpp"
 #include "nr/types.hpp"
 #include "vk/frame.hpp"
 #include "vk/game_host.hpp"
@@ -43,7 +44,6 @@ using VkImageInfo = vk::ImageInfo;
 class VkBridge final : public PrivateDeviceBridge {
  public:
   // The cap on every CPU wait whose timeout NoteTimeout counts.
-  static constexpr uint32_t WAIT_CAP_MS = 2000u;
 
   // nullptr, with `error` set, when the adapter is not NVIDIA's, the LUID is unknown or the D3D12 side cannot be made. A device that cannot be
   // ordered on the GPU still gets a bridge: it builds CPU-ordered and StatusLine says why. `created` receives the private device as D3D12Side made

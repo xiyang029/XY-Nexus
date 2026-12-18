@@ -245,7 +245,7 @@ file(MAKE_DIRECTORY "${NEXUS_SHADER_OUTPUT}")
 set(NEXUS_SHADER_HEADERS)
 foreach(shader IN ITEMS "encode_cs|cs_6_0" "decode_vs|vs_6_0" "decode_ps|ps_6_0" "decode_cs|cs_6_0" "motion_cs|cs_6_0" "depth_cs|cs_6_0" "native_input_cs|cs_6_0"
                         "look_pyramid_cs|cs_6_0" "look_stabilize_cs|cs_6_0" "look_shape_cs|cs_6_0"
-                        "meter_cs|cs_6_0" "faces_cs|cs_6_0" "resolve_cs|cs_6_0" "change_stabilize_cs|cs_6_0"
+                        "meter_cs|cs_6_0" "faces_cs|cs_6_0" "resolve_cs|cs_6_0"
                         "hud_compose_ps|ps_6_0" "decode_hud_ps|ps_6_0")
   string(REPLACE "|" ";" shader_parts "${shader}")
   list(GET shader_parts 0 shader_name)
@@ -298,8 +298,6 @@ nexus_add_spirv(resolve_vk resolve_cs)
 nexus_add_spirv(meter_vk_sampled meter_cs)
 # Keep faces: the twin's recombination and the later passes' protection.
 nexus_add_spirv(faces_vk faces_cs)
-# The complete panel includes the change-field stabilizer on both rendering APIs.
-nexus_add_spirv(change_stabilize_vk change_stabilize_cs)
 # HUD-less: the Vulkan composer's pass, one per storage format it writes (BGRA8 back buffers go through rgba8 with the channels swapped).
 foreach(format IN ITEMS rgba8 rgb10a2 rgba16f)
   nexus_add_spirv(hud_compose_vk_${format} hud_compose_cs "-DNEXUS_VK_TARGET_FORMAT=\"${format}\"")
@@ -607,6 +605,10 @@ add_executable(nexus_streamline_sr_regression EXCLUDE_FROM_ALL tools/streamline_
 target_include_directories(nexus_streamline_sr_regression SYSTEM PRIVATE "${NEXUS_SL_INCLUDE}")
 target_link_libraries(nexus_streamline_sr_regression PRIVATE nexus_addon_core)
 add_executable(nexus_streamline_sr_capture_regression EXCLUDE_FROM_ALL tools/streamline_sr_capture_regression.cpp)
+# This test includes the implementation directly. Localized /showIncludes can miss it.
+set_property(SOURCE tools/streamline_sr_capture_regression.cpp APPEND PROPERTY OBJECT_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/fg_host/streamline_sr.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/fg_host/streamline_sr.hpp")
 target_include_directories(nexus_streamline_sr_capture_regression SYSTEM PRIVATE "${NEXUS_SL_INCLUDE}")
 target_link_libraries(nexus_streamline_sr_capture_regression PRIVATE nexus_addon_core)
 add_executable(nexus_streamline_sr_smoke EXCLUDE_FROM_ALL tools/streamline_sr_smoke.cpp ${NEXUS_XMX_RESOURCES})
@@ -645,6 +647,9 @@ target_include_directories(nexus_hud_present_regression SYSTEM PRIVATE "${NEXUS_
 target_compile_definitions(nexus_hud_present_regression PRIVATE ImTextureID=ImU64 IMGUI_DISABLE_OBSOLETE_FUNCTIONS VK_USE_PLATFORM_WIN32_KHR)
 target_link_libraries(nexus_hud_present_regression PRIVATE nexus_addon_core)
 add_executable(nexus_fg_hud_inputs_regression EXCLUDE_FROM_ALL tools/fg_hud_inputs_regression.cpp)
+set_property(SOURCE tools/fg_hud_inputs_regression.cpp APPEND PROPERTY OBJECT_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/addon/sl_fg_hooks.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/addon/sl_fg_hooks.hpp")
 target_include_directories(nexus_fg_hud_inputs_regression SYSTEM PRIVATE "${NEXUS_SL_INCLUDE}" "${NEXUS_NVAPI_INCLUDE}")
 target_link_libraries(nexus_fg_hud_inputs_regression PRIVATE nexus_addon_core nexus_ipc nexus_minhook nexus_minhook_once version)
 add_executable(nexus_reflex_limiter_regression EXCLUDE_FROM_ALL tools/reflex_limiter_regression.cpp)

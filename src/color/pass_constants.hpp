@@ -61,15 +61,4 @@ std::array<uint32_t, 20> ShapeConstants(const Pass& pass, bool history, bool det
       Bits(shape.max_brighten), Bits(shape.max_darken), Bits(shape.max_color)};
 }
 
-// change_stabilize_cs.hlsl's constants: no modes, so no atlas.
-template <class Pass>
-std::array<uint32_t, PASS_CONSTANTS> ChangeStabilizeConstants(const Pass& pass, nr::Rect rect, bool vectors) {
-  const uint32_t flags = (pass.reset ? NEXUS_CHANGE_STABILIZE_FLAG_RESET : 0u) | (vectors ? NEXUS_CHANGE_STABILIZE_FLAG_VECTORS : 0u)
-                         | (pass.flat_denoise ? NEXUS_CHANGE_STABILIZE_FLAG_FLAT_DENOISE : 0u);
-  return {
-      pass.image.width, pass.image.height, Bits(pass.rate), flags, rect.x, rect.y,
-      (vectors ? rect.width : 1u), (vectors ? rect.height : 1u), Bits(pass.motion.scale_x), Bits(pass.motion.scale_y),
-  };
-}
-
 }  // namespace nexus::color

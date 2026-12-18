@@ -127,7 +127,7 @@ class DeviceLimiter {
       options = NativeOptions(*game, {choices.mode, 0u});
       result = SubmitOverride(options, now, refused_mode_only_, submit);
     }
-    if (rejected_ && result != nvapi::kOk && applied != game) {
+    if (result != nvapi::kOk && applied != game) {
       applied = game;
       result = submit(game);
     }

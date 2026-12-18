@@ -7,7 +7,6 @@
 #include <format>
 #include <vector>
 
-#include "change_stabilize_vk.h"
 #include "shader_values.h"
 #include "color/color_pipeline.hpp"
 #include "decode_vk_presr.h"
@@ -40,7 +39,7 @@ namespace nexus::color {
 namespace {
 
 // Ring slots per recording (Plan 14): one per dispatch, as each dispatch reads its own constants. The encode, the decode, the motion copy, the change
-// pass, the stabiliser's scene cut, levels and detail, the shape, the change field's own stabiliser, the meter, then one per
+// pass, the look stabiliser's scene cut, levels and detail, the shape, the meter, then one per
 // pyramid level (look::MakeAtlas makes at most 16).
 constexpr uint32_t ENCODE_PASS = 0u;
 constexpr uint32_t DECODE_PASS = 1u;
@@ -50,8 +49,7 @@ constexpr uint32_t STABILIZE_CUT_PASS = 4u;
 constexpr uint32_t STABILIZE_LEVELS_PASS = 5u;
 constexpr uint32_t DETAIL_PASS = 6u;
 constexpr uint32_t SHAPE_PASS = 7u;
-constexpr uint32_t CHANGE_STABILIZE_PASS = 8u;
-constexpr uint32_t METER_PASS = 9u;
+constexpr uint32_t METER_PASS = 8u;
 constexpr uint32_t PYRAMID_PASS = METER_PASS + 1u;  // level 1; level k at PYRAMID_PASS + k - 1
 constexpr uint32_t PYRAMID_LEVELS = 24u;
 // Keep faces: pass 1's levels (their own, since they also write the fill's pyramid), the levels every later pass shares (their constants are the
@@ -65,7 +63,7 @@ constexpr uint32_t FACES_DESPIKE_PASS = FACES_SHOW_PASS + 1u;  // fix round 4: e
 constexpr uint32_t RESOLVE_PASS = FACES_DESPIKE_PASS + 1u;  // independent constants for each later pass
 constexpr uint32_t PASSES_PER_RECORDING = RESOLVE_PASS + VkColorPipeline::RESOLVE_PASSES;
 constexpr VkDeviceSize CONSTANTS_STRIDE = 256u;  // at least minUniformBufferOffsetAlignment, whose maximum the spec fixes at 256
-constexpr VkDeviceSize RING_BYTES = VkDeviceSize{VkColorPipeline::RING_SLOTS} * PASSES_PER_RECORDING * CONSTANTS_STRIDE;
+constexpr VkDeviceSize RING_BYTES = VkDeviceSize{COLOR_PIPELINE_RING_SLOTS} * PASSES_PER_RECORDING * CONSTANTS_STRIDE;
 // The set's bindings (the SPIR-V is built with -fvk-u-shift 16 and -fvk-b-shift 32).
 constexpr uint32_t SAMPLED_BINDINGS = 5u;  // t0-t4 at 0-4
 constexpr uint32_t STORAGE_BINDINGS = 3u;  // u0-u2 at 16-18
@@ -73,7 +71,7 @@ constexpr uint32_t STORAGE_BASE = 16u;
 constexpr uint32_t CONSTANTS_BINDING = 32u;
 constexpr uint32_t GROUP = 8u;  // numthreads(8, 8, 1)
 // Pipeline slots: the sampled encode, the in-place encodes (one per output variant), the private-colour decode, the in-place decodes, the motion copy, and
-// The look's pyramid, stabiliser and shape, the change stabiliser, the resolve, the sampled meter and the in-place meters (one per output variant).
+// the look's pyramid, stabiliser and shape, the resolve, the sampled meter and the in-place meters (one per output variant).
 constexpr uint32_t ENCODE_SAMPLED = 0u;
 constexpr uint32_t ENCODE_STORAGE = 1u;
 constexpr uint32_t DECODE_PRESR = ENCODE_STORAGE + VkColorPipeline::OUTPUT_VARIANTS;
@@ -82,8 +80,7 @@ constexpr uint32_t MOTION_COPY = DECODE_STORAGE + VkColorPipeline::OUTPUT_VARIAN
 constexpr uint32_t LOOK_PYRAMID = MOTION_COPY + 1u;
 constexpr uint32_t LOOK_STABILIZE = LOOK_PYRAMID + 1u;
 constexpr uint32_t LOOK_SHAPE = LOOK_STABILIZE + 1u;
-constexpr uint32_t CHANGE_STABILIZE = LOOK_SHAPE + 1u;
-constexpr uint32_t METER_SAMPLED = CHANGE_STABILIZE + 1u;
+constexpr uint32_t METER_SAMPLED = LOOK_SHAPE + 1u;
 constexpr uint32_t METER_STORAGE = METER_SAMPLED + 1u;
 constexpr uint32_t FACES = METER_STORAGE + VkColorPipeline::OUTPUT_VARIANTS;  // Keep faces
 
@@ -117,7 +114,6 @@ constexpr Shader MOTION_SHADER = NEXUS_VK_SHADER(g_motion_vk);
 constexpr Shader PYRAMID_SHADER = NEXUS_VK_SHADER(g_look_pyramid_vk);
 constexpr Shader STABILIZE_SHADER = NEXUS_VK_SHADER(g_look_stabilize_vk);
 constexpr Shader SHAPE_SHADER = NEXUS_VK_SHADER(g_look_shape_vk);
-constexpr Shader CHANGE_STABILIZE_SHADER = NEXUS_VK_SHADER(g_change_stabilize_vk);
 constexpr Shader METER_SAMPLED_SHADER = NEXUS_VK_SHADER(g_meter_vk_sampled);
 constexpr Shader FACES_SHADER = NEXUS_VK_SHADER(g_faces_vk);
 constexpr Shader RESOLVE_SHADER = NEXUS_VK_SHADER(g_resolve_vk);
@@ -129,10 +125,6 @@ std::array<uint32_t, PASS_CONSTANTS> EncodeConstants(const VkEncodePass& pass, u
 
 std::array<uint32_t, PASS_CONSTANTS> StabilizeConstants(uint32_t mode, const VkStabilizePass& pass) {
   return StabilizeConstants(mode, pass, pass.motion.rect, pass.motion.vectors.view != VK_NULL_HANDLE);
-}
-
-std::array<uint32_t, PASS_CONSTANTS> ChangeStabilizeConstants(const VkChangeStabilizePass& pass) {
-  return ChangeStabilizeConstants(pass, pass.motion.rect, pass.motion.vectors.view != VK_NULL_HANDLE);
 }
 
 // An Nexus image read as a sampled image (it rests in GENERAL).
@@ -285,13 +277,12 @@ bool VkColorPipeline::PrepareLook() {
   const bool pyramid = (PipelineFor(LOOK_PYRAMID) != VK_NULL_HANDLE);
   const bool stabilize = (PipelineFor(LOOK_STABILIZE) != VK_NULL_HANDLE);
   const bool shape = (PipelineFor(LOOK_SHAPE) != VK_NULL_HANDLE);
-  const bool change = (PipelineFor(CHANGE_STABILIZE) != VK_NULL_HANDLE);
   // Keep faces: built here too, outside the hooked evaluate. A failure only keeps Keep faces from running (FacesReady), never NR; it is
   // said once, as a warning.
   if (pipelines_[FACES] == VK_NULL_HANDLE && !failed_[FACES] && PipelineFor(FACES) == VK_NULL_HANDLE) {
     nr::Log(nr::LogLevel::WARN, "Keep faces is unavailable on this device: its Vulkan pipeline could not be built");
   }
-  return pyramid && stabilize && shape && change && PipelineFor(RESOLVE) != VK_NULL_HANDLE;
+  return pyramid && stabilize && shape && PipelineFor(RESOLVE) != VK_NULL_HANDLE;
 }
 
 bool VkColorPipeline::Prepare(VkFormat output_format) {
@@ -307,7 +298,7 @@ bool VkColorPipeline::Prepared(VkFormat output_format) const {
   const std::optional<uint32_t> variant = OutputVariantOf(output_format);
   const bool look = (pipelines_[LOOK_PYRAMID] != VK_NULL_HANDLE && pipelines_[LOOK_STABILIZE] != VK_NULL_HANDLE && pipelines_[LOOK_SHAPE] != VK_NULL_HANDLE
                      && pipelines_[RESOLVE] != VK_NULL_HANDLE);
-  return variant && look && pipelines_[CHANGE_STABILIZE] != VK_NULL_HANDLE && pipelines_[ENCODE_STORAGE + *variant] != VK_NULL_HANDLE && pipelines_[DECODE_STORAGE + *variant] != VK_NULL_HANDLE
+  return variant && look && pipelines_[ENCODE_STORAGE + *variant] != VK_NULL_HANDLE && pipelines_[DECODE_STORAGE + *variant] != VK_NULL_HANDLE
          && pipelines_[METER_STORAGE + *variant] != VK_NULL_HANDLE;
 }
 
@@ -325,8 +316,8 @@ bool VkColorPipeline::PrepareMotion() {
 }
 
 bool VkColorPipeline::SlotInRange(uint32_t slot, const char* pass) const {
-  if (slot < RING_SLOTS) return true;
-  nr::Logf(nr::LogLevel::ERR, "{}: slot {} is out of range (RING_SLOTS = {})", pass, slot, RING_SLOTS);
+  if (slot < COLOR_PIPELINE_RING_SLOTS) return true;
+  nr::Logf(nr::LogLevel::ERR, "{}: slot {} is out of range (COLOR_PIPELINE_RING_SLOTS = {})", pass, slot, COLOR_PIPELINE_RING_SLOTS);
   return false;
 }
 
@@ -347,8 +338,6 @@ VkPipeline VkColorPipeline::PipelineFor(uint32_t index) {
     shader = STABILIZE_SHADER;
   } else if (index == LOOK_SHAPE) {
     shader = SHAPE_SHADER;
-  } else if (index == CHANGE_STABILIZE) {
-    shader = CHANGE_STABILIZE_SHADER;
   } else if (index == METER_SAMPLED) {
     shader = METER_SAMPLED_SHADER;
   } else if (index == RESOLVE) {
@@ -592,17 +581,6 @@ bool VkColorPipeline::RecordShape(VkCommandBuffer buffer, uint32_t slot, const V
   bindings.storage[0] = pass.change;
   const auto constants = ShapeConstants(pass, pass.history != VK_NULL_HANDLE, pass.detail != VK_NULL_HANDLE);
   Dispatch(buffer, pipeline, slot, SHAPE_PASS, constants, bindings, pass.atlas.image.width, pass.atlas.image.height);
-  return true;
-}
-
-bool VkColorPipeline::RecordChangeStabilize(VkCommandBuffer buffer, uint32_t slot, const VkChangeStabilizePass& pass) {
-  if (!Initialized() || !SlotInRange(slot, "RecordChangeStabilize")) return false;
-  const VkPipeline pipeline = PipelineFor(CHANGE_STABILIZE);
-  if (pipeline == VK_NULL_HANDLE) return false;
-  Bindings bindings;
-  bindings.sampled = {Own(pass.change), Own(pass.previous), pass.motion.vectors, VkSampledView{}, VkSampledView{}};
-  bindings.storage[0] = pass.current;
-  Dispatch(buffer, pipeline, slot, CHANGE_STABILIZE_PASS, ChangeStabilizeConstants(pass), bindings, pass.image.width, pass.image.height);
   return true;
 }
 

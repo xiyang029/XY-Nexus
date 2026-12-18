@@ -46,7 +46,7 @@ void NotifyDynamicD3D12(bool d3d12);
 void EnsureSlFgHooks();
 
 // Route A requests use the same Off/multiplier/preset policy without impersonating the game.
-bool RequestAddedFrameGeneration(const sl::ViewportHandle& viewport, bool enabled);
+bool RequestAddedFrameGeneration(const sl::ViewportHandle& viewport, bool enabled, bool retain_resources = false);
 // Provider detours must not interpret addon policy submissions as native game mode changes.
 bool SubmittingOptions();
 void ObserveFeatureFunction(uint32_t feature, const char* name, void*& function);

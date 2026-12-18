@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "color/encoding.hpp"
+#include "bridge/wait_limits.hpp"
 #include "ipc/control_block.hpp"
 #include "memory_units.hpp"
 #include "nr/log.hpp"
@@ -103,7 +104,7 @@ void VkClient::Stop(std::string_view reason, NrLink& link, vk::GameHost& host) {
 
 void VkClient::NoteTimeout(uint32_t* consecutive, std::string_view what, NrLink& link, vk::GameHost& host) {
   if (++*consecutive >= bridge::MAX_CONSECUTIVE_TIMEOUTS) {
-    Stop(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
+    Stop(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{bridge::CPU_WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
   }
 }
 
@@ -261,7 +262,7 @@ bool VkClient::Apply(const ipc::Reply& reply, NrLink& link, vk::GameHost& host) 
 
 bool VkClient::SyncPresentQueue(vk::GameHost* present_host, vk::GameHost& host, NrLink& link) {
   if (present_host == nullptr || present_synced_) return true;
-  switch (interop_.FlushAndWait(vk::WaitSlot::PRESENT_QUEUE, *present_host, WAIT_CAP_MS)) {
+  switch (interop_.FlushAndWait(vk::WaitSlot::PRESENT_QUEUE, *present_host, bridge::CPU_WAIT_CAP_MS)) {
     case vk::WaitResult::DONE:
       present_queue_timeouts_ = 0u;
       present_synced_ = true;
@@ -438,7 +439,7 @@ bool VkClient::RunCpuOrdered(vk::GameHost& host, const vk::ImageInfo& back_buffe
   const vk::ImageInfo shared_motion_source = PrepareMotion(host, motion, link);
   if (in_flight_) return false;
   vk::RecordCopyIn(host, back_buffer.image, entry_state, color_.vulkan.image, shared_motion_source.image, motion_.vulkan.image);
-  switch (interop_.FlushAndWait(vk::WaitSlot::CPU_ORDER, host, WAIT_CAP_MS)) {
+  switch (interop_.FlushAndWait(vk::WaitSlot::CPU_ORDER, host, bridge::CPU_WAIT_CAP_MS)) {
     case vk::WaitResult::DONE: break;
     case vk::WaitResult::TIMEOUT:
       NoteTimeout(&cpu_timeouts_, "the game's queue", link, host);

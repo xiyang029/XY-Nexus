@@ -14,11 +14,6 @@
 
 #define NEXUS_SCENE_CUT_MEAN_STOPS 1.5f
 
-// change_stabilize_cs.hlsl: the change field's own stabiliser.
-#define NEXUS_CHANGE_STABILIZE_FLAG_RESET 1u
-#define NEXUS_CHANGE_STABILIZE_FLAG_VECTORS 4u
-#define NEXUS_CHANGE_STABILIZE_FLAG_FLAT_DENOISE 8u
-
 #define NEXUS_FACES_MODE_LEVEL 0u
 #define NEXUS_FACES_MODE_FIRST 1u
 #define NEXUS_FACES_MODE_LATER 2u

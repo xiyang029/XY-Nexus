@@ -41,8 +41,6 @@ std::string_view BoundMotionName(Bound bound) {
 }
 
 constexpr uint32_t TRACE_FRAMES = 8u;  // per-frame traces for this many frames after a state change
-// Vulkan's NGX shutdown is terminal: OnCoreShutdown stops the context for good, so no hold keeps NR off for a later resume (Direct3D 12's CoreShutdownHold).
-constexpr bool CORE_HELD = false;
 // Before upscaling's pipelines could not be built: the stage stays off for the session.
 constexpr std::string_view VK_PRE_SR_PIPELINES_PROBLEM = "The Vulkan colour pipelines for Before upscaling could not be built";
 // PresentBlock's PRESENT_BUFFERS: the ring could not be made again, or the effect queue's family was never seen.
@@ -233,7 +231,7 @@ bool VkDlssContext::WouldRunDlssStage(ui::PlacementSource source) const {
   if (torn_down_ || dropped_ || core_shut_down_ || source != ui::PlacementSource::DLSS) return false;
   // BeginFrame's own choice (its `choose`), with the off latch as it stands.
   const PlacementChoice choice = ChoosePlacement(ui::PlacementSource::AUTO, dlss_unavailable_reason_, dlss_seen_, BeforeUpscaling(), {},
-                                                 DlssStagesOff(dlss_off_.Off(), CORE_HELD));
+                                                 dlss_off_.Off());
   return choice.placement == Placement::AFTER_DLSS || choice.placement == Placement::BEFORE_UPSCALING;
 }
 
@@ -292,7 +290,8 @@ bool VkDlssContext::BeginPresent(bool advance, void* queue, const FrameFacts& fa
   ++test::VkTestVisits(device_).stale_sweeps;
 #endif
   pipeline_->FreeFinished();
-  dlss_off_.OnPresent(SwitchOffEvidence(dlss_seen_, facts.dlss_released, dlss_unavailable_reason_, CORE_HELD), now);
+  // Vulkan NGX shutdown stops the context permanently, so there is no core hold.
+  dlss_off_.OnPresent(SwitchOffEvidence(dlss_seen_, facts.dlss_released, dlss_unavailable_reason_, /*core_held=*/false), now);
 #ifdef NEXUS_VK_PRESENT_CPU_TEST
   ++test::VkTestVisits(device_).dlss_off_visits;
 #endif
@@ -323,7 +322,7 @@ TriggerPoint VkDlssContext::PrepareFrame(void* queue, const FrameSettings& setti
                 ? ChoosePlacement(ui::PlacementSource::AUTO, dlss_unavailable_reason_, dlss_seen_, BeforeUpscaling(), {}, dlss_off)
                 : PlacementChoice{.placement = Placement::PRESENT});
   };
-  const bool dlss_off = DlssStagesOff(dlss_off_.Off(), CORE_HELD);
+  const bool dlss_off = dlss_off_.Off();
   placement_ = choose(dlss_off);
   if (dlss_off && !dlss_off_logged_ && placement_.placement != choose(false).placement) {
     dlss_off_logged_ = true;  // logged once a DLSS placement really fell back (with Source = Auto or Present nothing did)
@@ -466,6 +465,13 @@ nr::SkipReason VkDlssContext::CheckMotion(Stage stage, const VkMotionShape& shap
   return nr::SkipReason::NONE;
 }
 
+void VkDlssContext::MarkSkipped(StageState& stage, nr::SkipReason reason) {
+  stage.nr_applied = false;
+  stage.passes_run = 0u;
+  stage.skip_reason = reason;
+  stage.motion_source = sources::MotionSource::NONE;
+}
+
 std::optional<VkNativeBlock> VkDlssContext::PresentBlock() const {
   if (present_create_failure_) return VkNativeBlock{VkNativeBlock::Cause::CREATE_FAILURE, *present_create_failure_};
   if (!CanRunPresent()) return VkNativeBlock{VkNativeBlock::Cause::PRESENT_BUFFERS, std::string(ring_failed_ ? RING_REMADE_FAILED_DETAIL : NO_QUEUE_FAMILY_DETAIL)};
@@ -474,10 +480,7 @@ std::optional<VkNativeBlock> VkDlssContext::PresentBlock() const {
 
 sources::PipelineResult VkDlssContext::SkipPresent(nr::SkipReason reason, uint32_t group) {
   StageState& stage = stages_[static_cast<size_t>(Stage::PRESENT)];
-  stage.nr_applied = false;
-  stage.passes_run = 0u;
-  stage.skip_reason = reason;
-  stage.motion_source = sources::MotionSource::NONE;
+  MarkSkipped(stage, reason);
   if (group > 0u) {
     present_reset_owed_ = true;  // split chain: the Session never saw this frame: the group's next recording restarts its history
     return {.reason = reason};
@@ -816,7 +819,7 @@ void VkDlssContext::UpdateSession(std::chrono::steady_clock::time_point now) {
 
 void VkDlssContext::UpdateChain() {
   // Why each stage cannot run now.
-  const std::string_view dlss_cause = DlssCause(dlss_unavailable_reason_, dlss_seen_, DlssStagesOff(dlss_off_.Off(), CORE_HELD));
+  const std::string_view dlss_cause = DlssCause(dlss_unavailable_reason_, dlss_seen_, dlss_off_.Off());
   ChainFacts facts = {
       .pass1 = placement_.placement,
       .passes = settings_.session.pass_count,
@@ -969,7 +972,7 @@ sources::PipelineResult VkDlssContext::OnDlssEvaluate(VkCommandBuffer buffer, co
   const ngx_hooks::MotionJitterOffset jitter = present_jitter_.Update(frame);
   main_snapshot_ = frame.snapshot;
   main_feature_ = frame.feature;
-  if (dlss_off_.OnEvaluate(!CORE_HELD) && std::exchange(dlss_off_logged_, false)) {
+  if (dlss_off_.OnEvaluate(/*may_end=*/true) && std::exchange(dlss_off_logged_, false)) {
     // The game's DLSS runs again after it switched it off: the DLSS placement returns from the next present, as on first sight. Every
     // evaluate starts the release window over.
     nr::Log(nr::LogLevel::INFO, DlssOnAgainLine(settings_.source == ui::PlacementSource::DLSS
@@ -1098,10 +1101,7 @@ sources::PipelineResult VkDlssContext::OnDlssEvaluate(VkCommandBuffer buffer, co
   const uint32_t group = *after_group;
   StageState& stage = stages_[static_cast<size_t>(Stage::AFTER_DLSS)];
   const auto skip_group = [&](nr::SkipReason reason, bool owe_reset) -> sources::PipelineResult {
-    stage.nr_applied = false;
-    stage.passes_run = 0u;
-    stage.skip_reason = reason;
-    stage.motion_source = sources::MotionSource::NONE;
+    MarkSkipped(stage, reason);
     stage.reset_owed = (stage.reset_owed || owe_reset);
     if (group == 0u) {
       status_.NoteSkip(reason, RecordingStatus::Reset::ALL_BUT_MOTION);
@@ -1142,15 +1142,7 @@ sources::PipelineResult VkDlssContext::OnDlssEvaluate(VkCommandBuffer buffer, co
   const bool opened_here = OpenToken(list);
   const sources::PipelineResult result =
       pipeline_->RecordAfterDlss(buffer, game.target, game.inputs, controls_, layout, {.slice = slices_[group], .set = group});  // a throw leaves the token open
-  if (opened_here && !result.recorded) {
-    DropOpenToken(list);
-  }
-  if (result.recorded) {
-    last_game_list_recording_ = now;
-    if (chain_.Split()) {
-      stage_work_.Note(list.open_token);  // where its buffer goes decides whether Present may run beside it
-    }
-  }
+  FinishStageRecording(list, opened_here, result.recorded, now);
   if (result.nr_applied) {
     stage.reset_owed = false;
   }
@@ -1216,6 +1208,15 @@ bool VkDlssContext::OpenToken(VkListState& list) {
   return true;
 }
 
+void VkDlssContext::FinishStageRecording(VkListState& list, bool opened_here, bool recorded, std::chrono::steady_clock::time_point now) {
+  if (!recorded) {
+    if (opened_here) DropOpenToken(list);
+    return;
+  }
+  last_game_list_recording_ = now;
+  if (chain_.Split()) stage_work_.Note(list.open_token);
+}
+
 void VkDlssContext::DropOpenToken(VkListState& list) {
   const uint64_t token = std::exchange(list.open_token, 0u);
   list.tokens.pop_back();
@@ -1246,10 +1247,7 @@ const NVSDK_NGX_Resource_VK* VkDlssContext::BeforeDlssEvaluate(VkCommandBuffer b
   }
   StageState& stage = stages_[static_cast<size_t>(Stage::BEFORE_UPSCALING)];
   if (frame_size_.Empty()) {
-    stage.nr_applied = false;
-    stage.passes_run = 0u;
-    stage.skip_reason = nr::SkipReason::INVALID_INPUT;
-    stage.motion_source = sources::MotionSource::NONE;
+    MarkSkipped(stage, nr::SkipReason::INVALID_INPUT);
     stage.reset_owed = true;
     status_.NoteSkip(nr::SkipReason::INVALID_INPUT, RecordingStatus::Reset::ALL);
     return nullptr;
@@ -1282,15 +1280,7 @@ const NVSDK_NGX_Resource_VK* VkDlssContext::BeforeDlssEvaluate(VkCommandBuffer b
   const bool opened_here = OpenToken(list);
   const sources::PipelineResult result =
       pipeline_->RecordPreSr(buffer, game.target, game.inputs, controls_, layout, {.slice = slices_[0], .set = 0u});  // a throw leaves the token open
-  if (opened_here && !result.recorded) {
-    DropOpenToken(list);
-  }
-  if (result.recorded) {
-    last_game_list_recording_ = now;  // the latch window covers pre-SR's recordings too
-    if (chain_.Split()) {
-      stage_work_.Note(list.open_token);  // as After DLSS's
-    }
-  }
+  FinishStageRecording(list, opened_here, result.recorded, now);
   if (result.nr_applied) {
     stage.reset_owed = false;
   }

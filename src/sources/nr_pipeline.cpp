@@ -384,7 +384,6 @@ nr::SkipReason NrPipeline::EnsureIntermediates(const SetPlan& plan) {
     // copied first, so the plan comparison below still sees a set that needs no reallocation for a moved grid alone.
     if (set_->intermediates.plan.foveation != plan.foveation) {
       set_->intermediates.plan.foveation = plan.foveation;
-      set_->look.change_valid = false;
       set_->intermediates.reset_pending = true;
       set_->look.history_valid = false;
     }
@@ -443,7 +442,6 @@ nr::SkipReason NrPipeline::EnsureIntermediates(const SetPlan& plan) {
     timeline_.ReleaseAfter(held.last_use, [retired = held] {});
   }
   set_->look.history_valid = false;
-  set_->look.change_valid = false;
   set_->intermediates = std::move(created);
   return nr::SkipReason::NONE;
 }
@@ -498,13 +496,9 @@ bool NrPipeline::EnsureLook(const LookPlan& plan) {
     history = make(plan.detail, plan.image, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Nexus look detail history");
   }
   created.state = make(plan.stabilize, LOOK_STATE_SIZE, DXGI_FORMAT_R32G32B32A32_FLOAT, LOOK_STATE_BYTES_PER_PIXEL, L"Nexus look state");
-  for (Texture& history : created.change_history) {
-    history = make(plan.change, plan.image, DXGI_FORMAT_R16G16B16A16_FLOAT, 8u, L"Nexus change history");
-  }
   const bool complete = (!plan.shape || (created.basis && created.gauss && created.peaks))
                         && (!plan.stabilize || (created.history[0] && created.history[1] && created.state))
-                        && (!plan.detail || (created.detail_history[0] && created.detail_history[1]))
-                        && (!plan.change || (created.change_history[0] && created.change_history[1]));
+                        && (!plan.detail || (created.detail_history[0] && created.detail_history[1]));
   if (!complete) {
     if (!allocation_failure_logged_) {
       nr::Logf(nr::LogLevel::ERR, "could not allocate the {}x{} look surfaces", plan.image.width, plan.image.height);
@@ -710,8 +704,7 @@ void NrPipeline::ResolvePass(ID3D12GraphicsCommandList* list, uint32_t index, ID
 
 NrPipeline::AfterNr NrPipeline::RecordAfterNr(ID3D12GraphicsCommandList* list, uint32_t slot, const color::EncodePass& encode,
                                               ID3D12Resource* nr_output, uint32_t passes_run, bool reduced, bool look_ready,
-                                              color::Upsampling upsampling, const color::StabilizeMotion& motion, bool reset,
-                                              std::optional<ChangeStabilizeInput> change_input) {
+                                              color::Upsampling upsampling, const color::StabilizeMotion& motion, bool reset) {
   LookSurfaces& look_surfaces = set_->look;
   if (look_surfaces.plan != LookPlan{}) {
     look_surfaces.last_use = slot_marks_[slot];
@@ -781,29 +774,6 @@ NrPipeline::AfterNr NrPipeline::RecordAfterNr(ID3D12GraphicsCommandList* list, u
                         .atlas = atlas, .bands = bands, .settings = config_.look.shape, .sdr = color::IsSdr(encode.encoding)});
     Transition(list, change, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, COMPUTE_READ);
   }
-  // 5. The change field's own stabiliser: the same field, after the shape, averaged along the vectors so NR's
-  //    residual stops shimmering where the network is unsure. It reads and writes the field the decode consumes,
-  //    so the result is simply the other buffer of the pair, and the decode sees a field that has been through the
-  //    same history as the picture it describes.
-  if (look_ready && look_surfaces.plan.change) {
-    const uint32_t current = look_surfaces.change_current;
-    ID3D12Resource* const stable = look_surfaces.change_history[current].Get();
-    const ChangeStabilizeInput history_input = change_input.value_or(ChangeStabilizeInput{.reset = reset});
-    const bool reset_history = history_input.reset || !look_surfaces.change_valid;
-    Transition(list, stable, COMPUTE_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    const bool recorded = color_.RecordChangeStabilize(list, slot,
-        {.change = change, .previous = look_surfaces.change_history[1u - current].Get(), .current = stable,
-         .image = look_surfaces.plan.image,
-         .rate = look::StabilizeRate(config_.frame_seconds, look::CHANGE_STABILIZE_MS),
-         .reset = reset_history, .motion = history_input.reproject ? motion : color::StabilizeMotion{},
-         .flat_denoise = change_input.has_value()});
-    Transition(list, stable, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, COMPUTE_READ);
-    look_surfaces.change_valid = recorded;
-    if (recorded) {
-      look_surfaces.change_current = 1u - current;
-      after.texture = stable;
-    }
-  }
   return after;
 }
 
@@ -870,7 +840,7 @@ void NrPipeline::CommitSlot(uint32_t slot, bool replayable) {
   // current frame, and the token an After-DLSS caller issued before recording.
   slot_marks_[slot] = timeline_.MarkNow(replayable);
   set_->intermediates.last_use = slot_marks_[slot];
-  next_slot_ = (slot + 1u) % color::ColorPipeline::RING_SLOTS;
+  next_slot_ = (slot + 1u) % color::COLOR_PIPELINE_RING_SLOTS;
 }
 
 bool NrPipeline::Encode(ID3D12GraphicsCommandList* list, uint32_t slot, color::EncodePass pass, bool needs_zero_motion) {
@@ -973,7 +943,7 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   last_present_frame_ = frame;
   const bool reduced = (work.image != size);
   const LookPlan look_plan = LookPlanFor(work.image);
-  if (!EnsureChange(reduced || foveated || look_plan.shape || look_plan.change)) return {.reason = nr::SkipReason::OUT_OF_MEMORY};
+  if (!EnsureChange(reduced || foveated || look_plan.shape)) return {.reason = nr::SkipReason::OUT_OF_MEMORY};
   const bool look_ready = EnsureLook(look_plan);
   CommitSlot(slot, false);
   const float input_scale = color::InputScale(target.encoding, target.diffuse_white_nits, config_.fixes.linear_unit_nits);
@@ -996,8 +966,8 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
     if (hud) hud->Timing(list, stage, end);
     else if (present_timing.timer) present_timing.timer->Stamp(list, stage, end);
   };
-  nr::FrameInputs inputs = {.ui_correction = config_.present_ui_correction};
   const bool external_reset = reset_hint || set_->intermediates.reset_pending;
+  nr::FrameInputs inputs = {.ui_correction = config_.present_ui_correction, .reset_hint = external_reset};
   if (external_reset || !target.motion_enabled) motion_copies_.cadence = {};
   const bool extend = motion_copies_.cadence.CanExtend(frame);
   MotionSource motion_source = MotionSource::NONE;
@@ -1005,8 +975,8 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   uint64_t gpu_waits = 0u;
   uint64_t older_gpu_waits = 0u;
   uint64_t gpu_wait_failures = 0u;
-  std::array<uint64_t, MOTION_COPY_SLOTS> copy_frames = {};
-  std::array<nr::Timeline::SubmissionStatus, MOTION_COPY_SLOTS> copy_status = {};
+  std::array<uint64_t, PRESENT_MOTION_SLOTS> copy_frames = {};
+  std::array<nr::Timeline::SubmissionStatus, PRESENT_MOTION_SLOTS> copy_status = {};
   const bool compatible = motion_copies_.grid == work.foveation && (!foveated || motion_copies_.size == work.image);
   for (size_t index = 0u; compatible && index < motion_copies_.slots; ++index) {
     const auto copied = motion_copies_.frames[index];
@@ -1064,9 +1034,9 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
     // The depth has to describe the frame whose vectors NR reprojects with, so the copy recorded by the same submission as the motion copy bound above
     // is the exact pair and is tried first. When that pair is not ready this frame, the newest ordered copy within the same age still beats no depth:
     // DLSSNR.Depth is an aid to NR's own estimate, and one late copy must not drop it until the next recording.
-    std::array<uint64_t, MOTION_COPY_SLOTS> paired_frames = {};
-    std::array<uint64_t, MOTION_COPY_SLOTS> ordered_frames = {};
-    for (size_t index = 0u; index < MOTION_COPY_SLOTS; ++index) {
+    std::array<uint64_t, PRESENT_MOTION_SLOTS> paired_frames = {};
+    std::array<uint64_t, PRESENT_MOTION_SLOTS> ordered_frames = {};
+    for (size_t index = 0u; index < PRESENT_MOTION_SLOTS; ++index) {
       if (foveated && depth_copies_.frames[index] != frame) continue;
       if (!timeline_.OrderedBefore(depth_copies_.producers[index].get(), queue)) continue;
       ordered_frames[index] = depth_copies_.frames[index];
@@ -1091,12 +1061,8 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   if (foveated && !pick.slot && motion_source == MotionSource::PRESENT_COPY && !ConvertWorkMotion(list, slot, inputs, work, flip_y)) {
     motion_source = MotionSource::NONE;
   }
-  // Commit the provider only after NR succeeds. One gap binds zero motion but keeps history.
-  auto next_history = set_->present_change_history;
-  const auto change_input = next_history.Advance(
-      {.source = motion_source, .fresh = motion_source != MotionSource::PRESENT_COPY || (pick.slot ? pick.age : target.dlss_motion_age) == 0u,
-       .allow_gap = target.motion_enabled}, external_reset);
-  inputs.reset_hint = change_input.reset;
+  inputs.reset_hint = (inputs.reset_hint || motion_source != present_motion_source_);  // a provider switch
+  present_motion_source_ = motion_source;
   if (motion_copies_.textures[0] || present_motion_counters_.evaluates != 0u) {
     PresentMotionCounters& counters = present_motion_counters_;
     ++counters.presents;
@@ -1192,9 +1158,8 @@ PipelineResult NrPipeline::RecordPresent(ID3D12GraphicsCommandList* list, const 
   }
   // 4. The change field and optional look stage.
   timing(color::HudGpuStage::LOOK, false);
-  set_->present_change_history = next_history;
   const AfterNr after = RecordAfterNr(list, slot, encode, evaluated.output, evaluated.passes_run, reduced, look_ready, work.upsampling,
-                                      StabilizeMotionOf(inputs.motion, inputs.motion_scale_x, inputs.motion_scale_y), inputs.reset_hint, change_input);
+                                      StabilizeMotionOf(inputs.motion, inputs.motion_scale_x, inputs.motion_scale_y), inputs.reset_hint);
   timing(color::HudGpuStage::LOOK, true);
   if (!after.ok) {
     return {.recorded = true, .reason = nr::SkipReason::ENCODE_FAILED, .motion_source = motion_source, .first_pass_reset = evaluated.first_pass_reset};
@@ -1318,7 +1283,7 @@ PipelineResult NrPipeline::RecordUav(ID3D12GraphicsCommandList* list, const UavT
   }
   const bool reduced = (work.image != size);
   const LookPlan look_plan = LookPlanFor(work.image);
-  if (!EnsureChange(reduced || foveated || look_plan.shape || look_plan.change)) return {.reason = nr::SkipReason::OUT_OF_MEMORY};
+  if (!EnsureChange(reduced || foveated || look_plan.shape)) return {.reason = nr::SkipReason::OUT_OF_MEMORY};
   const bool look_ready = EnsureLook(look_plan);
   CommitSlot(slot, true);
   RecordingTimingScope timing{BeginTiming(1u, list, size, description.Format), list, timeline_, slot_marks_[slot]};
@@ -1488,7 +1453,7 @@ PipelineResult NrPipeline::RecordPreSr(ID3D12GraphicsCommandList* list, const Ua
   }
   const bool reduced = (work.image != size);
   const LookPlan look_plan = LookPlanFor(work.image);
-  if (!EnsureChange(reduced || foveated || look_plan.shape || look_plan.change)) return {.reason = nr::SkipReason::OUT_OF_MEMORY};
+  if (!EnsureChange(reduced || foveated || look_plan.shape)) return {.reason = nr::SkipReason::OUT_OF_MEMORY};
   const bool look_ready = EnsureLook(look_plan);
   CommitSlot(slot, true);
   RecordingTimingScope timing{BeginTiming(0u, list, size, description.Format), list, timeline_, slot_marks_[slot]};
@@ -1659,7 +1624,7 @@ bool NrPipeline::RecordMotionCopy(ID3D12GraphicsCommandList* list, const nr::Bou
     motion_copies_.size = size;
   }
   const size_t preferred = PresentMotionSlotOf(frame, motion_copies_.slots);
-  std::array<uint8_t, MOTION_COPY_SLOTS> writable{};
+  std::array<uint8_t, PRESENT_MOTION_SLOTS> writable{};
   const auto refresh_writable = [&](size_t first, size_t end) {
     for (size_t candidate = first; candidate < end; ++candidate) {
       // The writer's own game-list recording must be reset before this texture can be overwritten, and its GPU work must be complete.
@@ -1673,9 +1638,9 @@ bool NrPipeline::RecordMotionCopy(ID3D12GraphicsCommandList* list, const nr::Bou
       std::span<const uint64_t>{motion_copies_.frames.data(), motion_copies_.slots},
       std::span<const uint8_t>{writable.data(), motion_copies_.slots}, preferred);
   if (!selected && PresentMotionGrows(motion_copies_.slots, PresentMotionWrite::SLOT_BUSY)
-      && MakeMotionCopies(motion_copies_.slots, MOTION_COPY_SLOTS, size)) {
+      && MakeMotionCopies(motion_copies_.slots, PRESENT_MOTION_SLOTS, size)) {
     const size_t previous_slots = motion_copies_.slots;
-    motion_copies_.slots = MOTION_COPY_SLOTS;
+    motion_copies_.slots = PRESENT_MOTION_SLOTS;
     refresh_writable(previous_slots, motion_copies_.slots);  // new slots have no writer or reader
     selected = PickPresentMotionWriteSlot(
         std::span<const uint64_t>{motion_copies_.frames.data(), motion_copies_.slots},
@@ -1751,7 +1716,7 @@ bool NrPipeline::RecordDepthCopy(ID3D12GraphicsCommandList* list, const nr::Boun
     }
     depth_copies_.size = size;
   }
-  std::array<uint8_t, MOTION_COPY_SLOTS> writable{};
+  std::array<uint8_t, PRESENT_MOTION_SLOTS> writable{};
   for (size_t index = 0u; index < depth_copies_.slots; ++index) {
     writable[index] = timeline_.IsReusable(depth_copies_.last_write[index])
         && timeline_.IsExecutionComplete(depth_copies_.last_read[index]);

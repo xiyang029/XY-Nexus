@@ -35,6 +35,7 @@ struct DlssFrame {
   float pre_exposure = 1.f;    // likewise
   float exposure_scale = 1.f;  // likewise
   bool reset = false;
+  bool invalid_mv_scale = false;  // Preserve non-finite input evidence for FG while NR uses safe defaults.
   nr::Size render;         // DLSS.Render.Subrect.Dimensions, else the create-time render size
   nr::Rect color_region;   // the Input.Color subrect base, render-sized
   nr::Rect motion_region;  // the Input.MV subrect base; render-sized for low-resolution MVs, else output-sized

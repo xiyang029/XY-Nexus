@@ -287,7 +287,6 @@ class D3D11Bridge final : public PrivateDeviceBridge {
   // Present-motion slots are keyed by their target present frame. The ring grows once when a slot is still read by the private
   // queue; new slots allocate on first use.
   // A present without its own copy binds the newest one within sources::PRESENT_MOTION_MAX_AGE frames.
-  static constexpr size_t RING_SLOTS = sources::PRESENT_MOTION_SLOTS;  // room for the grown ring
   size_t ring_slots_ = sources::PRESENT_MOTION_MIN_SLOTS;              // the slots in use
   struct RingSlot {
     Shared shared;        // the vectors' whole size, so a dynamic render size never remakes it inside the evaluate
@@ -296,7 +295,7 @@ class D3D11Bridge final : public PrivateDeviceBridge {
     float scale_x = 1.f;  // MV.Scale x MotionScale: the slot keeps the raw vectors
     float scale_y = 1.f;
   };
-  std::array<RingSlot, RING_SLOTS> ring_;
+  std::array<RingSlot, sources::PRESENT_MOTION_SLOTS> ring_;
   std::optional<ShareFailure> ring_failure_;  // one for every slot: CopyPresentMotion makes each with the same key (the vectors' size and format, SHARE_FLAGS)
   // Every share's failure, the Present ring's included: BeginFrame forgets them all while NR is disabled, so re-enabling retries every share.
   [[nodiscard]] auto Failures() {

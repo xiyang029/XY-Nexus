@@ -12,11 +12,8 @@ void ApplyLookConfig(LookConfig& current, const LookConfig& next, Sets& sets) {
                                   || next.look.stabilize_detail != current.look.stabilize_detail || next.encoding != current.encoding
                                   || next.diffuse_white_nits != current.diffuse_white_nits || next.fixes.primaries != current.fixes.primaries
                                   || next.fixes.linear_unit_nits != current.fixes.linear_unit_nits);
-  // Changing the strength freely is safe; switching or reshaping the change stabilizer restarts it.
-  const bool restart_change = (!next.look.stabilize_change || !current.look.stabilize_change || next.look.shape != current.look.shape);
   for (auto& set : sets) {
     if (restart_stabilizer) set.look.history_valid = false;
-    if (restart_change) set.look.change_valid = false;
   }
   current = next;
 }

@@ -119,7 +119,7 @@ void GlBridge::LatchGl(std::string_view failure) {
 
 void GlBridge::NoteTimeout(uint32_t* consecutive, std::string_view what) {
   if (++*consecutive >= MAX_CONSECUTIVE_TIMEOUTS) {
-    LatchGl(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
+    LatchGl(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{CPU_WAIT_CAP_MS}, MAX_CONSECUTIVE_TIMEOUTS));
   }
 }
 
@@ -367,7 +367,7 @@ bool GlBridge::RunCpuOrdered(gl::GameHost& host, const gl::ImageInfo& frame, con
   if (motion.handle != 0u) {
     host.Copy(motion, motion_.Image());
   }
-  switch (interop_.FlushAndWait(WAIT_CAP_MS)) {
+  switch (interop_.FlushAndWait(CPU_WAIT_CAP_MS)) {
     case gl::WaitResult::DONE: break;
     case gl::WaitResult::TIMEOUT:
       NoteTimeout(&cpu_timeouts_, "the game's GL context");
@@ -400,7 +400,7 @@ bool GlBridge::RunCpuOrdered(gl::GameHost& host, const gl::ImageInfo& frame, con
   }
   // The event is set later (from the interrupt path) than the fence's value reaches the GPU, so a stale completion of an older recording could still end this
   // wait early; the fence's own value, which only `value` reaching it can satisfy, decides.
-  if (WaitForSingleObject(progress_event_, WAIT_CAP_MS) != WAIT_OBJECT_0 || side_->Completed() < value) {
+  if (WaitForSingleObject(progress_event_, CPU_WAIT_CAP_MS) != WAIT_OBJECT_0 || side_->Completed() < value) {
     NoteTimeout(&cpu_timeouts_, "NR on the private Direct3D 12 queue");  // the surfaces stay stamped; Run skips frames until it ends
     return false;
   }

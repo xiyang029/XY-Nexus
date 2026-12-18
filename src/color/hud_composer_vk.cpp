@@ -16,7 +16,7 @@ namespace {
 constexpr uint32_t SAMPLED_BINDINGS = 4u;  // F, N, H, A: t0..t3
 constexpr uint32_t STORAGE_BINDING = 16u;  // u0, after -fvk-u-shift 16
 constexpr uint32_t GROUP = 8u;
-constexpr uint32_t SETS_PER_POOL = HudComposerVk::RING * 8u;  // the live ring and up to seven retiring ones
+constexpr uint32_t SETS_PER_POOL = HUD_COMPOSER_RING_SLOTS * 8u;  // the live ring and up to seven retiring ones
 constexpr uint32_t ALPHA_IN_RED = 0u;
 constexpr uint32_t ALPHA_IN_ALPHA = 3u;
 constexpr VkImageLayout READ = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -276,8 +276,8 @@ std::optional<HudComposerVk::Begun> HudComposerVk::Begin(VkQueue queue, std::spa
   if (!begin_commands_->SlotsFree(1u) || !end_commands_->SlotsFree(1u)) return std::nullopt;  // never waited for
   if (!EnsureRing(inputs, present_number)) return std::nullopt;
   std::optional<uint32_t> free;
-  for (uint32_t step = 0u; step < RING && !free; ++step) {
-    const uint32_t index = (next_slot_ + step) % RING;
+  for (uint32_t step = 0u; step < HUD_COMPOSER_RING_SLOTS && !free; ++step) {
+    const uint32_t index = (next_slot_ + step) % HUD_COMPOSER_RING_SLOTS;
     const Slot& slot = ring_->slots[index];
     if (slot.n.use_count() == 1 && SlotDone(slot)) free = index;
   }
@@ -307,7 +307,7 @@ std::optional<HudComposerVk::Begun> HudComposerVk::Begin(VkQueue queue, std::spa
   if (begin_commands_->Submit(queue, present_waits) != VK_SUCCESS) return std::nullopt;
   slot.fresh = false;
   slot_ = *free;
-  next_slot_ = (slot_ + 1u) % RING;
+  next_slot_ = (slot_ + 1u) % HUD_COMPOSER_RING_SLOTS;
   frame_ = inputs;
   begun_ = true;
   return Begun{.image = slot.n->image, .ngx = &slot.n->ngx};
@@ -388,7 +388,7 @@ std::shared_ptr<const void> HudComposerVk::Owner() const { return (ring_ ? std::
 
 void HudComposerVk::Retire(uint64_t present_number) {
   std::erase_if(retiring_, [&](const std::unique_ptr<Ring>& ring) {
-    if (present_number < ring->retired_at + RETIRE_PRESENTS) return false;
+    if (present_number < ring->retired_at + HUD_COMPOSER_RETIRE_PRESENTS) return false;
     for (const Slot& slot : ring->slots) {
       if ((slot.n && slot.n.use_count() != 1) || !SlotDone(slot)) return false;
     }

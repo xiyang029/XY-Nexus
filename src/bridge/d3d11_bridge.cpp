@@ -247,8 +247,8 @@ bool D3D11Bridge::Run(ID3D11Resource* back_buffer, ID3D11Resource* motion, const
   RingSlot* ring_slot = nullptr;
   if (dlss_motion) {
     // This present's own copy, else the newest at most PRESENT_MOTION_MAX_AGE frames older: still DLSS's vectors, so no switch to Launchpad's.
-    std::array<uint64_t, RING_SLOTS> frames = {};
-    for (size_t index = 0u; index < RING_SLOTS; ++index) {
+    std::array<uint64_t, sources::PRESENT_MOTION_SLOTS> frames = {};
+    for (size_t index = 0u; index < sources::PRESENT_MOTION_SLOTS; ++index) {
       frames[index] = (ring_[index].shared.d3d12 ? ring_[index].frame : 0u);
     }
     if (const sources::PresentMotionPick pick = sources::PickPresentMotion(frames, presents_, max_motion_age); pick.slot) {

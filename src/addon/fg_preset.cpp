@@ -494,7 +494,7 @@ NvAPI_Status FilterRead(const void* caller, uint32_t id, NvAPI_Status result, Dr
 
 // NvAPI_DRS_GetSetting(hSession, hProfile, settingId, pSetting) -- nvapi.h's own signature, the same
 // for the public export and the internal dispatcher implementation, so one alias serves both.
-using GetSettingFn = NvAPI_Status(__cdecl*)(void* session, void* profile, uint32_t id, DrsSetting* setting);
+using GetSettingFn = decltype(&NvAPI_DRS_GetSetting);
 
 std::atomic<GetSettingFn> g_internal_original{nullptr};
 std::atomic<GetSettingFn> g_public_original{nullptr};
@@ -507,22 +507,21 @@ struct DrsCallScope {
   ~DrsCallScope() { --g_drs_depth; }
 };
 
-NvAPI_Status __cdecl InternalGetSettingDetour(void* session, void* profile, uint32_t id, DrsSetting* setting) {
-  const GetSettingFn original = g_internal_original.load(std::memory_order_acquire);
-  if (original == nullptr) return NVAPI_SETTING_NOT_FOUND;
+NvAPI_Status ReadSetting(GetSettingFn original, const void* caller, NvDRSSessionHandle session,
+                         NvDRSProfileHandle profile, NvU32 id, DrsSetting* setting) {
+  if (!original) return NVAPI_SETTING_NOT_FOUND;
   const DrsCallScope scope;
-  const NvAPI_Status result = original(session, profile, id, setting);
-  if (g_drs_depth != 1u) return result;
-  return FilterRead(_ReturnAddress(), id, result, setting);
+  const auto result = original(session, profile, id, setting);
+  return g_drs_depth == 1u ? FilterRead(caller, id, result, setting) : result;
 }
 
-NvAPI_Status __cdecl PublicGetSettingDetour(void* session, void* profile, uint32_t id, DrsSetting* setting) {
-  const GetSettingFn original = g_public_original.load(std::memory_order_acquire);
-  if (original == nullptr) return NVAPI_SETTING_NOT_FOUND;
-  const DrsCallScope scope;
-  const NvAPI_Status result = original(session, profile, id, setting);
-  if (g_drs_depth != 1u) return result;
-  return FilterRead(_ReturnAddress(), id, result, setting);
+// Capture the provider address at the entry point, before entering the shared helper.
+NvAPI_Status __cdecl InternalGetSettingDetour(NvDRSSessionHandle session, NvDRSProfileHandle profile, NvU32 id, DrsSetting* setting) {
+  return ReadSetting(g_internal_original.load(std::memory_order_acquire), _ReturnAddress(), session, profile, id, setting);
+}
+
+NvAPI_Status __cdecl PublicGetSettingDetour(NvDRSSessionHandle session, NvDRSProfileHandle profile, NvU32 id, DrsSetting* setting) {
+  return ReadSetting(g_public_original.load(std::memory_order_acquire), _ReturnAddress(), session, profile, id, setting);
 }
 
 // ---- Installation state ----
@@ -659,6 +658,19 @@ void InstallFgPresetHook() {
            (internal_hooked ? "internal implementation" : "internal implementation not hooked"));
 }
 
+namespace {
+// Private provider cache, outside the public DRS API. Require a complete writable
+// region before reading the slot or the control block and its inline object.
+bool WritableCacheRange(const void* address, size_t bytes, bool private_heap) {
+  MEMORY_BASIC_INFORMATION region{};
+  if (!address || VirtualQuery(address, &region, sizeof(region)) == 0 || region.State != MEM_COMMIT ||
+      (private_heap && region.Type != MEM_PRIVATE) || (region.Protect & PAGE_GUARD) ||
+      (region.Protect & 0xff) != PAGE_READWRITE) return false;
+  const auto offset = reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(region.BaseAddress);
+  return offset <= region.RegionSize && bytes <= region.RegionSize - offset;
+}
+}  // namespace
+
 void NotifyFgQuiescent() {
   g_native_fg_ms.store(0u, std::memory_order_release);
   void** const slot = g_config_slot.load(std::memory_order_acquire);
@@ -666,6 +678,7 @@ void NotifyFgQuiescent() {
   if (slot == nullptr || desired == g_last_served.load(std::memory_order_relaxed)) return;
   // Validate the slot's live contents before touching it: object and control pointers, the control
   // block's vtable inside the provider image, and the make_shared layout with both counts at 1.
+  if (reinterpret_cast<uintptr_t>(slot) % alignof(void*) || !WritableCacheRange(slot, 2 * sizeof(void*), false)) return;
   void* object = slot[0];
   void* control = slot[1];
   if (object == nullptr && control == nullptr) return;  // already reset, or never built
@@ -673,13 +686,15 @@ void NotifyFgQuiescent() {
   if ((control_address & 7u) != 0u || control == nullptr) return;
   // The provider is named by the control block's vtable (inside its image); the object itself is a
   // heap allocation and never in a module.
-  MEMORY_BASIC_INFORMATION heap = {};
-  if (VirtualQuery(control, &heap, sizeof(heap)) == 0 || heap.Type != MEM_PRIVATE
-      || heap.State != MEM_COMMIT || (heap.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0
-      || (heap.Protect & 0xff) != PAGE_READWRITE) {
-    return;
-  }
-  const uintptr_t vtable = *reinterpret_cast<uintptr_t*>(control_address);
+  struct ControlHeader {
+    uintptr_t vtable;
+    uint32_t strong, weak;
+  } header{};
+  static_assert(sizeof(ControlHeader) == 16);
+  if (!WritableCacheRange(control, sizeof(header) + 1, true)) return;
+  std::memcpy(&header, control, sizeof(header));
+  if (header.strong != 1 || header.weak != 1) return;
+  const uintptr_t vtable = header.vtable;
   HMODULE provider = nullptr;
   if (vtable == 0u
       || GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -692,11 +707,7 @@ void NotifyFgQuiescent() {
   for (const auto& hooked : g_hooked_modules) {
     ours |= (hooked.load(std::memory_order_acquire) == provider);
   }
-  if (!ours || reinterpret_cast<void*>(object) != reinterpret_cast<void*>(control_address + 16)) return;
-  if (*reinterpret_cast<const uint32_t*>(control_address + 8) != 1u
-      || *reinterpret_cast<const uint32_t*>(control_address + 12) != 1u) {
-    return;
-  }
+  if (!ours || reinterpret_cast<uintptr_t>(object) != control_address + sizeof(header) || slot[1] != control) return;
   // Quiescent (no FG feature lives) and the layout checks out: clear the object word. The provider's
   // next create publishes a fresh configuration, reading the preset through our hooked reader.
   if (InterlockedCompareExchangePointer(reinterpret_cast<void* volatile*>(slot), nullptr, object) == object) {

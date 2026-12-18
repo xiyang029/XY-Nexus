@@ -580,7 +580,7 @@ HRESULT ObservedPresent(IDXGISwapChain* chain, UINT interval, UINT flags, const 
   const auto submitted = timestamp();
   const HRESULT result = std::forward<Call>(call)();
   const auto returned = timestamp();
-  fg_host::AfterPresent(reflex_marked);
+  fg_host::AfterPresent(reflex_marked, result, flags);
   if (callbacks.diagnostic_dxgi) {
     const auto finished = Clock::now();
     const auto ms = [](auto duration) { return std::chrono::duration<double, std::milli>(duration).count(); };
@@ -678,13 +678,19 @@ HRESULT STDMETHODCALLTYPE CreateMethod::Detour(IDXGIFactory* self, IUnknown* dev
   });
 }
 
+ComPtr<IDXGIFactory2> HostedFactory2(IDXGIFactory2* self, IUnknown* device, size_t slot) {
+  ComPtr<IDXGIFactory2> proxy;
+  if (ProviderScope::Open() || Owner(Vtable(self)[slot]) == interposer.load()) return proxy;
+  ComPtr<IDXGIFactory> base;
+  base.Attach(fg_host::HostFactory(self, device));
+  if (base) base.As(&proxy);
+  return proxy;
+}
+
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE CreateHwndMethod::Detour(IDXGIFactory2* self, IUnknown* device, HWND hwnd, const DXGI_SWAP_CHAIN_DESC1* desc,
                                                   const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, IDXGIOutput* restrict_output, IDXGISwapChain1** output) {
-  const bool outer = !ProviderScope::Open() && Owner(Vtable(self)[CREATE_SWAPCHAIN_FOR_HWND_SLOT]) != interposer.load();
-  ComPtr<IDXGIFactory> base; ComPtr<IDXGIFactory2> proxy;
-  if (outer) base.Attach(fg_host::HostFactory(self, device));
-  if (base) base.As(&proxy);
+  auto proxy = HostedFactory2(self, device, CREATE_SWAPCHAIN_FOR_HWND_SLOT);
   return Created(NAME, self, device, output, [&] {
     const auto native = [&] { return create_hwnd.Original(Entry)(self, device, hwnd, desc, fullscreen, restrict_output, output); };
     return proxy ? CreateHosted(output, [&] { return proxy->CreateSwapChainForHwnd(device, hwnd, desc, fullscreen, restrict_output, output); }, native) : native();
@@ -694,10 +700,7 @@ HRESULT STDMETHODCALLTYPE CreateHwndMethod::Detour(IDXGIFactory2* self, IUnknown
 template<size_t Entry>
 HRESULT STDMETHODCALLTYPE CreateCompositionMethod::Detour(IDXGIFactory2* self, IUnknown* device, const DXGI_SWAP_CHAIN_DESC1* desc, IDXGIOutput* restrict_output,
                                                          IDXGISwapChain1** output) {
-  const bool outer = !ProviderScope::Open() && Owner(Vtable(self)[CREATE_SWAPCHAIN_FOR_COMPOSITION_SLOT]) != interposer.load();
-  ComPtr<IDXGIFactory> base; ComPtr<IDXGIFactory2> proxy;
-  if (outer) base.Attach(fg_host::HostFactory(self, device));
-  if (base) base.As(&proxy);
+  auto proxy = HostedFactory2(self, device, CREATE_SWAPCHAIN_FOR_COMPOSITION_SLOT);
   return Created(NAME, self, device, output, [&] {
     const auto native = [&] { return create_composition.Original(Entry)(self, device, desc, restrict_output, output); };
     return proxy ? CreateHosted(output, [&] { return proxy->CreateSwapChainForComposition(device, desc, restrict_output, output); }, native) : native();
@@ -1083,7 +1086,7 @@ sl::Result OnSetTagForFrame(const sl::FrameToken& frame, const sl::ViewportHandl
   const sl::FrameToken* volatile address = &frame;  // Some games pass null despite the SDK reference.
   try {
     if (const auto callback = Callbacks().hud_tags_for_frame; address && callback) callback(address, &viewport, tags, count, command_buffer);
-    if (address && result == sl::Result::eOk) fg_host::ObserveTags(address, viewport, tags, count);
+    if (address && result == sl::Result::eOk) fg_host::ObserveTags(address, viewport, tags, count, command_buffer);
   } catch (...) {
   }
   return result;

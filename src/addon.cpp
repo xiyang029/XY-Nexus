@@ -1427,7 +1427,7 @@ void FreeRetiredVulkanBridges(DeviceEntry& entry, api::device* device, std::vect
 }
 
 // NR at `point` for a bridged device. Copies and hand-offs wrap DeviceContext::Run on the private device, with the add-on's lock held. Nothing here waits
-// on the CPU for the GPU, except a Vulkan device's capped waits (VkBridge::WAIT_CAP_MS: the present queue, and the CPU-ordered path's). `launchpad_motion`: this
+// on the CPU for the GPU, except a Vulkan device's capped waits (bridge::CPU_WAIT_CAP_MS on the present queue and CPU-ordered path). `launchpad_motion`: this
 // frame's NEXUS_MV handle, from the Nexus technique's event; 0 elsewhere. `entry_state`: the Vulkan back buffer's
 // state in the calling event (PRESENT at the present point, RENDER_TARGET in the effects); unused elsewhere. `frame`: an OpenGL device's frame, FB0 at the
 // present point and ReShade's intermediate (the event's rtv resource) at the technique and after the effects; unused elsewhere.

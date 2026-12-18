@@ -103,6 +103,10 @@ int wmain(int argc, wchar_t** argv) {
   ComPtr<IDXGIDevice> dxgi_device; device.As(&dxgi_device); ComPtr<IDXGIAdapter> adapter; dxgi_device->GetAdapter(&adapter);
   DXGI_ADAPTER_DESC adapter_desc{}; adapter->GetDesc(&adapter_desc);
   report("adapter vendor="+std::to_string(adapter_desc.VendorId)+" device="+std::to_string(adapter_desc.DeviceId));
+  if (!baseline && !GetModuleHandleW(L"NvPresent64.dll")) {
+    report("SKIP: NvPresent64.dll is not loaded. Enable Smooth Motion for this executable in the NVIDIA app and restart.");
+    return 77;
+  }
   bool attached=baseline || runtime.Apply(swap.Get(),Mode::OFF);
   report(runtime.Status());
   if (!attached) { report("FAIL: no verified native DX11 wrapper; no interpolation claim"); return 4; }

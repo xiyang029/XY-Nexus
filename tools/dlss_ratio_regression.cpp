@@ -10,7 +10,7 @@
 
 namespace {
 using namespace nexus;
-using Callback = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter*);
+using Callback = PFN_NVSDK_NGX_DLSS_GetOptimalSettingsCallback;
 
 using nexus::testing::Check;
 

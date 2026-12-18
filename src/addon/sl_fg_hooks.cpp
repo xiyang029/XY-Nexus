@@ -310,6 +310,8 @@ bool SubmitDrainOff(SetOptionsFn real, const sl::ViewportHandle& viewport, const
   if (!BuildOffOptions(options, off)) return false;
   const sl::Result result = SubmitSetOptions(real, viewport, off);
   LogSlResult("submitted Off for the FG preset switch (resources not retained)", result);
+  // Stop reporting the old model immediately. Resource release is confirmed separately.
+  if (result == sl::Result::eOk) NoteFgPresetEvaluate(false);
   return result == sl::Result::eOk;
 }
 
@@ -769,7 +771,7 @@ void BindFeatureResolver(void* resolver) {
 }
 bool SubmittingOptions() { return submitting_options; }
 
-bool RequestAddedFrameGeneration(const sl::ViewportHandle& viewport, bool enabled) {
+bool RequestAddedFrameGeneration(const sl::ViewportHandle& viewport, bool enabled, bool retain_resources) {
   const std::lock_guard guard(g_lifecycle_mutex);
   if (g_shutting_down) return false;
   // The panel's Off wins over an enabled request. Submit Off so the backend cannot keep
@@ -789,6 +791,7 @@ bool RequestAddedFrameGeneration(const sl::ViewportHandle& viewport, bool enable
   }
   sl::DLSSGOptions options{};
   options.mode = enabled ? sl::DLSSGMode::eOn : sl::DLSSGMode::eOff;
+  if (!enabled && retain_resources && !Draining()) options.flags = sl::DLSSGFlags::eRetainResourcesWhenOff;
   options.numFramesToGenerate = 1;
   return SetOptionsAt(viewport, options, FixedRetryClock::now(), false) == sl::Result::eOk;
 }

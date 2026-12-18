@@ -19,7 +19,7 @@ struct NVSDK_NGX_Parameter;
 namespace nexus::ngx_hooks { struct DlssFrame; }
 
 namespace nexus::fg_host {
-enum class Decision { OFF, UNKNOWN_ABI, UNSUPPORTED_API, EMPTY_FEATURES, GAME_FG, NO_SR, ADDED };
+enum class Decision { OFF, UNKNOWN_ABI, UNSUPPORTED_API, EMPTY_FEATURES, NO_SR, ADDED };
 struct Plan {
   Decision decision = Decision::OFF;
   bool game_fg = false;  // Native DLSS-G is in the load list; this is capability, not current mode.
@@ -42,7 +42,7 @@ struct Runtime {
   PFun_slGetFeatureFunction* get_feature = nullptr;
   PFun_slGetNewFrameToken* get_token = nullptr;
   PFun_slSetConstants* set_constants = nullptr;
-  using LegacyTag = sl::Result (*)(const sl::ViewportHandle&, const sl::ResourceTag*, uint32_t, sl::CommandBuffer*);
+  using LegacyTag = decltype(&slSetTag);
   LegacyTag set_tag = nullptr;
   PFun_slSetTagForFrame* set_tag_for_frame = nullptr;
 };
@@ -55,7 +55,8 @@ void ObservePrimaryPresent(bool diagnostics = false);
 void NgxEvaluate(ID3D12GraphicsCommandList* list, const ngx_hooks::DlssFrame& frame,
                  const NVSDK_NGX_Parameter& parameters);
 // A null token denotes legacy global resource tagging.
-void ObserveTags(const sl::FrameToken* token, const sl::ViewportHandle& viewport, const sl::ResourceTag* tags, uint32_t count);
+void ObserveTags(const sl::FrameToken* token, const sl::ViewportHandle& viewport, const sl::ResourceTag* tags, uint32_t count,
+                 sl::CommandBuffer* commands = nullptr);
 sl::Result Evaluate(PFun_slEvaluateFeature* real, sl::Feature feature, const sl::FrameToken& token,
                     const sl::BaseStructure** inputs, uint32_t count, sl::CommandBuffer* command_buffer);
 void ForgetDevice(ID3D12Device* device);
@@ -73,7 +74,7 @@ void ObserveFrameGeneration(bool active, bool reliable,
 void Shutdown();
 // Only the outermost, non-test Streamline proxy Present calls these.
 bool BeforePresent(IDXGISwapChain* chain);
-void AfterPresent(bool marked);
+void AfterPresent(bool marked, HRESULT result = S_OK, UINT flags = 0);
 // CPU timings only: Present includes provider/driver waits, not a GPU duration.
 void PresentTiming(double before_ms, double present_ms, double after_ms, UINT interval, UINT flags);
 void BeforeResize(IDXGISwapChain* chain = nullptr);

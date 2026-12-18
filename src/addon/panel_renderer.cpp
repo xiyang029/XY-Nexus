@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <vector>
+
+#include <Windows.h>
 
 #include "addon/reshade_api.hpp"
 #include "ui/overlay.hpp"
@@ -39,6 +42,24 @@ std::vector<unsigned short> DecodePanelText(std::span<const unsigned short> char
   return result;
 }
 
+// ReShade's ImGui context consumes InputQueueCharacters in its own NewFrame before the
+// add-on overlay callback runs. Recover ordinary keyboard text from the focused game window
+// when that queue is empty. IME text still uses the host queue when it is available.
+std::vector<unsigned short> KeyboardTextFallback(const std::array<unsigned char, 256>& current,
+                                                 uint32_t pressed_key) {
+  std::vector<unsigned short> result;
+  if (pressed_key == 0 || pressed_key > 0xFF) return result;
+  BYTE keyboard[256];
+  std::memcpy(keyboard, current.data(), sizeof(keyboard));
+  keyboard[pressed_key] |= 0x80;
+  const HKL layout = GetKeyboardLayout(0);
+  wchar_t text[4]{};
+  const UINT scan = MapVirtualKeyExW(pressed_key, MAPVK_VK_TO_VSC, layout);
+  const int count = ToUnicodeEx(pressed_key, scan, keyboard, text, ARRAYSIZE(text), 0, layout);
+  if (count > 0) result.insert(result.end(), text, text + count);
+  return result;
+}
+
 void DestroyTexture(api::device* device, uint64_t view, uint64_t resource) {
   device->destroy_resource_view({view});
   device->destroy_resource({resource});
@@ -47,7 +68,8 @@ void DestroyTexture(api::device* device, uint64_t view, uint64_t resource) {
 class FrameSink final : public ui::PanelFrameSink {
  public:
   FrameSink(api::effect_runtime* runtime, std::map<uint64_t, uint64_t>& textures)
-      : device_(runtime->get_device()), queue_(runtime->get_command_queue()), textures_(textures) {}
+      : device_(runtime->get_device()), queue_(runtime->get_command_queue()), textures_(textures),
+        draw_(ImGui::GetForegroundDrawList(nullptr)) {}
 
   uint64_t CreateAtlas(const void* rgba, uint32_t width, uint32_t height, uint32_t pitch) override {
     constexpr auto format = api::format::r8g8b8a8_unorm;
@@ -97,7 +119,6 @@ class FrameSink final : public ui::PanelFrameSink {
 
   void Draw(uint64_t texture, const float clip[4], const ImDrawVert* vertices,
             std::span<const unsigned short> indices) override {
-    if (!draw_) draw_ = ImGui::GetForegroundDrawList(nullptr);
     draw_->PushClipRect({clip[0], clip[1]}, {clip[2], clip[3]}, true);
     draw_->PushTexture(ImTextureRef(texture));
     // Rebase each batch on the host draw list. PrimReserve switches VtxOffset
@@ -120,7 +141,7 @@ class FrameSink final : public ui::PanelFrameSink {
   api::device* device_;
   api::command_queue* queue_;
   std::map<uint64_t, uint64_t>& textures_;
-  ImDrawList* draw_ = nullptr;
+  ImDrawList* draw_;
 };
 
 }  // namespace
@@ -134,8 +155,14 @@ bool PanelRenderer::Draw(api::effect_runtime* runtime, const ui::OverlayView& vi
   }
   auto& panel = panels_[runtime];
   if (io.AppFocusLost) panel.pending_lead = 0;
-  const auto characters = DecodePanelText(
+  std::array<unsigned char, 256> current_keyboard_state{};
+  const bool have_keyboard_state = GetKeyboardState(current_keyboard_state.data()) != FALSE;
+  const auto host_characters = DecodePanelText(
       {io.InputQueueCharacters.Data, static_cast<size_t>(io.InputQueueCharacters.Size)}, panel.pending_lead);
+  auto characters = host_characters;
+  if (characters.empty() && !io.AppFocusLost && have_keyboard_state) {
+    characters = KeyboardTextFallback(current_keyboard_state, runtime->last_key_pressed());
+  }
   CURSORINFO cursor{sizeof(CURSORINFO)};
   const bool system_cursor = GetCursorInfo(&cursor) && (cursor.flags & CURSOR_SHOWING) && cursor.hCursor;
   ui::PanelInput input{

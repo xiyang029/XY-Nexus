@@ -131,6 +131,10 @@ int wmain(int argc, wchar_t** argv) {
     VkSwapchainKHR swap=nullptr; Vk(vkCreateSwapchainKHR(device,&swci,nullptr,&swap));
     nexus::smooth_motion::Runtime runtime;
     if(!passthrough) {
+      if (!GetModuleHandleW(L"NvPresent64.dll")) {
+        report("SKIP: NvPresent64.dll is not loaded. Enable Smooth Motion for this executable in the NVIDIA app and restart.");
+        return 77;
+      }
       if(!runtime.Apply(reinterpret_cast<void*>(swap),Mode::OFF,Api::VULKAN)) throw std::runtime_error(runtime.Status());
       report(runtime.Status());
       void* driver_device=Read<void*>(runtime.Wrapper(reinterpret_cast<void*>(swap)),0x48);

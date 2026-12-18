@@ -20,7 +20,6 @@
 #include "testing/encode_footprint.hpp"
 #include "testing/per_pass_strengths.hpp"
 #include "testing/exposure_adaptation.hpp"
-#include "testing/change_stability.hpp"
 #include "vk/present_relay_host.hpp"
 
 using namespace nexus;
@@ -288,23 +287,6 @@ void LookSceneCutGpu(Gpu& gpu) {
   std::cout << "PASS Vulkan Look ignores spread-only changes and uses upstream mean cuts with compact histories\n";
 }
 
-void ChangeStabilizeGpu(Gpu& gpu) {
-  testing::CheckChangeStabilityGpu([&](const testing::ChangeStabilityCase& c) {
-    auto case_input = gpu.Image(c.image.width, c.image.height, VK_FORMAT_R16G16B16A16_SFLOAT, c.change.data(), 8u);
-    auto old = gpu.Image(c.image.width, c.image.height, VK_FORMAT_R16G16B16A16_SFLOAT, c.previous.data(), 8u);
-    auto mv = gpu.Image(c.motion_size.width, c.motion_size.height, VK_FORMAT_R16G16_SFLOAT, c.motion.data(), 4u);
-    auto output = gpu.Image(c.image.width, c.image.height, VK_FORMAT_R16G16B16A16_SFLOAT);
-    Check(gpu.color.RecordChangeStabilize(gpu.commands, 0u,
-        {.change = case_input.view, .previous = old.view, .current = output.view, .image = c.image,
-         .rate = c.rate, .reset = c.reset,
-         .motion = {.vectors = {.view = c.vectors ? mv.view : VK_NULL_HANDLE, .layout = VK_IMAGE_LAYOUT_GENERAL}, .rect = c.motion_rect}, .flat_denoise = c.flat}), "Vulkan NR stability dispatch failed");
-    gpu.color.ComputeBarrier(gpu.commands);
-    const auto read = gpu.Read(output, c.image.width, c.image.height, 8u); gpu.Submit();
-    const auto* pixels = static_cast<const uint16_t*>(read.mapped);
-    std::vector<uint16_t> result(pixels, pixels + c.change.size()); gpu.Clear(); return result;
-  }, Check);
-  std::cout << "PASS Vulkan NR stability: history validation, motion, flat filtering, fixed 60 ms and multi-frame flicker/trails\n";
-}
 
 void PerPassStrengthsGpu(Gpu& gpu) {
   auto a_ref = testing::ResolvePixels(false), b_ref = testing::ResolvePixels(true);
@@ -437,7 +419,6 @@ void Present(Gpu& gpu) {
   {
     sources::VkNrPipeline pipeline(gpu.f,gpu.device,gpu.memory,session,timeline);std::string error;Check(pipeline.Initialize(&error),error.c_str());
     sources::LookConfig stabilize;
-    stabilize.look.stabilize_change = true;
     pipeline.SetLookConfig(stabilize);
     for(auto format:{VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_A2B10G10R10_UNORM_PACK32,VK_FORMAT_R16G16B16A16_SFLOAT,VK_FORMAT_R32G32B32A32_SFLOAT}){
       const uint32_t bytes=format==VK_FORMAT_R16G16B16A16_SFLOAT?8u:format==VK_FORMAT_R32G32B32A32_SFLOAT?16u:4u;
@@ -615,4 +596,4 @@ void ForcedOffHudCompose(Gpu& gpu, bool deferred = false) {
   if (deferred) std::cout << "PASS Vulkan deferred HUD composition restores COLOR_ATTACHMENT_OPTIMAL\n";
 }
 
-int main(){try{{Gpu gpu;EncodeFootprints(gpu);EdgeAwarePixels(gpu);CompactFootprints(gpu);Fusion(gpu);LookSceneCutGpu(gpu);ChangeStabilizeGpu(gpu);PerPassStrengthsGpu(gpu);ExposureBlendRateLimitGpu(gpu);PreSrPadding(gpu);Present(gpu);QueueOrder(gpu);HudAllocationRecovery(gpu);ForcedOffHudCompose(gpu);ForcedOffHudCompose(gpu,true);}Check(errors.load()==0u,"Vulkan validation errors");return 0;}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}}
+int main(){try{{Gpu gpu;EncodeFootprints(gpu);EdgeAwarePixels(gpu);CompactFootprints(gpu);Fusion(gpu);LookSceneCutGpu(gpu);PerPassStrengthsGpu(gpu);ExposureBlendRateLimitGpu(gpu);PreSrPadding(gpu);Present(gpu);QueueOrder(gpu);HudAllocationRecovery(gpu);ForcedOffHudCompose(gpu);ForcedOffHudCompose(gpu,true);}Check(errors.load()==0u,"Vulkan validation errors");return 0;}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}}

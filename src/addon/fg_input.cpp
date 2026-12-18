@@ -54,9 +54,13 @@ void FgInput::AgeLocked(std::vector<std::shared_ptr<const void>>* released) noex
   }
 }
 
-void FgInput::Drop(uint64_t image, bool counts) noexcept {
+bool FgInput::BeginDrop(bool counts) noexcept {
   if (counts) CountPresent();
-  if (!any_replacement_.load(std::memory_order_acquire)) return;
+  return any_replacement_.load(std::memory_order_acquire);
+}
+
+void FgInput::Drop(uint64_t image, bool counts) noexcept {
+  if (!BeginDrop(counts)) return;
   std::vector<std::shared_ptr<const void>> released;  // released outside the lock
   const std::lock_guard lock(mutex_);
   AgeLocked(&released);
@@ -71,8 +75,7 @@ void FgInput::Drop(uint64_t image, bool counts) noexcept {
 }
 
 void FgInput::DropAll(bool counts) noexcept {
-  if (counts) CountPresent();
-  if (!any_replacement_.load(std::memory_order_acquire)) return;
+  if (!BeginDrop(counts)) return;
   std::vector<std::shared_ptr<const void>> released;
   const std::lock_guard lock(mutex_);
   for (Entry& entry : entries_) {

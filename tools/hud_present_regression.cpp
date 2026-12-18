@@ -434,7 +434,7 @@ void DirectHudSnapshot(DXGI_FORMAT source_format, bool reduced) {
   }
   // Shared owners keep N alive for FG; no slot can be reused until they release it.
   std::vector<std::shared_ptr<const void>> held;
-  for (unsigned i = 0; i < color::HudComposerD3D12::RING; ++i) {
+  for (unsigned i = 0; i < color::HUD_COMPOSER_RING_SLOTS; ++i) {
     Check(composer.Begin(gpu.list.Get(), inputs, 10u + i) != nullptr, "free HUD ring slot was lost");
     held.push_back(composer.Owner()); composer.Close(gpu.list.Get()); gpu.Submit(); composer.Submitted(gpu.queue.Get());
   }
@@ -867,6 +867,10 @@ void Composer(bool inputs_only, bool deferred = false, bool difference = false) 
     if (!difference) Check(input.Decide(back_buffer, hudless, opacity + 1u, false, now).action == addon::HudlessAction::LEAVE, "FG opacity mismatch ignored hiding Off");
     input.Drop(back_buffer);
     Check(input.Decide(back_buffer, hudless, opacity, true, now).action == addon::HudlessAction::HIDE, "a new Present retained the old replacement");
+    input.Note(back_buffer, now, {.owner = composer.Owner(), .native = begun.n}, begun.inputs);
+    input.DropAll(false);
+    Check(input.Decide(back_buffer, hudless, opacity, true, now).action == addon::HudlessAction::HIDE,
+          "unnamed Present retained the old replacement");
   }
   Hr(readback->Map(0u, nullptr, reinterpret_cast<void**>(&bytes)));
   const std::array<int, 3> expected = {153, difference ? 153 : 102, 204};

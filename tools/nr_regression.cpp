@@ -18,7 +18,6 @@
 #include "sources/after_dlss_source.hpp"
 #include "sources/present_dlss_producer.hpp"
 #include "sources/present_motion_ring.hpp"
-#include "sources/present_change_history.hpp"
 #include "testing/identity_host.hpp"
 #include "testing/hud_gpu_timing.hpp"
 #include "testing/nr_pipeline.hpp"
@@ -27,7 +26,6 @@
 #include "testing/encode_footprint.hpp"
 #include "testing/per_pass_strengths.hpp"
 #include "testing/exposure_adaptation.hpp"
-#include "testing/change_stability.hpp"
 
 using Microsoft::WRL::ComPtr;
 using namespace nexus;
@@ -142,13 +140,6 @@ void PresentMotionReadFallback() {
   ready = ring;
   ring[1] = 27365;
   Check(!sources::PickD3D12PresentMotion(ring, ready, 27366, true, no_wait, true).slot, "ignored newer producer");
-  sources::PresentChangeHistory history;
-  const sources::PresentChangeMotion dlss{MotionSource::PRESENT_COPY, true, true}, gap{MotionSource::NONE, false, true};
-  Check(history.Advance(dlss, false).reset && !history.Advance(gap, false).reset && !history.Advance(dlss, false).reset,
-        "single motion gap reset history");
-  Check(!history.Advance(gap, false).reset && history.Advance(gap, false).reset && !history.Advance(gap, false).reset,
-        "persistent motion loss should reset once");
-  Check(history.Advance(dlss, false).reset && history.Advance(gap, true).reset, "explicit reset was suppressed");
   const std::array<uint64_t, 5> copies{10u, 9u, 9u, 8u, 11u};
   const std::array<uint64_t, 5> all_ready = copies;
   std::vector<size_t> checked;
@@ -628,7 +619,6 @@ void ColorHistory() {
     std::string error; Check(pipeline.Initialize(&error), error.c_str());
     {
       sources::LookConfig stabilize;
-      stabilize.look.stabilize_change = true;
       pipeline.SetLookConfig(stabilize);
       constexpr nr::Size size{320u, 180u};
       std::vector<uint16_t> input(size.Pixels() * 4u);
@@ -814,26 +804,6 @@ void LookSceneCutGpu() {
   std::cout << "PASS GPU Look ignores spread-only changes and uses upstream mean cuts with compact histories\n";
 }
 
-void ChangeStabilizeGpu() {
-  Gpu gpu;
-  testing::CheckChangeStabilityGpu([&](const testing::ChangeStabilityCase& c) {
-    auto case_input = gpu.Texture(c.image.width, c.image.height, DXGI_FORMAT_R16G16B16A16_FLOAT, c.change.data(), 8u);
-    auto old = gpu.Texture(c.image.width, c.image.height, DXGI_FORMAT_R16G16B16A16_FLOAT, c.previous.data(), 8u);
-    auto mv = gpu.Texture(c.motion_size.width, c.motion_size.height, DXGI_FORMAT_R16G16_FLOAT, c.motion.data(), 4u);
-    auto output = gpu.Texture(c.image.width, c.image.height, DXGI_FORMAT_R16G16B16A16_FLOAT);
-    Check(gpu.color.RecordChangeStabilize(gpu.list.Get(), 0u,
-        {.change = case_input.Get(), .previous = old.Get(), .current = output.Get(), .image = c.image,
-         .rate = c.rate, .reset = c.reset,
-         .motion = {.vectors = {c.vectors ? mv.Get() : nullptr, c.motion_rect}, .view_format = DXGI_FORMAT_R16G16_FLOAT}, .flat_denoise = c.flat}), "D3D12 NR stability dispatch failed");
-    const auto read = gpu.Readback(output.Get()); gpu.Submit();
-    void* mapped = nullptr; Hr(read.buffer->Map(0u, nullptr, &mapped));
-    std::vector<uint16_t> pixels(c.change.size());
-    for (uint32_t y = 0u; y < c.image.height; ++y) std::memcpy(pixels.data() + size_t(y) * c.image.width * 4u,
-        static_cast<const char*>(mapped) + size_t(y) * read.pitch, size_t(c.image.width) * 8u);
-    read.buffer->Unmap(0u, nullptr); return pixels;
-  }, Check);
-  std::cout << "PASS D3D12 NR stability: history validation, motion, flat filtering, fixed 60 ms and multi-frame flicker/trails\n";
-}
 
 void PerPassStrengthsGpu() {
   Gpu gpu;
@@ -1106,6 +1076,6 @@ int main() {
   try {
     DepthRingLifetime();
     FoveatedForeground();
-    GpuReportThrottle(); EncodeFootprints(); EdgeAwarePixels(); CompactFootprints(); FoveationPercentOverflowRegression(); PresentMotionWriteSlots(); PresentDlssProducer(); PresentMotionReadFallback(); Lifetime(); ProducerProofs(); RecordingBatches(); PresentGpuTiming(); SplitGpuTiming(); ColorHistory(); Pixels(); LookHistory(); LookSceneCutGpu(); ChangeStabilizeGpu(); PerPassStrengthsGpu(); ExposureBlendRateLimitGpu(); DepthCopies(); return 0; }
+    GpuReportThrottle(); EncodeFootprints(); EdgeAwarePixels(); CompactFootprints(); FoveationPercentOverflowRegression(); PresentMotionWriteSlots(); PresentDlssProducer(); PresentMotionReadFallback(); Lifetime(); ProducerProofs(); RecordingBatches(); PresentGpuTiming(); SplitGpuTiming(); ColorHistory(); Pixels(); LookHistory(); LookSceneCutGpu();  PerPassStrengthsGpu(); ExposureBlendRateLimitGpu(); DepthCopies(); return 0; }
   catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << '\n'; return 1; }
 }

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "nr/vk_handles.hpp"
+#include "color/pipeline_limits.hpp"
 #include "vk/command_ring.hpp"
 #include "vk/nr_functions.hpp"
 
@@ -22,8 +23,6 @@ namespace nexus::color {
 // device on the bridge or helper route may lack push descriptors. Not thread-safe: the caller's lock. Freed only from the vkDestroyDevice detour.
 class HudComposerVk {
  public:
-  static constexpr uint32_t RING = 4u;  // HUD_RING 3 plus one: frame generation keeps up to three frames in flight
-  static constexpr uint64_t RETIRE_PRESENTS = 16u;
   static constexpr VkImageLayout N_REST_LAYOUT = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
   // Begin and EndAndClose submit through a CommandRing each, so frame generation's frames in flight never exhaust one ring of both; both
   // rings' current slots must be free before Begin.
@@ -83,7 +82,7 @@ class HudComposerVk {
     VkFormat format = VK_FORMAT_UNDEFINED;
     VkFormat hudless_format = VK_FORMAT_UNDEFINED;
     VkExtent2D size = {};
-    std::array<Slot, RING> slots;
+    std::array<Slot, HUD_COMPOSER_RING_SLOTS> slots;
     Owned final_copy, hudless_copy, output;
     uint64_t retired_at = 0u;
   };

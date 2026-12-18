@@ -60,7 +60,8 @@ int wmain(int argc, wchar_t** argv) {
     p.renderAPI = sl::RenderAPI::eD3D12;
     const sl::Feature native[] = {sl::kFeatureDLSS, sl::kFeatureDLSS_G};
     p.featuresToLoad = native; p.numFeaturesToLoad = 2;
-    Check(PlanFeatures(p, true).decision == Decision::GAME_FG, "native FG capability not detected");
+    const auto native_plan = PlanFeatures(p, true);
+    Check(native_plan.game_fg && native_plan.decision == Decision::OFF && native_plan.features.empty(), "native FG capability not detected");
     Check(PlanFeatures(p, false).game_fg, "disabled policy lost native FG capability");
     native_features = native;
     Runtime native_runtime{};

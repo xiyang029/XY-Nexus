@@ -83,6 +83,7 @@ class FgInput {
     uint64_t noted_present = 0;  // presents_ when the replacement was noted
   };
   // Releases replacements REPLACEMENT_PRESENTS old into `released`, outside the lock.
+  bool BeginDrop(bool counts) noexcept;
   void AgeLocked(std::vector<std::shared_ptr<const void>>* released) noexcept;
   void RefreshReplacementFlagLocked() noexcept;
 

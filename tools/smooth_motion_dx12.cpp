@@ -129,6 +129,10 @@ int wmain(int argc, wchar_t** argv) {
     ComPtr<IDXGISwapChain1> first; Hr(factory->CreateSwapChainForHwnd(queue.Get(),hwnd,&sd,nullptr,nullptr,&first));
     ComPtr<IDXGISwapChain3> swap; Hr(first.As(&swap));
     if(baseline && GetModuleHandleW(L"NvPresent64.dll")) throw std::runtime_error("baseline loaded NvPresent");
+    if (!baseline && !GetModuleHandleW(L"NvPresent64.dll")) {
+      report("SKIP: NvPresent64.dll is not loaded. Enable Smooth Motion for this executable in the NVIDIA app and restart.");
+      return 77;
+    }
     if (!baseline && !runtime.Apply(swap.Get(),Mode::OFF,Api::DX12)) { report(runtime.Status()); return 4; }
     report(baseline ? "Baseline: NvPresent absent" : runtime.Status());
     void* native=nullptr; SIZE_T read=0;

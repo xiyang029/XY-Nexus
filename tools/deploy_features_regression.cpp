@@ -257,47 +257,10 @@ void LegacyLookRanges() {
   std::cout << "PASS 30 legacy Look ranges, skin follow, and typed/save/frame values\n";
 }
 
-void StabilitySettings() {
-  const auto* change = ui::FindSetting("StabilizeChange");
-  const auto defaults = ui::DefaultSettings();
-  Check(change && !defaults.look.stabilize_change,
-        "dev change stabilizer settings or defaults are missing");
-  Store store;
-  store.Set("StabilizeChange", "1");
-  store.Set("StabilizeMs", "400");
-  store.Set("StabilizeDetail", "1");
-  std::vector<std::string> warnings;
-  auto settings = ui::LoadSettings(store, &warnings);
-  Check(warnings.empty(), "dev change stability settings could not be loaded");
-  auto frame = addon::BuildFrameSettings({.settings = &settings});
-  constexpr nr::Size size{1280u, 720u};
-  Check(sources::PlanLook(frame.look, size, true) == sources::LookPlan{.image = size, .change = true},
-        "change stabilizer did not run independently of result shaping");
-  settings.look.enabled = true;
-  for (const auto mode : {look::StabilizeMode::OFF, look::StabilizeMode::STATIC, look::StabilizeMode::MOTION}) {
-    settings.look.stabilize = mode;
-    Store saved;
-    ui::SaveSettings(settings, &saved);
-    const auto restored = ui::LoadSettings(saved, &warnings);
-    frame = addon::BuildFrameSettings({.settings = &restored});
-    Check(restored.look.stabilize_change
-          && restored.look.stabilize == mode && frame.look.look.stabilize == mode
-          && frame.look.look.stabilize_ms == 400.f && frame.look.look.stabilize_detail,
-          "change or upstream stability mode, duration or detail lost during persistence or frame setup");
-    const auto plan = sources::PlanLook(frame.look, size, true);
-    if (mode == look::StabilizeMode::OFF) {
-      Check(plan == sources::LookPlan{.image = size, .change = true}, "disabled shaping stability allocated unnecessary histories");
-    } else {
-      Check(plan.image == size && plan.shape && plan.stabilize && plan.detail && plan.change,
-            "upstream and change stability did not plan their independent histories");
-    }
-  }
-  std::cout << "PASS dev change stabilization settings and independent history with upstream stability modes\n";
-}
 
 void ConfigPersistence() {
   Store retired;
-  constexpr std::array retired_keys{"DLSSQualityMode", "DLSSAutoExposure", "AutoExposureMode", "ConfigVersion", "StabilizeChangeMs"};
+  constexpr std::array retired_keys{"DLSSQualityMode", "DLSSAutoExposure", "AutoExposureMode", "ConfigVersion"};
   for (const auto* key : retired_keys) retired.Set(key, "1");
   std::vector<std::string> retired_warnings;
   const auto defaults = ui::LoadSettings(Store{}, nullptr);
@@ -542,7 +505,6 @@ int main() try {
   SliderCoalescing();
   LegacyLookRanges();
   ExternalModelChoices();
-  StabilitySettings();
   ConfigPersistence();
   SkinAvailability();
   MaskAndPassStrengths();

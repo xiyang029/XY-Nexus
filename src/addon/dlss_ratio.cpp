@@ -1,8 +1,10 @@
 #include "addon/dlss_ratio.hpp"
 
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <mutex>
+#include <utility>
 #include <unordered_map>
 
 #include "ngx_hooks/dlss_overrides.hpp"
@@ -11,7 +13,7 @@
 namespace nexus::addon {
 namespace {
 
-using OptimalSettingsFn = NVSDK_NGX_Result(NVSDK_CONV*)(NVSDK_NGX_Parameter*);
+using OptimalSettingsFn = PFN_NVSDK_NGX_DLSS_GetOptimalSettingsCallback;
 
 // The panel's per-mode render scales, whole percent (100 = follow the game), indexed by ui::DlssPresetMode
 // (DLAA, Ultra Quality, Quality, Balanced, Performance, Ultra Performance). Stored as ratios.
@@ -62,10 +64,13 @@ NVSDK_NGX_Result NVSDK_CONV OptimalSettingsCallback(NVSDK_NGX_Parameter* block) 
   const unsigned optimal_h = (unsigned)(height * scale);
   const double factor_x = (double)optimal_w / (double)snippet_w;
   const double factor_y = (double)optimal_h / (double)snippet_h;
-  RescaleBound(block, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Width, factor_x);
-  RescaleBound(block, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Height, factor_y);
-  RescaleBound(block, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Max_Render_Width, factor_x);
-  RescaleBound(block, NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Max_Render_Height, factor_y);
+  const std::array bounds = {
+      std::pair{NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Width, factor_x},
+      std::pair{NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Min_Render_Height, factor_y},
+      std::pair{NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Max_Render_Width, factor_x},
+      std::pair{NVSDK_NGX_Parameter_DLSS_Get_Dynamic_Max_Render_Height, factor_y},
+  };
+  for (const auto& [key, factor] : bounds) RescaleBound(block, key, factor);
   block->Set(NVSDK_NGX_Parameter_OutWidth, optimal_w);
   block->Set(NVSDK_NGX_Parameter_OutHeight, optimal_h);
   // The Scale keys stay untouched: their direction flipped across SDK versions (render/output once,

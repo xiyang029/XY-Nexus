@@ -35,7 +35,6 @@ namespace nexus::client {
 class VkClient {
  public:
   // The cap on the game thread's waits.
-  static constexpr uint32_t WAIT_CAP_MS = 2000u;
 
   // `device`: the game's Vulkan device (vk::Device::Open), with its record in `device.record`; `allow_fences` false forces SHARED_CPU (the smoke uses it
   // to test it on a device that could do both).
@@ -62,7 +61,7 @@ class VkClient {
   void NoteSecondQueue() { second_queue_ = true; }
   // One RUN: the back buffer (and `motion`, this frame's NEXUS_MV: an empty info for none) out, NR, back. True when NR's result reached `back_buffer`.
   // `entry_state`: the back buffer's state in the calling event. `present_host`: when the game presents from a queue other than the
-  // one Nexus records on: that queue is flushed and waited for on the CPU (WAIT_CAP_MS), once per frame (Describe starts a frame), after the skip checks and
+  // one Nexus records on: that queue is flushed and waited for on the CPU (bridge::CPU_WAIT_CAP_MS), once per frame (Describe starts a frame), after the skip checks and
   // before the first thing that could submit work (the copy in, or a motion share's retire fence, which flushes the immediate list); this frame goes
   // without NR when that timed out or failed, and bridge::MAX_CONSECUTIVE_TIMEOUTS timeouts in a row stop the client.
   bool Run(vk::GameHost& host, const vk::ImageInfo& back_buffer, vk::Usage entry_state, const vk::ImageInfo& motion, addon::TriggerPoint point,

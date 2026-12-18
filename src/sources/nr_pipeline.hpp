@@ -22,7 +22,6 @@
 #include "sources/auto_exposure.hpp"
 #include "sources/look_plan.hpp"
 #include "sources/motion_source.hpp"
-#include "sources/present_change_history.hpp"
 #include "sources/present_motion_counts.hpp"
 #include "sources/present_motion_ring.hpp"
 #include "state/compute_shadow.hpp"
@@ -231,13 +230,8 @@ class NrPipeline final : private nr::PassResolver {
     std::array<Texture, 2> history;         // the stabilised levels, ping-pong
     std::array<Texture, 2> detail_history;  // the stabilised fine band, ping-pong
     Texture state;                          // 1x1 RGBA32F: the scene cut
-    // The change field's own histories, ping-pong (change_stabilize_cs.hlsl): at the work image's size; this frame's result is written into
-    // change_history[change_current] itself.
-    std::array<Texture, 2> change_history;
     uint32_t current = 0u;                  // the history this frame writes
     bool history_valid = false;             // the histories hold a previous frame
-    uint32_t change_current = 0u;           // the change history this frame writes
-    bool change_valid = false;              // it holds a previous frame's
     uint64_t bytes = 0u;
     nr::Mark last_use;
   };
@@ -324,7 +318,7 @@ class NrPipeline final : private nr::PassResolver {
   MaskBinding BoundMask(uint32_t slot, ID3D12Resource* shared);
   AfterNr RecordAfterNr(ID3D12GraphicsCommandList* list, uint32_t slot, const color::EncodePass& encode,
                         ID3D12Resource* nr_output, uint32_t passes_run, bool reduced, bool look_ready, color::Upsampling upsampling,
-                        const color::StabilizeMotion& motion, bool reset, std::optional<ChangeStabilizeInput> change_input = std::nullopt);
+                        const color::StabilizeMotion& motion, bool reset);
 
   LookConfig config_;
   // Keep faces: this recording's first pass ran its twin, so the later passes keep only their broad change inside the face mask. Split chain: the
@@ -374,7 +368,6 @@ class NrPipeline final : private nr::PassResolver {
     ExposureCheck check;
     AutoExposure auto_exposure;  // kept for the pipeline's life (a latch never flips back), across disables and setting changes
     ExposureReport exposure_report;
-    PresentChangeHistory present_change_history;
   };
   struct PresentMotionCounters : PresentMotionCounts {
     uint64_t age_max = 0u;
@@ -388,30 +381,29 @@ class NrPipeline final : private nr::PassResolver {
 
   // Copies tagged with the frame the next present closes. Writes prefer the frame's natural ring slot but can use any retired slot; the ring grows from
   // PRESENT_MOTION_MIN_SLOTS to PRESENT_MOTION_SLOTS only when no slot is safe to reuse.
-  static constexpr size_t MOTION_COPY_SLOTS = PRESENT_MOTION_SLOTS;  // room for the grown ring
   struct MotionCopies {
     nr::foveation::Grid grid{};
     PresentMotionCadence cadence;
-    std::array<Texture, MOTION_COPY_SLOTS> textures;
-    std::array<std::shared_ptr<nr::Timeline::SubmissionProof>, MOTION_COPY_SLOTS> producers;
-    std::array<uint64_t, MOTION_COPY_SLOTS> frames = {};    // the frame each copy was made for; 0 = none
+    std::array<Texture, PRESENT_MOTION_SLOTS> textures;
+    std::array<std::shared_ptr<nr::Timeline::SubmissionProof>, PRESENT_MOTION_SLOTS> producers;
+    std::array<uint64_t, PRESENT_MOTION_SLOTS> frames = {};    // the frame each copy was made for; 0 = none
     size_t slots = PRESENT_MOTION_MIN_SLOTS;                 // the slots in use, starting at PRESENT_MOTION_MIN_SLOTS
-    std::array<nr::Mark, MOTION_COPY_SLOTS> last_write = {}; // game-list recording that wrote it; keep its replayable resources alive
-    std::array<nr::Mark, MOTION_COPY_SLOTS> last_read = {};  // one-shot Present recording; execution completion is enough for reuse
+    std::array<nr::Mark, PRESENT_MOTION_SLOTS> last_write = {}; // game-list recording that wrote it; keep its replayable resources alive
+    std::array<nr::Mark, PRESENT_MOTION_SLOTS> last_read = {};  // one-shot Present recording; execution completion is enough for reuse
     nr::Size size;
   };
 
   // Depth for Present: four slots hold the sampled value in R32_FLOAT, with no stencil.
   struct DepthCopies {
     nr::foveation::Grid grid{};
-    std::array<Texture, MOTION_COPY_SLOTS> textures;
-    std::array<std::shared_ptr<nr::Timeline::SubmissionProof>, MOTION_COPY_SLOTS> producers;
-    std::array<uint64_t, MOTION_COPY_SLOTS> frames = {};  // the frame each copy was made for; 0 = none
+    std::array<Texture, PRESENT_MOTION_SLOTS> textures;
+    std::array<std::shared_ptr<nr::Timeline::SubmissionProof>, PRESENT_MOTION_SLOTS> producers;
+    std::array<uint64_t, PRESENT_MOTION_SLOTS> frames = {};  // the frame each copy was made for; 0 = none
     size_t slots = PRESENT_MOTION_MIN_SLOTS;
-    std::array<nr::Mark, MOTION_COPY_SLOTS> last_write = {};  // replayable game recording
-    std::array<nr::Mark, MOTION_COPY_SLOTS> last_read = {};   // one-shot Present execution
+    std::array<nr::Mark, PRESENT_MOTION_SLOTS> last_write = {};  // replayable game recording
+    std::array<nr::Mark, PRESENT_MOTION_SLOTS> last_read = {};   // one-shot Present execution
     nr::Size size;
-    std::array<bool, MOTION_COPY_SLOTS> inverted = {};
+    std::array<bool, PRESENT_MOTION_SLOTS> inverted = {};
     bool warned_format = false;
   };
 
@@ -484,7 +476,7 @@ class NrPipeline final : private nr::PassResolver {
   std::weak_ptr<const color::HudGpuTimingD3D12> timing_source_;  // the current route; never owns the composer
   std::array<StageSet, STAGE_SETS> sets_;
   StageSet* set_ = &sets_[0];  // the recording's (ChainPart::set)
-  std::array<nr::Mark, color::ColorPipeline::RING_SLOTS> slot_marks_ = {};
+  std::array<nr::Mark, color::COLOR_PIPELINE_RING_SLOTS> slot_marks_ = {};
   uint32_t next_slot_ = 0u;
   uint64_t last_present_frame_ = 0u;
   bool allocation_failure_logged_ = false;
@@ -494,6 +486,7 @@ class NrPipeline final : private nr::PassResolver {
   bool dlss_present_motion_warned_ = false;
   bool native_input_warned_ = false;
   bool launchpad_motion_warned_ = false;
+  MotionSource present_motion_source_ = MotionSource::NONE;  // a provider switch restarts NR's history
   MotionCopies motion_copies_;
   DepthCopies depth_copies_;
   PresentMotionCounters present_motion_counters_;

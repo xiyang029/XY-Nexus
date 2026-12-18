@@ -240,7 +240,6 @@ void OnPresent(IUnknown* device, Choices choices) noexcept try {
   if (!device) return;
   const auto original = g_original.load(std::memory_order_acquire);
   if (!original) return;
-  const auto identity = Identity(device);
   const std::lock_guard lock(g_device_mutex);
   // A panel change while this Present was in flight takes effect on the next Present.
   if (choices != Desired()) return;
@@ -252,12 +251,13 @@ void OnPresent(IUnknown* device, Choices choices) noexcept try {
   state->limiter.OnPresent(choices, DeviceLimiter::Clock::now(), [&](auto* options) {
     return trace.Submit(original, device, options);
   });
-  const auto live = state->limiter.State();
   if (trace.count != 0u) {
+    const auto live = state->limiter.State();
     const bool refusal_changed = (trace.attempts[0].result != nvapi::kOk || !live.rejected)
         && trace.RefusalChanged(state->replay_refusal);
     const auto& first = trace.attempts[0];
     if (!live.rejected || refusal_changed) {
+      const auto identity = Identity(device);
       nr::Logf(live.rejected ? nr::LogLevel::WARN : nr::LogLevel::INFO,
                "reflex: native settings refresh on primary Present device {}: requested {} FPS, submitted mode {} boost {} interval {} us -> {}; last accepted cap {} FPS",
                static_cast<void*>(identity), choices.fps, first.mode, first.boost, first.interval, static_cast<int32_t>(first.result), live.fps_cap);

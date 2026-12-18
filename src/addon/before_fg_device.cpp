@@ -7,6 +7,21 @@ using text::BeforeFgNote;
 void ApplyNote(BeforeFgDevice& device, const BeforeFgDecision& decision) {
   if (decision.note) device.note = {*decision.note};
 }
+
+void ApplyPrimaryOuter(BeforeFgDevice& device, FrameSettings& settings, FrameFacts& facts, const BeforeFgDecision& decision) {
+  facts.game_facing_present = true;
+  facts.fg_present_path = WithFrameGeneration(facts.fg_present_path, true);
+  ApplyOuterInputs(settings, facts, decision.inputs);
+  ApplyNote(device, decision);
+  if (decision.state == BeforeFgState::ARM_OUTER) {
+    facts.effects_on = false;
+    device.outer_config = BeforeFgFrame{settings, facts};
+    device.outer_owns_frame = true;
+  } else {
+    facts.game_facing_present = false;
+    facts.fg_present_path = WithFrameGeneration(facts.fg_present_path, false);
+  }
+}
 }  // namespace
 
 void ClearBeforeFgHandoff(BeforeFgDevice& device) {
@@ -65,19 +80,10 @@ void ApplyBeforeFgNative(BeforeFgDevice& device, FrameSettings& settings, FrameF
   facts.fg_present_path = WithBeforeFg(facts.fg_present_path);
   device.outer_owns_frame = false;
   if (outer_matches_primary) {
-    facts.game_facing_present = true;
-    facts.fg_present_path = WithFrameGeneration(facts.fg_present_path, true);
-    ApplyOuterInputs(settings, facts, decision.inputs);
-    ApplyNote(device, decision);
-    if (decision.state == BeforeFgState::ARM_OUTER) {
-      facts.effects_on = false;
-      device.outer_config = BeforeFgFrame{settings, facts};
+    ApplyPrimaryOuter(device, settings, facts, decision);
+    if (device.outer_owns_frame) {
       vk_native_present = true;
-      device.outer_owns_frame = true;
       device.outer_holds_nr = holds_nr;
-    } else {
-      facts.fg_present_path = WithFrameGeneration(facts.fg_present_path, false);
-      facts.game_facing_present = false;
     }
   } else {
     ApplyNote(device, decision);
@@ -111,34 +117,20 @@ void ApplyBeforeFgBridge(BeforeFgDevice& device, FrameSettings& settings, FrameF
 }
 
 void ApplyBeforeFgDx12(BeforeFgDevice& device, FrameSettings& settings, FrameFacts& facts, const BeforeFgDecision& decision, bool outer_matches_primary) {
-  if (decision.active) {
+  device.outer_owns_frame = false;
+  if (!decision.active) {
+    if (decision.clear_pending) device.outer_config.reset();
+  } else {
     facts.fg_present_path = WithBeforeFg(facts.fg_present_path);
-    device.outer_owns_frame = false;
     if (decision.state == BeforeFgState::EARLY) {
       facts.fg_present_path = WithFrameGeneration(facts.fg_present_path, true);
-      ApplyNote(device, decision);
     } else if (outer_matches_primary) {
-      facts.game_facing_present = true;
-      facts.fg_present_path = WithFrameGeneration(facts.fg_present_path, true);
-      ApplyOuterInputs(settings, facts, decision.inputs);
-      ApplyNote(device, decision);
-      if (decision.state == BeforeFgState::ARM_OUTER) {
-        facts.effects_on = false;
-        device.outer_config = BeforeFgFrame{settings, facts};
-        device.outer_owns_frame = true;
-      } else {
-        facts.game_facing_present = false;
-        facts.fg_present_path = WithFrameGeneration(facts.fg_present_path, false);
-        if (decision.clear_pending) device.outer_config.reset();
-      }
-    } else {
-      ApplyNote(device, decision);
+      ApplyPrimaryOuter(device, settings, facts, decision);
+      if (!device.outer_owns_frame && decision.clear_pending) device.outer_config.reset();
+      return;
     }
-  } else {
-    device.outer_owns_frame = false;
-    if (decision.clear_pending) device.outer_config.reset();
-    ApplyNote(device, decision);
   }
+  ApplyNote(device, decision);
 }
 
 void ApplyBeforeFgHelper(BeforeFgDevice& device, HelperFrame& frame, const BeforeFgDecision& decision) {

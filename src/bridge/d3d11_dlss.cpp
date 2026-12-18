@@ -293,8 +293,8 @@ bool D3D11Bridge::CopyPresentMotion(ID3D11Resource* motion, nr::Rect region, flo
     // Still read: no copy this frame (its present binds an older one). The ring grows once; the slots in use keep their copies and marks.
     if (sources::PresentMotionGrows(ring_slots_, sources::PresentMotionWrite::SLOT_BUSY)) {
       nr::Logf(nr::LogLevel::INFO, "{}: the private queue runs too far behind for four slots: DLSS's motion copies for Present grow from {} to {} slots",
-               label_, ring_slots_, RING_SLOTS);
-      ring_slots_ = RING_SLOTS;
+               label_, ring_slots_, sources::PRESENT_MOTION_SLOTS);
+      ring_slots_ = sources::PRESENT_MOTION_SLOTS;
     }
     return false;
   }

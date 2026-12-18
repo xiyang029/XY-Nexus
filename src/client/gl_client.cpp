@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "color/encoding.hpp"
+#include "bridge/wait_limits.hpp"
 #include "ipc/control_block.hpp"
 #include "memory_units.hpp"
 #include "nr/log.hpp"
@@ -114,7 +115,7 @@ void GlClient::Stop(std::string_view reason, NrLink& link, gl::GameHost& host) {
 
 void GlClient::NoteTimeout(uint32_t* consecutive, std::string_view what, NrLink& link, gl::GameHost& host) {
   if (++*consecutive >= bridge::MAX_CONSECUTIVE_TIMEOUTS) {
-    Stop(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
+    Stop(nexus::text::ConsecutiveTimeoutsText(what, std::chrono::milliseconds{bridge::CPU_WAIT_CAP_MS}, bridge::MAX_CONSECUTIVE_TIMEOUTS), link, host);
   }
 }
 
@@ -449,7 +450,7 @@ bool GlClient::RunCpuOrdered(gl::GameHost& host, const gl::ImageInfo& frame, con
   if (shared_motion_source.handle != 0u) {
     host.Copy(shared_motion_source, motion_.Image());
   }
-  switch (interop_.FlushAndWait(WAIT_CAP_MS)) {
+  switch (interop_.FlushAndWait(bridge::CPU_WAIT_CAP_MS)) {
     case gl::WaitResult::DONE: break;
     case gl::WaitResult::TIMEOUT:
       NoteTimeout(&cpu_timeouts_, "the game's GL context", link, host);

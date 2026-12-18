@@ -26,7 +26,8 @@ constexpr Status kOk = NVAPI_OK;
 // Not an NvAPI_Status: this project's own "the library or the interface is not there".
 constexpr Status kUnavailable = static_cast<Status>(INT32_MIN);
 
-using QueryInterfaceFn = void*(__cdecl*)(uint32_t);
+// The bundled NVAPI headers expose the function table but omit its loader export.
+using QueryInterfaceFn = void*(__cdecl*)(NvU32);
 
 // The NvAPI_QueryInterface ids come from NVIDIA's own table instead of being transcribed here:
 // nvapi_interface.h (MIT, shipped by the pinned Streamline commit next to nvapi.h) is a plain

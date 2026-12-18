@@ -14,10 +14,9 @@ namespace {
 // The capture of every API: the scalars and regions are read the same; `read` fetches the five resources, as the API's block holds them.
 DlssFrame CaptureWith(const NVSDK_NGX_Parameter& parameters, const NVSDK_NGX_Handle* handle, const FeatureRecord& record,
                       ID3D12Resource* (*read)(const NVSDK_NGX_Parameter&, const char*)) {
-  const auto one_when_unset = [&parameters](const char* key) {
-    const std::optional<float> value = ReadFloat(parameters, key);
-    return ((value.has_value() && *value != 0.f && std::isfinite(*value)) ? *value : 1.f);
-  };
+  const auto one_when_unset = [](float value) { return value != 0.f && std::isfinite(value) ? value : 1.f; };
+  const float mv_x = ReadFloat(parameters, NVSDK_NGX_Parameter_MV_Scale_X).value_or(1.f);
+  const float mv_y = ReadFloat(parameters, NVSDK_NGX_Parameter_MV_Scale_Y).value_or(1.f);
   const auto base = [&parameters](const char* key) { return ReadUint(parameters, key).value_or(0u); };
   const nr::Size render_subrect = {base(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Width),
                                    base(NVSDK_NGX_Parameter_DLSS_Render_Subrect_Dimensions_Height)};
@@ -36,11 +35,12 @@ DlssFrame CaptureWith(const NVSDK_NGX_Parameter& parameters, const NVSDK_NGX_Han
       .exposure_texture = read(parameters, NVSDK_NGX_Parameter_ExposureTexture),
       .jitter_x = ReadFloat(parameters, NVSDK_NGX_Parameter_Jitter_Offset_X).value_or(0.f),
       .jitter_y = ReadFloat(parameters, NVSDK_NGX_Parameter_Jitter_Offset_Y).value_or(0.f),
-      .mv_scale_x = one_when_unset(NVSDK_NGX_Parameter_MV_Scale_X),
-      .mv_scale_y = one_when_unset(NVSDK_NGX_Parameter_MV_Scale_Y),
-      .pre_exposure = one_when_unset(NVSDK_NGX_Parameter_DLSS_Pre_Exposure),
-      .exposure_scale = one_when_unset(NVSDK_NGX_Parameter_DLSS_Exposure_Scale),
+      .mv_scale_x = one_when_unset(mv_x),
+      .mv_scale_y = one_when_unset(mv_y),
+      .pre_exposure = one_when_unset(ReadFloat(parameters, NVSDK_NGX_Parameter_DLSS_Pre_Exposure).value_or(1.f)),
+      .exposure_scale = one_when_unset(ReadFloat(parameters, NVSDK_NGX_Parameter_DLSS_Exposure_Scale).value_or(1.f)),
       .reset = (ReadInt(parameters, NVSDK_NGX_Parameter_Reset).value_or(0) != 0),
+      .invalid_mv_scale = !std::isfinite(mv_x) || !std::isfinite(mv_y),
       .render = render,
       .color_region = {base(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_X),
                        base(NVSDK_NGX_Parameter_DLSS_Input_Color_Subrect_Base_Y), render.width, render.height},

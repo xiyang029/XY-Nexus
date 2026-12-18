@@ -156,9 +156,8 @@ bool DrawRow(const SettingDescriptor& descriptor, const OverlayView& view, Setti
   // Not `follows`: the SkinStructure branch below declares one (C4456).
   const bool pass_follows = (descriptor.pass != 0u && (descriptor.flags & setting_flags::PASS_SWITCH) == 0u
                              && settings->passes[descriptor.pass - 2u].follow_pass1);
-  // The change field's own stabiliser is not part of shaping: it runs with Shape result off, so its rows stay (LIMITS section or not).
   const bool shaping_off = ((descriptor.section == SettingSection::RESULT || descriptor.section == SettingSection::LIMITS)
-                            && descriptor.key != "ShapeResult" && descriptor.key != "StabilizeChange" && !settings->look.enabled);
+                            && descriptor.key != "ShapeResult" && !settings->look.enabled);
   const bool stabilize_off = ((descriptor.key == "StabilizeMs" || descriptor.key == "StabilizeDetail")
                               && settings->look.stabilize == look::StabilizeMode::OFF);
   // The Adaptation rows only where the meter can be used; Auto's own rows only under Auto.
@@ -732,7 +731,7 @@ inline constexpr std::array<const char*, COUNT> kNames{"General", "Look", "Layer
 inline constexpr std::array<const char*, COUNT> kBlurb{
     "Turns NR on, sets hotkeys and the language, and shows the current status.",
     "Where the passes run, the size they work at, and the look of pass 1 and of every additional pass.",
-    "Result shaping, NR change stabilisation, and HUD settings.",
+    "Result shaping and HUD settings.",
     "Colour, exposure and motion repair.",
     "DLSS and Reflex overrides, frame generation, and their current runtime status.",
     "Routing, memory, logging, and recorded passes."};
@@ -940,7 +939,6 @@ void DrawStatusPanel(const OverlayView& view, OverlayState* state) {
   if (gui::BeginChild("##status_card", {}, flags, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
     if (!card.title.empty()) {
       widgets::Heading(card.title.c_str());
-      widgets::NextGap(style::RowGap());
     }
     if (card.working) {
       const bool show_hudless = view.hudless_on_card && !view.hudless_line.empty();
@@ -959,27 +957,15 @@ void DrawStatusPanel(const OverlayView& view, OverlayState* state) {
       label_width = style::SnapUp(label_width) + style::BlockGap();
       const bool two_columns = gui::GetContentRegionAvail().x >=
           label_width + gui::GetFontSize() * style::tokens::kStatusValueMinEm;
-      {
-        style::StyleScope readouts;
-        readouts.Var(ImGuiStyleVar_CellPadding, {0.f, 0.f});
-        constexpr auto table_flags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings
-            | ImGuiTableFlags_NoPadOuterX | ImGuiTableFlags_NoPadInnerX;
-        if (gui::BeginTable("##status_readouts", two_columns ? 2 : 1, table_flags)) {
-          if (two_columns) gui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed, label_width);
-          gui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
-          for (const auto& [label, value] : rows) {
-            if (!value) continue;
-            gui::TableNextRow();
-            gui::TableNextColumn();
-            widgets::SecondaryWrapped(label);
-            if (two_columns) gui::TableNextColumn();
-            gui::TextWrapped("%s", value->c_str());
-          }
-          gui::EndTable();
-        }
+      for (const auto& [label, value] : rows) {
+        if (!value) continue;
+        ImGui::BeginGroup();
+        const float row_x = ImGui::GetCursorPosX();
+        widgets::SecondaryWrapped(label);
+        if (two_columns) ImGui::SameLine(row_x + label_width, 0.f);
+        gui::TextWrapped("%s", value->c_str());
+        ImGui::EndGroup();
       }
-      const bool has_notes = !view.setup.why.empty() || !view.live.note.empty() || !card.before_fg_note.empty();
-      if (has_notes) widgets::NextGap(style::RowGap());
       if (!view.setup.why.empty()) {
         const std::string why = gui::Display("Why: ") + gui::Display(view.setup.why);
         widgets::SecondaryWrapped(why.c_str());
@@ -992,7 +978,6 @@ void DrawStatusPanel(const OverlayView& view, OverlayState* state) {
         }
       }
       if (!view.live.footer.empty()) {
-        widgets::NextGap(style::BlockGap());
         style::StyleScope footer;
         footer.Color(ImGuiCol_Text, style::tokens::kTextTertiary);
         gui::TextWrapped("%s", view.live.footer.c_str());
@@ -1102,8 +1087,6 @@ bool DrawLayersTab(const OverlayView& view, Settings* settings, OverlayState* st
     widgets::GroupHeading("Detail and stability", nullptr, true);
     changed |= DrawRows(view, settings, state, {"LargeScaleTone", "FineDetail", "DetailRadius", "HaloSuppression", "Stabilize", "StabilizeMs", "StabilizeDetail"});
   }
-  widgets::GroupHeading("NR change", nullptr, true);
-  changed |= DrawRows(view, settings, state, {"StabilizeChange"});
   widgets::GroupHeading("HUD", nullptr, true);
   changed |= DrawRows(view, settings, state, {"UICorrection"});
   return changed;

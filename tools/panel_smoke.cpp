@@ -129,7 +129,6 @@ int main() try {
   settings.look.enabled = true;
   settings.look.stabilize = nexus::look::StabilizeMode::MOTION;
   settings.look.stabilize_detail = true;
-  settings.look.stabilize_change = true;
   settings.fg_multiplier = FgMultiplierOverride::OFF;
   OverlayView view;
   view.output_size = {2560u, 1440u};
@@ -288,6 +287,7 @@ int main() try {
   settings.language = Language::ENGLISH;
   state.panel_tab = 5;
   OpenPanel(&state);
+  input.cursor_visible = true;  // Keep OS cursor movement out of the two geometry snapshots.
   input.mouse_x = input.mouse_y = -100.f;
   for (unsigned i = 0; i < 30; ++i) panel.DrawFrame(input, sink, window.handle, view, &settings, &state);
   sink.capture = true;

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "color/color_pipeline.hpp"
+#include "color/pipeline_limits.hpp"
 #include "color/hud_gpu_timing_d3d12.hpp"
 
 namespace nexus::color {
@@ -23,8 +24,6 @@ namespace nexus::color {
 // tag gave. Descriptors, images and pipelines come from the native device. Not thread-safe: the caller's lock.
 class HudComposerD3D12 {
  public:
-  static constexpr uint32_t RING = 4u;  // HUD_RING 3 plus one: frame generation keeps up to three frames in flight
-  static constexpr uint64_t RETIRE_PRESENTS = 16u;  // HUD_RETIRE_PRESENTS: presents a retired ring waits before it is freed
   static constexpr D3D12_RESOURCE_STATES N_REST_STATE = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 
   HudComposerD3D12() = default;
@@ -87,7 +86,7 @@ class HudComposerD3D12 {
   struct Ring {
     uint32_t width = 0u, height = 0u;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
-    std::array<Slot, RING> slots;
+    std::array<Slot, HUD_COMPOSER_RING_SLOTS> slots;
     Microsoft::WRL::ComPtr<ID3D12Resource> final_copy;    // F, typeless
     uint64_t retired_at = 0u;
   };

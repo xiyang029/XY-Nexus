@@ -17,6 +17,7 @@
 #include "bridge/motion_share_keep.hpp"
 #include "bridge/private_device_bridge.hpp"
 #include "bridge/share_failure.hpp"
+#include "bridge/wait_limits.hpp"
 #include "gl/format.hpp"
 #include "gl/functions.hpp"
 #include "gl/game_host.hpp"
@@ -41,7 +42,6 @@ inline constexpr std::string_view GL_BRIDGE_LABEL = "OpenGL";
 class GlBridge final : public PrivateDeviceBridge {
  public:
   // The cap on every CPU wait whose timeout NoteTimeout counts.
-  static constexpr uint32_t WAIT_CAP_MS = 2000u;
 
   // nullptr, with `error` set, when the adapter is not NVIDIA's or the D3D12 side cannot be made. `functions` are Functions::Load's (the context current now:
   // the fences are imported here); a driver without semaphores, or one that refuses the fence import, still gets a bridge that builds CPU-ordered and

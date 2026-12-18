@@ -308,6 +308,7 @@ class VkDlssContext {
   // recording of the same hooked call opened is reused).
   bool OpenToken(VkListState& list);
   // A recording that put nothing on the buffer: its token goes back unsubmitted.
+  void FinishStageRecording(VkListState& list, bool opened_here, bool recorded, std::chrono::steady_clock::time_point now);
   void DropOpenToken(VkListState& list);
   // The size the Session is told each frame for pass 1's group: the canvas for Before upscaling, DLSS's output region otherwise.
   [[nodiscard]] nr::Size SessionFrameSize() const;
@@ -370,6 +371,7 @@ class VkDlssContext {
     uint32_t motion_mismatches = 0u;       // the different ones in a row since
   };
   using StageState = StageEntry<VkStageExtra>;
+  static void MarkSkipped(StageState& stage, nr::SkipReason reason);
   StageBook<VkStageExtra> stages_;
   std::array<uint64_t, STAGE_COUNT> stage_recordings_ = {};  // StageRecordings
   // Split chain: UpdateChain's; groups[0] is pass 1's, at `placement_`. `slices_` are the Session's, per group: the last runs to the end of the

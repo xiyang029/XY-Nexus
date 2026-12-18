@@ -89,8 +89,10 @@ bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void
   const bool scaled = scale.x != 1.f || scale.y != 1.f;
   io.DisplaySize = display;
   io.DeltaTime = (std::max)(input.dt, 0.0001f);
-  // Normally the host has already processed its input. Keep trickling only while replaying a short click.
-  io.ConfigInputTrickleEventQueue = !ImGui::GetCurrentContext()->InputEventsQueue.empty();
+  // The events below are queued by this bridge after the host has already run its
+  // NewFrame. Always trickle them so a press and release sampled in one host frame
+  // are delivered to the private context in order.
+  io.ConfigInputTrickleEventQueue = true;
   io.AddFocusEvent(input.focused);
   ImVec2 mouse(input.mouse_x, input.mouse_y);
   if (scaled && ImGui::IsMousePosValid(&mouse)) mouse = {mouse.x / scale.x, mouse.y / scale.y};
@@ -107,7 +109,6 @@ bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void
     // ReShade retains the release when a whole click happens between polls. Queue the missing
     // down before the up so ImGui can deliver them on separate frames at the sampled position.
     if (!suspended_ && input.focused && input.mouse_released[i] && !previous_mouse_down_[i] && !input.mouse_down[i]) {
-      io.ConfigInputTrickleEventQueue = true;
       io.AddMouseButtonEvent(i, true);
     }
     io.AddMouseButtonEvent(i, input.mouse_down[i]);
@@ -119,7 +120,9 @@ bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void
   io.AddKeyEvent(ImGuiMod_Alt, input.alt);
   io.AddKeyEvent(ImGuiMod_Super, input.super);
   for (size_t i = 0; i < input.keys.size(); ++i) {
-    io.AddKeyEvent(static_cast<ImGuiKey>(ImGuiKey_NamedKey_BEGIN + i), input.keys[i]);
+    const auto key = static_cast<ImGuiKey>(ImGuiKey_NamedKey_BEGIN + i);
+    if (key >= ImGuiKey_MouseLeft) break;  // ImGui derives mouse aliases from mouse events.
+    io.AddKeyEvent(key, input.keys[i]);
   }
   for (const auto c : input.characters) io.AddInputCharacter(c);
   suspended_ = false;
@@ -152,6 +155,7 @@ bool PanelContext::DrawFrame(const PanelInput& input, PanelFrameSink& sink, void
 }
 
 void PanelContext::Suspend() {
+  std::fill_n(previous_mouse_down_, IM_ARRAYSIZE(previous_mouse_down_), false);
   if (!context_ || suspended_) return;
   const ContextScope scope(context_);
   auto& io = ImGui::GetIO();

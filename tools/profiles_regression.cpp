@@ -12,8 +12,14 @@ template<class F> void Reject(F fn) {
 }
 int main() try {
   Profiles p;
-  p.directory = std::filesystem::temp_directory_path() /
-      ("nexus-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  const auto test_dir = "nexus-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+  std::error_code ec;
+  p.directory = std::filesystem::temp_directory_path(ec) / test_dir;
+  if (ec || !std::filesystem::create_directory(p.directory, ec)) {
+    if (ec && ec != std::errc::permission_denied) throw std::system_error(ec);
+    p.directory = std::filesystem::current_path() / test_dir;
+    Check(std::filesystem::create_directory(p.directory));
+  }
   Settings s;
   s.intensity = 0.375f;
   s.keep_faces = true;

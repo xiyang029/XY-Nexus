@@ -14,7 +14,6 @@
 #include "decode_hud_ps.h"
 #include "decode_vs.h"
 #include "encode_cs.h"
-#include "change_stabilize_cs.h"
 #include "shader_values.h"
 #include "faces_cs.h"
 #include "look_pyramid_cs.h"
@@ -55,8 +54,7 @@ constexpr uint32_t FACES_SHOW_TABLE = 15u * TABLE_SIZE;
 constexpr uint32_t FACES_DESPIKE_FIRST_TABLE = 16u * TABLE_SIZE;
 constexpr uint32_t FACES_DESPIKE_TABLE = 17u * TABLE_SIZE;
 constexpr uint32_t FACES_DESPIKE_SWAPPED_TABLE = 18u * TABLE_SIZE;
-constexpr uint32_t CHANGE_STABILIZE_TABLE = 19u * TABLE_SIZE;
-constexpr uint32_t NATIVE_INPUT_TABLE = 20u * TABLE_SIZE;
+constexpr uint32_t NATIVE_INPUT_TABLE = 19u * TABLE_SIZE;
 constexpr uint32_t RESOLVE_TABLE = NATIVE_INPUT_TABLE + TABLE_SIZE;
 constexpr uint32_t RESOLVE_SWAPPED_TABLE = RESOLVE_TABLE + TABLE_SIZE;
 constexpr uint32_t HUD_TABLE = RESOLVE_SWAPPED_TABLE + TABLE_SIZE;  // t5/t6, used only by the fused pixel shader
@@ -68,10 +66,6 @@ std::array<uint32_t, PASS_CONSTANTS> EncodeConstants(const EncodePass& pass, uin
 
 std::array<uint32_t, PASS_CONSTANTS> StabilizeConstants(uint32_t mode, const StabilizePass& pass) {
   return StabilizeConstants(mode, pass, pass.motion.vectors.rect, pass.motion.vectors.resource != nullptr);
-}
-
-std::array<uint32_t, PASS_CONSTANTS> ChangeStabilizeConstants(const ChangeStabilizePass& pass) {
-  return ChangeStabilizeConstants(pass, pass.motion.vectors.rect, pass.motion.vectors.resource != nullptr);
 }
 
 // The stabiliser's motion SRV: a null view still needs a real format.
@@ -192,7 +186,6 @@ bool ColorPipeline::Initialize(ID3D12Device* device, std::string* error) {
       || !build_compute(g_look_pyramid_cs, sizeof(g_look_pyramid_cs), &pyramid_pipeline_, "look pyramid")
       || !build_compute(g_look_stabilize_cs, sizeof(g_look_stabilize_cs), &stabilize_pipeline_, "look stabiliser")
       || !build_compute(g_look_shape_cs, sizeof(g_look_shape_cs), &shape_pipeline_, "look shape")
-      || !build_compute(g_change_stabilize_cs, sizeof(g_change_stabilize_cs), &change_stabilize_pipeline_, "change stabiliser")
       || !build_compute(g_resolve_cs, sizeof(g_resolve_cs), &resolve_pipeline_, "resolve")) {
     return false;
   }
@@ -209,7 +202,7 @@ bool ColorPipeline::Initialize(ID3D12Device* device, std::string* error) {
     nr::Log(nr::LogLevel::WARN, "this GPU has no typed UAV loads: Shape result, Metered exposure and Keep faces are unavailable");
   }
   const D3D12_DESCRIPTOR_HEAP_DESC shader_heap = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-                                                  .NumDescriptors = RING_SLOTS * DESCRIPTORS_PER_SLOT,
+                                                  .NumDescriptors = COLOR_PIPELINE_RING_SLOTS * DESCRIPTORS_PER_SLOT,
                                                   .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, .NodeMask = 0u};
   const D3D12_DESCRIPTOR_HEAP_DESC target_heap = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV, .NumDescriptors = 2u,
                                                   .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE, .NodeMask = 0u};
@@ -299,8 +292,8 @@ void ColorPipeline::WriteTable(uint32_t base, std::initializer_list<View> shader
 }
 
 bool ColorPipeline::SlotInRange(uint32_t slot, const char* pass) const {
-  if (slot < RING_SLOTS) return true;
-  nr::Logf(nr::LogLevel::ERR, "{}: slot {} is out of range (RING_SLOTS = {})", pass, slot, RING_SLOTS);
+  if (slot < COLOR_PIPELINE_RING_SLOTS) return true;
+  nr::Logf(nr::LogLevel::ERR, "{}: slot {} is out of range (COLOR_PIPELINE_RING_SLOTS = {})", pass, slot, COLOR_PIPELINE_RING_SLOTS);
   return false;
 }
 
@@ -523,14 +516,6 @@ bool ColorPipeline::RecordShape(ID3D12GraphicsCommandList* list, uint32_t slot, 
              {{pass.change}});
   const auto constants = ShapeConstants(pass, pass.history != nullptr, pass.detail != nullptr);
   DispatchCompute(list, shape_pipeline_.Get(), constants, base, pass.atlas.image.width, pass.atlas.image.height);
-  return true;
-}
-
-bool ColorPipeline::RecordChangeStabilize(ID3D12GraphicsCommandList* list, uint32_t slot, const ChangeStabilizePass& pass) {
-  if (!SlotInRange(slot, "RecordChangeStabilize")) return false;
-  const uint32_t base = slot * DESCRIPTORS_PER_SLOT + CHANGE_STABILIZE_TABLE;
-  WriteTable(base, {{pass.change}, {pass.previous}, {pass.motion.vectors.resource, MotionViewOf(pass.motion)}}, {{pass.current}});
-  DispatchCompute(list, change_stabilize_pipeline_.Get(), ChangeStabilizeConstants(pass), base, pass.image.width, pass.image.height);
   return true;
 }
 
